@@ -48,6 +48,14 @@ export default defineConfig({
     // Root-level run stays serial. Only the explicitly measured project below opts into parallel
     // files; the ordered projects run in the same Vitest process and hold the QA lock once.
     fileParallelism: false,
+    // MEASURED, 2026-11-28: the suite passes 522–523 of 523 assertions per run, but four consecutive
+    // runs each had exactly ONE test fail with "Test timed out in 30000ms" — a different test every
+    // time (impactIntelligence's cleanup, two in tenantIsolationOps, tenantResolverReplay). Those are
+    // round trips to the shared QA project under load, not slow assertions: the base 30 s budget is
+    // the unit tree's, where no test leaves the process. Integration files talk to a remote Postgres
+    // through PostgREST, so they get a budget that survives a queued request. Nothing about what a
+    // test asserts changes; a genuinely hung call still fails, just later.
+    testTimeout: 120000,
     projects: [
       {
         extends: true,
