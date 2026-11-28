@@ -70,6 +70,14 @@ The script zips `dist/`, refuses to leave `index.html` out, uploads to the `ota-
 `<channel>/<version>.zip`, and writes one row in `ota_bundles`. `--dry-run` does everything except
 write.
 
+**It also refuses a bundle that cannot check for its own successor.** `VITE_OTA_MANIFEST_URL` is
+folded into the JavaScript at build time; without it the update path is dead code, so the phone
+never checks, never fails, and stays on that bundle forever. That is not hypothetical: 1.1.0–1.1.47
+were published to staging from a build that did not set the variable, and the phone that took
+1.1.29 (2026-11-25) could not see any later version. The publisher now fails before uploading, the
+staging deploy greps `dist/assets` for the URL before it publishes, and
+`tests/unit/otaBundleGuard.test.ts` fails if a publishing workflow stops setting it.
+
 **A candidate is not live.** Without `--activate` the row is stored as `candidate`: you can publish,
 inspect, and only then offer it.
 
@@ -130,6 +138,7 @@ of what shipped and when.
 | Bundle cannot break a shell | `required_native` vs installed `versionCode` |
 | Tampered download | sha256 in the ledger, verified by the plugin before install |
 | Broken bundle | `notifyAppReady()` timeout → automatic rollback |
+| Bundle can check for its own updates | build env (`VITE_OTA_CHANNEL`, `VITE_OTA_MANIFEST_URL`) + `dist` proof in `deploy-staging.yml` + `assertBundleCanUpdate` in `scripts/ota/publish.mjs`, guarded by `tests/unit/otaBundleGuard.test.ts` |
 | Two active bundles | partial unique index `ota_bundles_one_active_per_channel` |
 | Ledger not readable by clients | RLS on + every grant revoked from `anon`/`authenticated` (migration 0334) |
 | Only the publisher writes | `service_role` only; the manifest is the single reader |
