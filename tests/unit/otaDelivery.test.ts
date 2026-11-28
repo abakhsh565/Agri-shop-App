@@ -181,7 +181,7 @@ describe('the app announces and applies an available update', () => {
 
   test('Settings shows the bundle that is actually running', () => {
     expect(settings).toMatch(/runningBundleVersion\(\)/);
-    expect(settings).toMatch(/v\{bundleVersion \?\? APP_VERSION\}/);
+    expect(settings).toMatch(/settings\.versionFooter", \{ version: bundleVersion \?\? APP_VERSION \}/);
     expect(settings).toMatch(/checkForUpdateNow/);
   });
 });

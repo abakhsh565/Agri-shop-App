@@ -53,6 +53,13 @@ function notificationRoute(n: AppNotification, base: "/admin" | "/employee" | "/
     case "purchase": return `${base}/purchases`;
     case "low_stock": case "stock_adjust": return `${base}/products`;
     case "employee": return team;
+    // Alerts that name a book rather than a record still have to land on the screen that acts
+    // on them. Without these a reminder row was a dead tap that only marked itself read.
+    case "payment_reminder": return `${base}/alerts/reminders`;
+    case "credit_request": return `${base}/customers/credit-requests`;
+    case "farmer_message": case "farmer_credit": case "farmer_visit":
+    case "farmer_accepted": case "farmer_declined": case "farmer_joined":
+      return `${base}/messages`;
     default: return null;
   }
 }
@@ -113,7 +120,7 @@ export default function AdminNotificationsPage() {
   // More and the dashboard both open this screen; direct links fall back to More. The named
   // parent matters because `/notifications` is a two-segment path and has no history frame.
   const returnTo = useReturnTo(`${base}/more`);
-  const { items, loading, ready, load, subscribe, markAllRead, markManyRead, forBranch, unreadInBranch } =
+  const { items, loading, ready, load, subscribe, markAllRead, markManyRead, markOneRead, forBranch, unreadInBranch } =
     useNotificationStore();
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
@@ -347,8 +354,11 @@ export default function AdminNotificationsPage() {
                       testId={`notification-${n.id}`}
                       onClick={() => {
                         const route = notificationRoute(n, base);
+                        // ONE row was opened, so ONE row is read. Marking everything read here
+                        // cleared the Home bell's whole badge because a person looked at a
+                        // single sale, and the other rows silently lost their unread state.
+                        markOneRead(n.id);
                         if (route) navigate(route);
-                        markAllRead();
                       }}
                       style={{ opacity: n.read ? 0.72 : 1 }}
                       tile={

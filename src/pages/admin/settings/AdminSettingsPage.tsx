@@ -108,6 +108,14 @@ export default function AdminSettingsPage() {
         addToast(t("ota.updateAvailable"), "info");
       } else if (result === "UP_TO_DATE" || result === "NOT_NEWER") {
         addToast(t("ota.upToDate"), "success");
+      } else if (result === "NOT_NATIVE") {
+        // A browser tab has no bundle to update. "Could not check" is the wrong sentence:
+        // nothing failed, this surface simply has no OTA channel.
+        addToast(t("ota.checkWeb"), "info");
+      } else if (result === "NO_MANIFEST_URL" || result === "NO_CHANNEL") {
+        // This build was compiled without an update address or channel. Reporting it as a
+        // network failure told the owner to retry something that can never succeed.
+        addToast(t("ota.checkUnconfigured"), "info");
       } else {
         addToast(t("ota.checkFailed"), "error");
       }
@@ -538,7 +546,7 @@ export default function AdminSettingsPage() {
             they are on — so it is gone, and the version survives as the smallest text on
             the page, under the copyright, where every phone app puts it. */}
         <p className="text-11 mt-5 text-center" style={{ color: "var(--text-tertiary)" }}>
-          © 2026 {APP_NAME} · v{bundleVersion ?? APP_VERSION}
+          © 2026 {APP_NAME} · {t("settings.versionFooter", { version: bundleVersion ?? APP_VERSION })}
         </p>
       </div>
 

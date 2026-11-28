@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpCircle, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { applyOtaUpdate, subscribeToOtaUpdates, type OtaUpdateState } from "@/lib/ota";
 import { useT } from "@/lib/i18n";
 
@@ -16,6 +16,10 @@ import { useT } from "@/lib/i18n";
  * the bundle's own `notifyAppReady` call then confirms it booted, and the plugin rolls back
  * automatically if it did not. Dismissing installs nothing — the next launch offers the update
  * again, so it is never lost because a banner was closed.
+ *
+ * LAYOUT. The icon that used to sit at the leading edge is gone, and the action is a full-width
+ * button under the sentence (owner, 2026-11-28): the notice reads top to bottom as text, then
+ * action, instead of squeezing both into one row.
  */
 export default function UpdatePrompt() {
   const t = useT();
@@ -54,7 +58,7 @@ export default function UpdatePrompt() {
       aria-live="polite"
     >
       <div
-        className="flex items-start gap-3 px-4 py-3"
+        className="px-4 py-3"
         style={{
           background: "var(--brand)",
           color: "var(--brand-foreground, #ffffff)",
@@ -62,37 +66,38 @@ export default function UpdatePrompt() {
           boxShadow: "0 8px 24px rgba(0, 0, 0, 0.18)",
         }}
       >
-        <ArrowUpCircle size={20} className="shrink-0 mt-0.5" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="ds-body font-semibold" style={{ color: "inherit" }}>
-            {t("ota.updateAvailable")}
-          </p>
-          {state.version && (
-            <p className="text-12 mt-0.5" style={{ color: "inherit", opacity: 0.85 }}>
-              {t("ota.version", { version: state.version })}
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="ds-body font-semibold" style={{ color: "inherit" }}>
+              {t("ota.updateAvailable")}
             </p>
-          )}
+            {state.version && (
+              <p className="text-12 mt-0.5" style={{ color: "inherit", opacity: 0.85 }}>
+                {t("ota.version", { version: state.version })}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            aria-label={t("common.close")}
+            data-testid="ota-update-dismiss"
+            className="shrink-0 mt-0.5 ds-pressable"
+            style={{ color: "inherit" }}
+          >
+            <X size={16} />
+          </button>
         </div>
         <button
           type="button"
           onClick={() => void handleUpdate()}
           disabled={applying}
           data-testid="ota-update-now"
-          className="shrink-0 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-12 font-bold ds-pressable disabled:opacity-70"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-13 font-bold ds-pressable disabled:opacity-70"
           style={{ background: "var(--tone-page)", color: "var(--text-primary)" }}
         >
-          {applying && <Loader2 size={13} className="animate-spin" aria-hidden />}
+          {applying && <Loader2 size={14} className="animate-spin" aria-hidden />}
           {applying ? t("ota.updating") : t("ota.updateNow")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          aria-label={t("common.close")}
-          data-testid="ota-update-dismiss"
-          className="shrink-0 mt-0.5 ds-pressable"
-          style={{ color: "inherit" }}
-        >
-          <X size={16} />
         </button>
       </div>
     </div>

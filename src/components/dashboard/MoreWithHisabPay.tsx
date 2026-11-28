@@ -127,7 +127,9 @@ const ACTIONS: ShopAction[] = [
     icon: BellRing,
     labelKey: "shopAction.reminders",
     group: "credit",
-    to: "/admin/customers/reminders",
+    // The hub first, not one book: the tile is "Reminders", so it asks which kind rather than
+    // guessing customer payments and hiding the other three.
+    to: "/admin/reminders",
     permission: "customers.view",
     keywords: ["reminder", "reminders", "yaad dilana", "follow up", "یاد دہانی"],
   },

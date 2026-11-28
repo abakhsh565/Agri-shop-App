@@ -76,6 +76,7 @@ import SupplierPayablePage from "@/pages/admin/settings/SupplierPayablePage";
 import SupplierCreditPage from "@/pages/admin/settings/SupplierCreditPage";
 import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
+import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
 import AddEmployeePage from "@/pages/admin/employees/AddEmployeePage";
 import EmployeeSalaryPage from "@/pages/admin/employees/EmployeeSalaryPage";
 const AdminPurchasesPage = React.lazy(() => import("@/pages/admin/purchases/AdminPurchasesPage"));
@@ -548,6 +549,8 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="notifications.view" />,
         children: [
           { path: "notifications", element: <AdminNotificationsPage /> },
+          // Every reminder kind, one door. The books behind these rows are unchanged.
+          { path: "reminders", element: <RemindersHubPage /> },
         ] },
 
       // ── Alerts (requires alerts.view) ────────────────────────────────────
