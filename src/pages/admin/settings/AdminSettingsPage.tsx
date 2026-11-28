@@ -104,7 +104,7 @@ export default function AdminSettingsPage() {
     setCheckingUpdate(true);
     try {
       const result = await checkForUpdateNow();
-      if (result.startsWith("SCHEDULED:")) {
+      if (result.startsWith("AVAILABLE:")) {
         addToast(t("ota.updateAvailable"), "info");
       } else if (result === "UP_TO_DATE" || result === "NOT_NEWER") {
         addToast(t("ota.upToDate"), "success");

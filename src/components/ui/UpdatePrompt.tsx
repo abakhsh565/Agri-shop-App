@@ -11,11 +11,11 @@ import { useT } from "@/lib/i18n";
  * way to know an update had arrived was the footer version or logcat. The prompt makes the update a
  * thing the owner can see and act on.
  *
- * WHAT IT DOES NOT DO. It does not restart the app by itself. Tapping "Update Now" reloads the
- * WebView onto the bundle that is already downloaded and verified, so the same tap does not wait for
- * a network round trip; the bundle's own `notifyAppReady` call then confirms it booted, and the
- * plugin rolls back automatically if it did not. Dismissing leaves the update set for the next launch
- * — an update is never lost because a banner was closed.
+ * WHAT IT DOES NOT DO. It does not download or restart anything by itself. Tapping "Update Now"
+ * fetches the offered bundle, verifies its checksum in the plugin, swaps the WebView and reloads;
+ * the bundle's own `notifyAppReady` call then confirms it booted, and the plugin rolls back
+ * automatically if it did not. Dismissing installs nothing — the next launch offers the update
+ * again, so it is never lost because a banner was closed.
  */
 export default function UpdatePrompt() {
   const t = useT();

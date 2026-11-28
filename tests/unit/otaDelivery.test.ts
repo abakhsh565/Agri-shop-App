@@ -135,21 +135,30 @@ describe('integrity, compatibility and rollback are enforced', () => {
 });
 
 describe('the app announces and applies an available update', () => {
-  test('the download becomes an announced, ready update', () => {
+  test('an available offer becomes an announced, ready update', () => {
     expect(ota).toMatch(/status: 'idle' \| 'checking' \| 'ready' \| 'failed'/);
+    expect(ota).toMatch(/AVAILABLE:/);
     expect(ota).toMatch(/setUpdateState\(\{ status: 'ready'/);
     expect(ota).toMatch(/export function subscribeToOtaUpdates/);
   });
 
-  test('the download is queued, not installed behind the person\'s back', () => {
-    // `set()` reloads immediately and would hide the prompt entirely.
-    expect(ota).toMatch(/updater\.next\(\{ id: bundle\.id \}\)/);
-    expect(ota).not.toMatch(/updater\.set\(/);
+  test('nothing is downloaded or installed until the person taps Update Now', () => {
+    // Both `set()` and `next()` let the plugin reload, which replaces the prompt on screen.
+    expect(ota).not.toMatch(/updater\.next\(/);
+    const checkStart = ota.indexOf('export async function checkForUpdate(');
+    const applyStart = ota.indexOf('export async function applyOtaUpdate');
+    expect(checkStart).toBeGreaterThan(-1);
+    expect(applyStart).toBeGreaterThan(checkStart);
+    // The launch check only records the offer; the download lives in the apply path.
+    expect(ota.slice(checkStart, applyStart)).not.toMatch(/updater\.download\(/);
+    expect(ota.slice(applyStart)).toMatch(/CapacitorUpdater\.download\(offer\)/);
+    expect(ota.slice(applyStart)).toMatch(/CapacitorUpdater\.set\(\{ id: bundle\.id \}\)/);
   });
 
-  test('Update Now reloads onto the downloaded bundle', () => {
+  test('Update Now fetches and restarts onto the offered bundle', () => {
     expect(ota).toMatch(/export async function applyOtaUpdate/);
-    expect(ota).toMatch(/CapacitorUpdater\.reload\(\)/);
+    expect(ota).toMatch(/CapacitorUpdater\.download\(offer\)/);
+    expect(ota).toMatch(/CapacitorUpdater\.set\(\{ id: bundle\.id \}\)/);
   });
 
   test('the prompt shows the required sentence and calls the apply path', () => {

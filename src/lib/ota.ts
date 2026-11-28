@@ -46,6 +46,16 @@ let started = false;
 let pendingVersion: string | null = null;
 
 /**
+ * The offer the prompt is showing: everything needed to fetch it when the person taps.
+ *
+ * The download deliberately happens at that moment, not before. Both `set()` and `next()` hand
+ * control to the plugin, and on a real device the plugin reloaded the WebView a few seconds after
+ * `next()` — measured 2026-11-29 on a Sparx Neo 7 Ultra — which would replace the screen while the
+ * person was reading the notice. An offer with no download cannot race the UI.
+ */
+let pendingOffer: { version: string; url: string; checksum: string } | null = null;
+
+/**
  * What the in-app update prompt shows.
  *
  * `ready` is the only state with a user action: the bundle is downloaded, its checksum was verified
@@ -179,36 +189,32 @@ export async function checkForUpdate(updater: Updater): Promise<string> {
     return decision.reason;
   }
 
-  const bundle = await updater.download({
-    url: decision.url,
-    version: decision.version,
-    checksum: decision.checksum,
-  });
-  // QUEUED, NOT SWAPPED. `set()` would reload the WebView the instant the download finished, so
-  // the person would never see the prompt — and an update must not take the phone away from a sale
-  // being recorded. `next()` queues the bundle (it applies on the next launch) and the prompt's
-  // Update Now calls `reload()` to apply it immediately. Dismissing is therefore safe: the update
-  // still lands, it simply waits for the next start.
-  await updater.next({ id: bundle.id });
+  // ANNOUNCED, NOT INSTALLED. Nothing is downloaded until the person taps Update Now: a bundle
+  // that installs itself is an update they cannot decline, and a prompt they never get to read.
+  pendingOffer = { version: decision.version, url: decision.url, checksum: decision.checksum };
   pendingVersion = decision.version;
   setUpdateState({ status: 'ready', version: decision.version, notes: decision.notes });
-  return `SCHEDULED:${decision.version}`;
+  return `AVAILABLE:${decision.version}`;
 }
 
 /**
- * Apply the downloaded bundle now.
+ * Download the offered bundle and restart onto it.
  *
- * `next()` already queued it, so this is a reload rather than a second download. The
- * reloaded WebView calls `notifyAppReady` on boot (see `bootstrapOta`) and the plugin keeps the old
- * bundle unless that call arrives — an update that cannot start rolls itself back without a person.
+ * This is the only path that installs anything, and it runs only because a person tapped Update Now.
+ * `set()` swaps the WebView to the new bundle and reloads it; the reloaded app calls
+ * `notifyAppReady` on boot (see `bootstrapOta`), and the plugin restores the previous bundle if that
+ * call does not arrive — an update that cannot start rolls itself back without a person.
  */
 export async function applyOtaUpdate(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return false;
+  if (!Capacitor.isNativePlatform() || !pendingOffer) return false;
+  const offer = pendingOffer;
   try {
     const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
-    await CapacitorUpdater.reload();
+    const bundle = await CapacitorUpdater.download(offer);
+    await CapacitorUpdater.set({ id: bundle.id });
     return true;
   } catch {
+    setUpdateState({ status: 'failed' });
     return false;
   }
 }
@@ -265,7 +271,7 @@ export async function bootstrapOta(): Promise<void> {
         // One line per launch, so a support call can tell "up to date" apart from "never checked".
         // `checkForUpdate` names every refusal (NO_ANSWER, NATIVE_TOO_OLD, NOT_NEWER, …).
         console.info(`[OTA] ${result}`);
-        if (!result.startsWith('SCHEDULED:')) setUpdateState({ status: 'idle' });
+        if (!result.startsWith('AVAILABLE:')) setUpdateState({ status: 'idle' });
       })
       .catch(() => {
         // Housekeeping only. The next launch retries, and no prompt is shown.

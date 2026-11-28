@@ -184,8 +184,9 @@ of what shipped and when.
   app pointed at the wrong shop.
 * **Production OTA is automatic.** A gated `main` deployment builds the production bundle and runs
   the same OTA gate; the dispatch `dry_run` remains decision-only, because it deploys nothing.
-* **The prompt is the notification.** The app checks a few seconds after launch, downloads and
-  *queues* the bundle (`next()`, never `set()`, which would reload before anyone saw the notice),
-  and shows "New update available. Please update your app." with **Update Now**. Tapping calls
-  `reload()`; dismissing leaves the update queued so it still applies on the next start. Settings
-  shows the running bundle version and offers a manual check.
+* **The prompt is the notification.** The app checks a few seconds after launch and shows "New
+  update available. Please update your app." with **Update Now**. Nothing is downloaded or
+  installed before that tap: `set()` reloads immediately and `next()` was observed reloading a few
+  seconds later on a real device, either of which would replace the notice. The tap downloads,
+  verifies the checksum, swaps the bundle and reloads; dismissing installs nothing and the next
+  launch offers it again. Settings shows the running bundle version and offers a manual check.
