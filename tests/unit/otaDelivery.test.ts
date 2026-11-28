@@ -56,6 +56,10 @@ describe('both environment deploys publish through the OTA gate', () => {
     expect(gateStep).toMatch(/--confirm-production/);
   });
 
+  test('the manual publish workflow also goes through the gate', () => {
+    expect(read('.github/workflows/publish-ota.yml')).toMatch(/node scripts\/ota\/gate\.mjs/);
+  });
+
   test('the gate runs before the deployment reports its URL', () => {
     const publish = staging.indexOf('node scripts/ota/gate.mjs --env staging');
     const report = staging.indexOf('Report the live staging URL');
