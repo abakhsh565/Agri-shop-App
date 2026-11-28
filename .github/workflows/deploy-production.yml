@@ -112,6 +112,7 @@ jobs:
       # gate probes the production manifest for the `staging` channel expecting a 403. The staging
       # project is never reachable from here.
       - name: Is this a real deployment or a decision-only dry run?
+        id: mode
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_run" ]; then
@@ -121,15 +122,15 @@ jobs:
           else
             required=1
           fi
-          echo "OTA_REQUIRED=$required" >> "$GITHUB_ENV"
-          echo "OTA_REQUIRED=$required"
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+          echo "this run deploys: $required (1 = OTA is part of it)"
 
       - name: Install dependencies for the OTA build
-        if: env.OTA_REQUIRED == '1'
+        if: steps.mode.outputs.required == '1'
         run: npm ci --legacy-peer-deps
 
       - name: Build the production web bundle (VITE_APP_ENV=production)
-        if: env.OTA_REQUIRED == '1'
+        if: steps.mode.outputs.required == '1'
         env:
           VITE_APP_ENV: production
           VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
@@ -140,7 +141,7 @@ jobs:
         run: npm run build
 
       - name: The production bundle must be able to check for its own updates
-        if: env.OTA_REQUIRED == '1'
+        if: steps.mode.outputs.required == '1'
         env:
           OTA_MANIFEST_URL: ${{ secrets.PROD_SUPABASE_URL }}/functions/v1/ota-manifest
         run: |
@@ -156,7 +157,7 @@ jobs:
           echo "bundle carries the production OTA manifest URL"
 
       - name: OTA gate — publish, verify, roll back on failure
-        if: env.OTA_REQUIRED == '1'
+        if: steps.mode.outputs.required == '1'
         env:
           OTA_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
           OTA_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE }}

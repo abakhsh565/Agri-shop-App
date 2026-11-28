@@ -70,8 +70,8 @@ describe('both environment deploys publish through the OTA gate', () => {
   test('production OTA is automatic on a real deployment, not an opt-in input', () => {
     expect(production).not.toMatch(/inputs\.publish_ota/);
     const gateStep = step(production, 'OTA gate — publish, verify, roll back on failure');
-    expect(gateStep).toMatch(/env\.OTA_REQUIRED == '1'/);
-    expect(production).toMatch(/echo "OTA_REQUIRED=\$required"/);
+    expect(gateStep).toMatch(/steps\.mode\.outputs\.required == '1'/);
+    expect(production).toMatch(/echo "required=\$required" >> "\$GITHUB_OUTPUT"/);
   });
 
   test('the production gate step fails the job when OTA publishing fails', () => {
