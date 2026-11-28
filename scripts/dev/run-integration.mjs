@@ -66,8 +66,10 @@ console.log(`[integration] measured shard: ${group.length} files, up to 4 worker
 console.log(`[integration] serial remainder: ${rest.length} files, one at a time`);
 if (!listOnly) console.log('[integration] one Vitest process holds the QA lock across both ordered phases.');
 
-function run(extraArgs) {
-  const result = spawnSync(process.execPath, [vitestBin, ...extraArgs], {
+// `fullArgs` already starts with the Vitest entry point (see `args`); adding it again here made the
+// second copy a positional filter, which matched no test file on CI and failed the gate in 300 ms.
+function run(fullArgs) {
+  const result = spawnSync(process.execPath, fullArgs, {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -90,7 +92,7 @@ try {
   const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
   failedFiles = (report.testResults ?? [])
     .filter((file) => file.status === 'failed' || (file.assertionResults ?? []).some((test) => test.status === 'failed'))
-    .map((file) => path.relative(ROOT, file.name ?? ''))
+    .map((file) => path.relative(ROOT, file.name ?? '').split(path.sep).join('/'))
     .filter((file) => file.startsWith('tests/integration/') && fs.existsSync(path.join(ROOT, file)));
 } catch (err) {
   console.error(`[integration] could not read the run report: ${err.message}`);
@@ -102,7 +104,7 @@ if (failedFiles.length === 0) {
 
 console.log(`[integration] re-running ${failedFiles.length} failed file(s) once, alone on the idle database:`);
 for (const file of failedFiles) console.log(`[integration]   ${file}`);
-const retryStatus = run(['run', ...process.argv.slice(2), '--config', configPath, ...failedFiles]);
+const retryStatus = run([vitestBin, 'run', ...process.argv.slice(2), '--config', configPath, ...failedFiles]);
 console.log(
   retryStatus === 0
     ? '[integration] the retry pass is green; the first pass failure was the shared project answering late.'
