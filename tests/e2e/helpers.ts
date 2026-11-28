@@ -544,15 +544,20 @@ export async function loginViaUi(
 
     // CONFIRM: the 4th digit saves the PIN and either navigates away or shows
     // the success screen.
+    // Saving a PIN is a server round trip, not a render: on QA it can take longer than a render does,
+    // and a 5 s budget here failed `sessionRefresh` twice in one run while the save was still in
+    // flight (measured 2026-11-28, job 141059382069). 20 s is still a bounded wait, and the URL tells
+    // the truth either way, so this waits for a slow save instead of asserting a faster one.
+    const pinSave = 20000;
     await enterPinDigits();
     try {
-      await expect.poll(leftPinSet, { timeout: 5000 }).toBe(true);
+      await expect.poll(leftPinSet, { timeout: pinSave }).toBe(true);
     } catch {
       if (page.url().includes('pin-set') && (await pinPad.count()) > 0) {
         await clearPin();
         try {
           await enterPinDigits();
-          await expect.poll(leftPinSet, { timeout: 5000 }).toBe(true);
+          await expect.poll(leftPinSet, { timeout: pinSave }).toBe(true);
         } catch (retryErr) {
           // A slow save from the first attempt may have finished while
           // retrying; only fail if the page is still on the pin-set form.
