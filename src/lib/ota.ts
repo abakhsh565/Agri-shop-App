@@ -57,6 +57,23 @@ export function otaChannel(): OtaChannel | null {
   }
 }
 
+/**
+ * The bundle version the WebView is actually running, for the screen that shows it.
+ *
+ * The footer used to print the version compiled into the shell, which never changes when an OTA
+ * bundle arrives — so a phone can be running 1.1.48 while telling its owner 1.0.0, and "did the
+ * update land?" becomes a question only logcat can answer. This answers it on the device.
+ */
+export async function runningBundleVersion(): Promise<string | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+    return await currentBundleVersion(CapacitorUpdater);
+  } catch {
+    return null;
+  }
+}
+
 /** The version of the bundle that is running right now. */
 export async function currentBundleVersion(updater: Updater): Promise<string> {
   try {
@@ -158,9 +175,15 @@ export async function bootstrapOta(): Promise<void> {
   if (!MANIFEST_URL || !otaChannel()) return;
 
   const run = () => {
-    void checkForUpdate(updater).catch(() => {
-      // Housekeeping only. The next launch retries.
-    });
+    void checkForUpdate(updater)
+      .then((result) => {
+        // One line per launch, so a support call can tell "up to date" apart from "never checked".
+        // `checkForUpdate` names every refusal (NO_ANSWER, NATIVE_TOO_OLD, NOT_NEWER, …).
+        console.info(`[OTA] ${result}`);
+      })
+      .catch(() => {
+        // Housekeeping only. The next launch retries.
+      });
   };
 
   if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {

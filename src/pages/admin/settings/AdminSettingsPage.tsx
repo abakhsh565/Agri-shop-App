@@ -28,6 +28,7 @@ import { deleteAccount } from "@/lib/auth";
 import { forgetLastProfile, forgetPhoneVerification } from "@/lib/loginWindow";
 import { entryDoor } from "@/lib/entryDoor";
 import { APP_NAME, APP_VERSION } from "@/lib/brand";
+import { runningBundleVersion } from "@/lib/ota";
 import {
   biometricUnavailableReason,
   BIOMETRIC_REASON_KEY,
@@ -74,6 +75,25 @@ export default function AdminSettingsPage() {
    * what this screen manages: removing it would take every branch with it.
    */
   const [accountDeleteOpen, setAccountDeleteOpen] = useState(false);
+  /**
+   * The bundle the phone is ACTUALLY running, not the one its shell shipped with.
+   *
+   * OTA can replace every screen while `versionName` in the APK stays put, so the compiled
+   * `APP_VERSION` is the wrong answer to "which update is this?" — it never changes when an
+   * update lands. On a phone this reads the updater's current bundle (1.1.48, …); on the web it
+   * stays the compiled version. Either way the footer is the place the owner can check in
+   * seconds, without a cable.
+   */
+  const [bundleVersion, setBundleVersion] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void runningBundleVersion().then((version) => {
+      if (active && version) setBundleVersion(version);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const branches = useShopStore((s) => s.branches);
   const branchesLoaded = useShopStore((s) => s.branchesLoaded);
   const loadBranches = useShopStore((s) => s.loadBranches);
@@ -474,7 +494,7 @@ export default function AdminSettingsPage() {
             they are on — so it is gone, and the version survives as the smallest text on
             the page, under the copyright, where every phone app puts it. */}
         <p className="text-11 mt-5 text-center" style={{ color: "var(--text-tertiary)" }}>
-          © 2026 {APP_NAME} · v{APP_VERSION}
+          © 2026 {APP_NAME} · v{bundleVersion ?? APP_VERSION}
         </p>
       </div>
 
