@@ -45,6 +45,41 @@ type Updater = typeof import('@capgo/capacitor-updater').CapacitorUpdater;
 let started = false;
 let pendingVersion: string | null = null;
 
+/**
+ * What the in-app update prompt shows.
+ *
+ * `ready` is the only state with a user action: the bundle is downloaded, its checksum was verified
+ * by the plugin, it is set as the next bundle, and the person can reload onto it now. Every other
+ * state exists so the prompt can stay silent for the right reason instead of guessing.
+ */
+export interface OtaUpdateState {
+  status: 'idle' | 'checking' | 'ready' | 'failed';
+  version: string | null;
+  notes: string | null;
+}
+
+let updateState: OtaUpdateState = { status: 'idle', version: null, notes: null };
+const updateListeners = new Set<(state: OtaUpdateState) => void>();
+
+function setUpdateState(patch: Partial<OtaUpdateState>): void {
+  updateState = { ...updateState, ...patch };
+  for (const listener of updateListeners) listener(updateState);
+}
+
+/** The current state, for a screen that mounts after the check already finished. */
+export function otaUpdateState(): OtaUpdateState {
+  return updateState;
+}
+
+/** Subscribe to update state. Fires immediately, so a late mount is never uninformed. */
+export function subscribeToOtaUpdates(listener: (state: OtaUpdateState) => void): () => void {
+  updateListeners.add(listener);
+  listener(updateState);
+  return () => {
+    updateListeners.delete(listener);
+  };
+}
+
 /** The channel this build may update from, or null when OTA is not configured for it. */
 export function otaChannel(): OtaChannel | null {
   try {
@@ -122,24 +157,74 @@ export async function checkForUpdate(updater: Updater): Promise<string> {
   const channel = otaChannel();
   if (!channel) return 'NO_CHANNEL';
 
+  setUpdateState({ status: 'checking' });
+
   const [nativeVersion, currentVersion] = await Promise.all([nativeVersionCode(), currentBundleVersion(updater)]);
 
-  const offer = await fetchOffer(channel, nativeVersion, currentVersion);
-  if (!offer) return 'NO_ANSWER';
+  let offer: ManifestOffer | null;
+  try {
+    offer = await fetchOffer(channel, nativeVersion, currentVersion);
+  } catch {
+    setUpdateState({ status: 'failed' });
+    throw new Error('OTA_MANIFEST_UNREACHABLE');
+  }
+  if (!offer) {
+    setUpdateState({ status: 'failed' });
+    return 'NO_ANSWER';
+  }
 
   const decision = decideOffer(offer, { channel, nativeVersion, currentVersion });
-  if (!decision.apply) return decision.reason;
+  if (!decision.apply) {
+    setUpdateState({ status: 'idle', version: null, notes: null });
+    return decision.reason;
+  }
 
   const bundle = await updater.download({
     url: decision.url,
     version: decision.version,
     checksum: decision.checksum,
   });
-  // Applied at the next launch rather than now: an update must never take the phone away from a sale
-  // being recorded.
-  await updater.set({ id: bundle.id });
+  // QUEUED, NOT SWAPPED. `set()` would reload the WebView the instant the download finished, so
+  // the person would never see the prompt — and an update must not take the phone away from a sale
+  // being recorded. `next()` queues the bundle (it applies on the next launch) and the prompt's
+  // Update Now calls `reload()` to apply it immediately. Dismissing is therefore safe: the update
+  // still lands, it simply waits for the next start.
+  await updater.next({ id: bundle.id });
   pendingVersion = decision.version;
+  setUpdateState({ status: 'ready', version: decision.version, notes: decision.notes });
   return `SCHEDULED:${decision.version}`;
+}
+
+/**
+ * Apply the downloaded bundle now.
+ *
+ * `next()` already queued it, so this is a reload rather than a second download. The
+ * reloaded WebView calls `notifyAppReady` on boot (see `bootstrapOta`) and the plugin keeps the old
+ * bundle unless that call arrives — an update that cannot start rolls itself back without a person.
+ */
+export async function applyOtaUpdate(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+    await CapacitorUpdater.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A check the owner asks for from Settings. Shares every rule with the launch check. */
+export async function checkForUpdateNow(): Promise<string> {
+  if (!Capacitor.isNativePlatform()) return 'NOT_NATIVE';
+  try {
+    const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+    const result = await checkForUpdate(CapacitorUpdater);
+    console.info(`[OTA] manual check: ${result}`);
+    return result;
+  } catch {
+    setUpdateState({ status: 'failed' });
+    return 'FAILED';
+  }
 }
 
 /** The version downloaded and waiting for the next launch, when there is one. */
@@ -180,9 +265,11 @@ export async function bootstrapOta(): Promise<void> {
         // One line per launch, so a support call can tell "up to date" apart from "never checked".
         // `checkForUpdate` names every refusal (NO_ANSWER, NATIVE_TOO_OLD, NOT_NEWER, …).
         console.info(`[OTA] ${result}`);
+        if (!result.startsWith('SCHEDULED:')) setUpdateState({ status: 'idle' });
       })
       .catch(() => {
-        // Housekeeping only. The next launch retries.
+        // Housekeeping only. The next launch retries, and no prompt is shown.
+        setUpdateState({ status: 'failed' });
       });
   };
 

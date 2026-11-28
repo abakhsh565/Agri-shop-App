@@ -408,6 +408,14 @@ export const translations = {
 
     // Settings
     "settings.title":       "Settings",
+    "settings.appVersion.hint": "Tap to check for updates",
+    // OTA — the app's own web code arriving without the Play Store.
+    "ota.updateAvailable":  "New update available. Please update your app.",
+    "ota.updateNow":        "Update Now",
+    "ota.updating":         "Updating…",
+    "ota.version":          "Version {version}",
+    "ota.upToDate":         "You are on the latest version",
+    "ota.checkFailed":      "Could not check for updates. Please try again.",
     // The Settings page is a menu: four groups, and under each row the things that live behind
     // it. The rows name the owner's own work — sales, stock, money — rather than our screens.
     "settings.menuGroup.business":   "Business",
@@ -6346,6 +6354,13 @@ export const translations = {
 
     // Settings
     "settings.title":       "سیٹنگز",
+    "settings.appVersion.hint": "اپ ڈیٹ چیک کرنے کے لیے دبائیں",
+    "ota.updateAvailable":  "نیا اپ ڈیٹ دستیاب ہے۔ براہ کرم اپنی ایپ اپ ڈیٹ کریں۔",
+    "ota.updateNow":        "ابھی اپ ڈیٹ کریں",
+    "ota.updating":         "اپ ڈیٹ ہو رہا ہے…",
+    "ota.version":          "ورژن {version}",
+    "ota.upToDate":         "آپ تازہ ترین ورژن پر ہیں",
+    "ota.checkFailed":      "اپ ڈیٹ چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
     "settings.menuGroup.business":   "کاروبار",
     "settings.menuGroup.operations": "روزمرہ کام",
     "settings.menuGroup.finance":    "مالیات اور بصیرت",

@@ -41,11 +41,6 @@ on:
         required: false
         type: boolean
         default: true
-      publish_ota:
-        description: 'Also publish this commit as the production OTA bundle (offers the update to installed phones)'
-        required: false
-        type: boolean
-        default: false
       ota_version:
         description: 'OTA version for the production channel (must be newer than the active one; default 1.1.<dispatch run>)'
         required: false
@@ -103,19 +98,38 @@ jobs:
 
       # INSTALLED PHONES ARE UPDATED BY THE OTA CHANNEL, NOT BY VERCEL. The Vercel step above
       # redeploys the web app for browser users; an APK already on a phone asks `ota-manifest` for a
-      # bundle, and that function offers one only when its version is strictly newer than the
-      # running one. So a production promotion is not complete until the bundle is published and
-      # provably downloadable.
+      # bundle. So a production promotion is not complete until the production bundle is published
+      # and verified — automatically, as part of the same deployment.
       #
-      # It runs ONLY on an explicit dispatch that asks for it (`publish_ota: true`): a bundle is
-      # offered to real devices, so it is an owner decision, never a side effect of a green CI run
-      # on main. The default dispatch stays a decision-only dry run.
+      # WHY AUTOMATIC NOW. These steps used to need `publish_ota: true` on a manual dispatch, which
+      # meant a gated promotion could go live while every installed phone stayed on the previous
+      # bundle, and nothing failed. A deployment either delivers to installed phones or it is not a
+      # deployment: the gate below runs on every real deploy (a successful CI run on main, or a
+      # dispatch with dry_run=false) and fails the job if OTA publishing fails. The dry run stays
+      # decision-only, because it deploys nothing at all.
+      #
+      # SEPARATION. This job uses PROD_* only, builds with the production project's own URL, and the
+      # gate probes the production manifest for the `staging` channel expecting a 403. The staging
+      # project is never reachable from here.
+      - name: Is this a real deployment or a decision-only dry run?
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            required=1
+          elif [ "${{ inputs.dry_run }}" = "true" ]; then
+            required=0
+          else
+            required=1
+          fi
+          echo "OTA_REQUIRED=$required" >> "$GITHUB_ENV"
+          echo "OTA_REQUIRED=$required"
+
       - name: Install dependencies for the OTA build
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ota }}
+        if: env.OTA_REQUIRED == '1'
         run: npm ci --legacy-peer-deps
 
       - name: Build the production web bundle (VITE_APP_ENV=production)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ota }}
+        if: env.OTA_REQUIRED == '1'
         env:
           VITE_APP_ENV: production
           VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
@@ -125,43 +139,47 @@ jobs:
           VITE_OTA_MANIFEST_URL: ${{ secrets.PROD_SUPABASE_URL }}/functions/v1/ota-manifest
         run: npm run build
 
-      - name: Publish the production OTA bundle
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ota }}
+      - name: The production bundle must be able to check for its own updates
+        if: env.OTA_REQUIRED == '1'
+        env:
+          OTA_MANIFEST_URL: ${{ secrets.PROD_SUPABASE_URL }}/functions/v1/ota-manifest
+        run: |
+          set -euo pipefail
+          if [ -z "${OTA_MANIFEST_URL%/functions/v1/ota-manifest}" ]; then
+            echo "::error::PROD_SUPABASE_URL is not configured, so the bundle cannot name its manifest"
+            exit 1
+          fi
+          if ! grep -rqF "$OTA_MANIFEST_URL" dist/assets; then
+            echo "::error::the production bundle does not carry the OTA manifest URL — an install of it could never update"
+            exit 1
+          fi
+          echo "bundle carries the production OTA manifest URL"
+
+      - name: OTA gate — publish, verify, roll back on failure
+        if: env.OTA_REQUIRED == '1'
         env:
           OTA_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
           OTA_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE }}
+          OTA_ANON_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
           REQUESTED_VERSION: ${{ inputs.ota_version }}
         run: |
           set -euo pipefail
-          if [ -z "${OTA_SUPABASE_URL:-}" ] || [ -z "${OTA_SERVICE_ROLE_KEY:-}" ]; then
-            echo "::error::PROD_SUPABASE_URL / PROD_SUPABASE_SERVICE_ROLE are not configured — cannot publish an OTA bundle"
-            exit 1
-          fi
+          for key in OTA_SUPABASE_URL OTA_SERVICE_ROLE_KEY OTA_ANON_KEY; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::$key is not configured — the production deployment is NOT complete without an OTA bundle"
+              exit 1
+            fi
+          done
           version="${REQUESTED_VERSION:-}"
           if [ -z "$version" ]; then
             version=$(node -e "const p=require('./package.json');const [a,b]=String(p.version).split('.');process.stdout.write(a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER)")
           fi
           echo "OTA_VERSION=$version" >> "$GITHUB_ENV"
-          node scripts/ota/publish.mjs --env production --confirm-production --version "$version" --activate \
+          node scripts/ota/gate.mjs --env production --confirm-production --version "$version" --activate \
+            --manifest-url "$OTA_SUPABASE_URL/functions/v1/ota-manifest" \
             --notes "deploy production ${GITHUB_SHA:0:7}"
-
-      - name: The production bundle must actually download
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ota }}
-        env:
-          OTA_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
-          OTA_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE }}
-        run: |
-          set -euo pipefail
-          url=$(curl -fsS "$OTA_SUPABASE_URL/rest/v1/ota_bundles?channel=eq.production&status=eq.active&select=version,url" \
-            -H "apikey: $OTA_SERVICE_ROLE_KEY" -H "Authorization: Bearer $OTA_SERVICE_ROLE_KEY" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0];if(!r)process.exit(3);process.stdout.write(r.url)})')
-          code=$(curl -s -o /dev/null -w "%{http_code}" -r 0-1023 "$url")
-          echo "active production bundle: $url (HTTP $code)"
-          if [ "$code" != "200" ]; then
-            echo "::error::the active production bundle is not downloadable"
-            exit 1
-          fi
           {
-            echo "- OTA bundle: \`$url\`"
-            echo "- OTA version: \`$OTA_VERSION\` (HTTP $code)"
+            echo "- OTA channel: production (production project)"
+            echo "- OTA version: \`$version\` — verified against the manifest and re-hashed"
+            echo "- Staging and production are separate projects; the gate confirmed this project refuses \`staging\`."
           } >> "$GITHUB_STEP_SUMMARY"

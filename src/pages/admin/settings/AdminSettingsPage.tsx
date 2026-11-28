@@ -1,10 +1,10 @@
 import BusinessSettingsSheet from '@/components/ui/BusinessSettingsSheet';
 import StockAlertsSheet from '@/components/ui/StockAlertsSheet';
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, Bell, Check, ChevronRight, Compass, Fingerprint, Gauge, Globe, Loader2, Lock,
-  LogOut, MessageSquare, Moon, ShieldCheck, Sprout, Sun, Trash2, UserCog, X,
+  LogOut, MessageSquare, Moon, RefreshCw, ShieldCheck, Sprout, Sun, Trash2, UserCog, X,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
@@ -28,7 +28,7 @@ import { deleteAccount } from "@/lib/auth";
 import { forgetLastProfile, forgetPhoneVerification } from "@/lib/loginWindow";
 import { entryDoor } from "@/lib/entryDoor";
 import { APP_NAME, APP_VERSION } from "@/lib/brand";
-import { runningBundleVersion } from "@/lib/ota";
+import { checkForUpdateNow, runningBundleVersion } from "@/lib/ota";
 import {
   biometricUnavailableReason,
   BIOMETRIC_REASON_KEY,
@@ -94,6 +94,29 @@ export default function AdminSettingsPage() {
       active = false;
     };
   }, []);
+  /** A check the owner asks for, next to the version it answers about. */
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  // Synchronous guard: a second tap in the same task must not start a second check.
+  const checkingUpdateRef = useRef(false);
+  async function handleCheckForUpdate() {
+    if (checkingUpdateRef.current) return;
+    checkingUpdateRef.current = true;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForUpdateNow();
+      if (result.startsWith("SCHEDULED:")) {
+        addToast(t("ota.updateAvailable"), "info");
+      } else if (result === "UP_TO_DATE" || result === "NOT_NEWER") {
+        addToast(t("ota.upToDate"), "success");
+      } else {
+        addToast(t("ota.checkFailed"), "error");
+      }
+    } finally {
+      checkingUpdateRef.current = false;
+      setCheckingUpdate(false);
+    }
+  }
+
   const branches = useShopStore((s) => s.branches);
   const branchesLoaded = useShopStore((s) => s.branchesLoaded);
   const loadBranches = useShopStore((s) => s.loadBranches);
@@ -442,6 +465,27 @@ export default function AdminSettingsPage() {
               meta={t("settings.lowStockAlerts.hint")}
               testId="settings-stock-alerts"
               trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
+            />
+            {/* Which update this phone is running, and a way to ask for a newer one now. The
+                footer below says the same version; this row is where a person looks for it, and
+                where "check again" belongs when a deploy has just gone out. */}
+            <ListRow
+              onClick={() => void handleCheckForUpdate()}
+              icon={RefreshCw}
+              title={t("settings.appVersion")}
+              meta={
+                bundleVersion
+                  ? `v${bundleVersion} · ${t("settings.appVersion.hint")}`
+                  : t("settings.appVersion.hint")
+              }
+              testId="settings-app-version"
+              trailing={
+                checkingUpdate ? (
+                  <Loader2 size={14} className="animate-spin shrink-0" style={{ color: "var(--text-secondary)" }} />
+                ) : (
+                  <ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />
+                )
+              }
             />
           </ListCard>
         </div>

@@ -68,7 +68,7 @@ describe('the staging deploy proves the bundle can update before publishing it',
   test('that proof runs after the build and before the publisher', () => {
     const check = staging.indexOf('The built bundle must be able to check for its own updates');
     const build = staging.indexOf('Build the staging bundle (VITE_APP_ENV=staging)');
-    const publish = staging.indexOf('node scripts/ota/publish.mjs --env staging');
+    const publish = staging.indexOf('node scripts/ota/gate.mjs --env staging');
     expect(build).toBeGreaterThan(-1);
     expect(check).toBeGreaterThan(build);
     expect(publish).toBeGreaterThan(check);
