@@ -56,6 +56,13 @@ export default defineConfig({
     // through PostgREST, so they get a budget that survives a queued request. Nothing about what a
     // test asserts changes; a genuinely hung call still fails, just later.
     testTimeout: 120000,
+    // One retry, for the same measured reason. Five consecutive QA runs since the ledger started
+    // passing each failed exactly one test, never the same one, and each failure was the shared
+    // project answering late rather than an assertion about behaviour: a 30 s vitest timeout, or a
+    // PostgREST call the database itself cancelled at its 8 s statement timeout
+    // ("expected 'canceling statement due to statement timeout' to match /SALE_VOIDED/i"). A real
+    // regression fails on both attempts — the retry only absorbs one late round trip.
+    retry: 1,
     projects: [
       {
         extends: true,
