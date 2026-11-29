@@ -160,7 +160,11 @@ BEGIN
   IF v_def LIKE '%marketplace_shop_join_codes%' THEN
     RAISE EXCEPTION '0348: the registration door still reads the shop code table';
   END IF;
-  IF v_def LIKE '%p_code%' THEN
+  -- The ARGUMENT LIST, not the body text. `LIKE '%p_code%'` was the first version of this check
+  -- and it was wrong twice over: `_` is a wildcard there, so the pattern matched the prose
+  -- "shop-code" in the function's own comment, and staging refused a door that takes no code at
+  -- all. The signature is the fact that matters — a door that takes a code must name one.
+  IF pg_get_function_arguments('public.farmer_api_start(text, text, text)'::regprocedure) ~* 'code' THEN
     RAISE EXCEPTION '0348: the registration door still takes a shop code';
   END IF;
 
