@@ -228,6 +228,13 @@ export default function CashPositionPage() {
       addToast(t("copy.enterCountedCash"), "warning");
       return;
     }
+    // A day's till cannot hold more than the day produced. The count is a verification of the
+    // expected figure, not a second, independent input (owner, 2026-11-29): an amount above it is
+    // a mis-tap or a note from another day, and saving it would hide a real variance.
+    if (amount > expected + 0.005) {
+      addToast(t("cashPosition.countOverExpected", { amount: formatCurrency(expected) }), "warning");
+      return;
+    }
     setSavingCash(true);
     try {
       // The ledger's current name (`0025` dropped the `_v1` form; `0308` restores the write under
@@ -558,14 +565,20 @@ export default function CashPositionPage() {
         <div className="px-4 pb-4">
           {/* The reference's field label is a sentence, not a section caps line: one field in a
               sheet is a form, and a form labels the thing you type, not the section you are in. */}
-          <p className="text-13 font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
-            {t("admin.countedCash")}
-          </p>
+          <div className="flex items-baseline justify-between gap-3 mb-2">
+            <p className="text-13 font-medium" style={{ color: "var(--text-secondary)" }}>
+              {t("admin.countedCash")}
+            </p>
+            <p className="text-11 tabular-nums" style={{ color: "var(--text-tertiary)" }}>
+              {t("cashPosition.expectedToday")}: {formatCurrency(expected)}
+            </p>
+          </div>
           <input
             autoFocus
             type="number"
             inputMode="decimal"
             min="0"
+            max={expected}
             step="0.01"
             value={cashAmount}
             onChange={(event) => setCashAmount(event.target.value)}
@@ -581,6 +594,9 @@ export default function CashPositionPage() {
               border: "1.5px solid var(--brand)",
             }}
           />
+          <p className="text-11 mt-2" style={{ color: "var(--text-tertiary)" }}>
+            {t("cashPosition.countLimitHint", { amount: formatCurrency(expected) })}
+          </p>
           <div className="flex gap-2 mt-4">
             <button
               type="button"

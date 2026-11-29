@@ -12,11 +12,10 @@ interface SheetProps {
   title: string;
   onClose: () => void;
   /**
-   * Whether to draw the leading close button. **Default true; turn it off for any sheet that
-   * resolves in one tap** — a picker where tapping a row is the answer does not need a second
-   * way to say the same thing, and the scrim, the Escape key and the Android back button all
-   * still dismiss it. Sheets that collect several values, or hold content with no other exit
-   * (a video, an explanation), keep it: there the cross is the only visible way out.
+   * Whether to draw the leading close button. **Default false (owner's instruction,
+   * 2026-11-29): no bottom sheet in the app shows a cross icon.** The grabber, the scrim, the
+   * Escape key and the Android back button all still dismiss it, so a sheet that collects
+   * values keeps a visible Cancel/action where one is genuinely needed.
    */
   closeButton?: boolean;
   /** Optional single trailing icon action, as on the reference board. */
@@ -45,7 +44,7 @@ export default function Sheet({
   open,
   title,
   onClose,
-  closeButton = true,
+  closeButton = false,
   actionIcon: ActionIcon,
   actionLabel,
   onAction,

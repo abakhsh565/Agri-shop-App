@@ -38,9 +38,15 @@
      never text-[13px], so no screen owns a size. */
   --text-8: var(--fs-8);
   --text-9: var(--fs-9);
+  /* Small type carries weight, not size. The owner's rule (2026-11-29): every 10/11/12
+     label is semibold app-wide, instead of each screen remembering `font-semibold`.
+     Tailwind v4 reads `--text-*--font-weight` as the default weight for that utility. */
   --text-10: var(--fs-10);
+  --text-10--font-weight: 600;
   --text-11: var(--fs-11);
+  --text-11--font-weight: 600;
   --text-12: var(--fs-12);
+  --text-12--font-weight: 600;
   --text-13: var(--fs-13);
   --text-14: var(--fs-14);
   --text-15: var(--fs-15);

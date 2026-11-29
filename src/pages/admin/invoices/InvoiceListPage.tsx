@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ReceiptText, Settings } from "lucide-react";
+import { Eye, Plus, ReceiptText, Settings } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
@@ -12,21 +12,9 @@ import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import RollingNumber from "@/components/ui/RollingNumber";
-import {
-  invoiceStatusKey,
-  invoiceSummary,
-  isInvoiceOverdue,
-  listInvoices,
-  type Invoice,
-} from "@/lib/invoices";
+import { invoiceSummary, listInvoices, type Invoice } from "@/lib/invoices";
 
 type Filter = "all" | "unpaid" | "paid";
-
-const STATUS_TONE: Record<string, { bg: string; color: string }> = {
-  unpaid: { bg: "var(--warning-bg)", color: "var(--warning)" },
-  partial: { bg: "var(--warning-bg)", color: "var(--warning)" },
-  paid: { bg: "rgba(132,204,22,0.14)", color: "var(--brand-dark)" },
-};
 
 /**
  * The shop's invoice book.
@@ -168,9 +156,6 @@ export default function InvoiceListPage() {
               one list on the page that did not line up with anything. */}
           <ListCard className="mx-4">
             {visible.map((inv) => {
-              const overdue = isInvoiceOverdue(inv);
-              const due = Math.max(inv.total - inv.amount_paid, 0);
-              const tone = STATUS_TONE[inv.status] ?? STATUS_TONE.unpaid;
               return (
                 <ListRow
                   key={inv.id}
@@ -189,20 +174,23 @@ export default function InvoiceListPage() {
                       {formatDate(inv.issued_on)} · <RollingNumber text={formatCurrency(inv.total)} />
                     </>
                   }
+                  // One action per invoice: its own eye. The status chip and due amount used to sit
+                  // on every row as a second, non-clickable trailing block; the row\'s job is to
+                  // open the invoice, and the eye is the one control that says so.
                   trailing={
-                    <div className="flex flex-col items-end gap-1">
-                      <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-full text-10 font-bold whitespace-nowrap"
-                        style={{ background: tone.bg, color: tone.color }}
-                      >
-                        {overdue ? t("invoice.overdue") : t(invoiceStatusKey(inv.status))}
-                      </span>
-                      {due > 0 && (
-                        <span className="text-11 tabular-nums" style={{ color: "var(--text-secondary)" }}>
-                          <RollingNumber text={formatCurrency(due)} />
-                        </span>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        navigate(`${base}/invoices/${inv.id}`);
+                      }}
+                      aria-label={`${t("invoiceSettings.preview")} ${inv.invoice_number}`}
+                      data-testid={`invoice-eye-${inv.id}`}
+                      className="flex items-center justify-center size-9 rounded-full active:opacity-60 shrink-0"
+                      style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
+                    >
+                      <Eye size={16} />
+                    </button>
                   }
                 />
               );

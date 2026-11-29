@@ -573,8 +573,7 @@ export default function CustomerReceivablePage() {
       <Sheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title={t("customers.recordPayment")}
-        closeButton
+        title={t("customers.recordPayment")}
       >
         <div className="px-4 pb-2">
           <SearchBar

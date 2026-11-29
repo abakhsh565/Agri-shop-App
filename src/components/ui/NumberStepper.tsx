@@ -65,13 +65,19 @@ export default function NumberStepper({
     setDraft(null);
   };
 
-  const height = size === "sm" ? 40 : 44;
-  const key = size === "sm" ? 32 : 36;
+  // The centre number must always be readable. A plate narrower than its two keys plus a digit
+  // was the "minus and plus show, the number does not" bug in the reminder sheet: 92px of plate
+  // held 2x32px keys and left 20px for the value. The keys are round (48/46px targets) and the
+  // plate refuses to be narrower than the keys plus room for the number.
+  const height = size === "sm" ? 44 : 48;
+  const key = size === "sm" ? 40 : 46;
+  const plateWidth =
+    typeof width === "number" ? Math.max(width, key * 2 + 44) : width;
 
   return (
     <div
-      className="inline-flex items-center shrink-0 rounded-[var(--radius-tile)] p-0.5"
-      style={{ background: "var(--surface-2)", height, width }}
+      className="inline-flex items-center shrink-0 rounded-full p-0.5"
+      style={{ background: "var(--surface-2)", height, width: plateWidth }}
       data-testid={inputTestId ? `${inputTestId}-stepper` : undefined}
     >
       <button
@@ -79,7 +85,7 @@ export default function NumberStepper({
         onClick={() => onChange(clamp(value - step))}
         disabled={disabled || value <= min}
         aria-label={tNow("common.decrease")}
-        className="flex items-center justify-center shrink-0 rounded-[10px] ds-pressable disabled:opacity-30"
+        className="flex items-center justify-center shrink-0 rounded-full ds-pressable disabled:opacity-30"
         style={{ height: key, width: key, background: "var(--background)", color: "var(--text-primary)" }}
       >
         <span className="font-semibold leading-none" style={{ fontSize: 16 }}>−</span>
@@ -110,7 +116,7 @@ export default function NumberStepper({
         onClick={() => onChange(clamp(value + step))}
         disabled={disabled || (max != null && value >= max)}
         aria-label={tNow("common.increase")}
-        className="flex items-center justify-center shrink-0 rounded-[10px] ds-pressable disabled:opacity-30"
+        className="flex items-center justify-center shrink-0 rounded-full ds-pressable disabled:opacity-30"
         style={{ height: key, width: key, background: "var(--background)", color: "var(--text-primary)" }}
       >
         <span className="font-semibold leading-none" style={{ fontSize: 16 }}>+</span>

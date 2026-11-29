@@ -5,6 +5,7 @@ import StatusBar from "@/components/ui/StatusBar";
 import Button from "@/components/ui/Button";
 import DateField from "@/components/ui/DateField";
 import InlineSelect from "@/components/ui/InlineSelect";
+import Switch from "@/components/ui/Switch";
 import { useT, type I18nKey } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useAuthStore } from "@/stores/authStore";
@@ -172,6 +173,9 @@ export default function RecordMoneyPage() {
   const [note, setNote] = useState("");
   const [repeatUnit, setRepeatUnit] = useState<RepeatUnit>("none");
   const [repeatEvery, setRepeatEvery] = useState("1");
+  // The owner asked for a tick, not a dropdown as the first answer: "repeat this?" is a yes/no
+  // before it is a cadence (2026-11-29). The cadence appears only once the switch is on.
+  const [repeatOn, setRepeatOn] = useState(false);
   const [error, setError] = useState("");
   const [sentence, setSentence] = useState(requestedSentence);
   const [listening, setListening] = useState(false);
@@ -546,7 +550,12 @@ export default function RecordMoneyPage() {
             <ArrowLeft size={22} />
           </button>
 
-          <div ref={tabListRef} className="relative flex items-center gap-5 min-w-0" role="tablist">
+          <div
+            ref={tabListRef}
+            className="relative flex items-center gap-5 min-w-0 overflow-x-auto"
+            role="tablist"
+            style={{ scrollbarWidth: "none" }}
+          >
             {KINDS.map((option) => {
               const active = option === kind;
               return (
@@ -742,16 +751,29 @@ export default function RecordMoneyPage() {
                 one being saved; the rest are posted by the ledger when each falls due, which is
                 said under the field so "recurring" is not mistaken for "counted already". */}
             <div className="flex flex-col gap-2">
-              <p className="text-12 font-semibold" style={labelStyle}>{t("finance.repeat")}</p>
-              <InlineSelect
-                value={repeatUnit}
-                options={REPEATS.map((value) => ({ value, label: t(REPEAT_KEY[value]) }))}
-                onChange={(value) => setRepeatUnit(value as RepeatUnit)}
-                label={t("finance.repeat")}
-                testId="record-repeat"
-              />
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-12 font-semibold" style={labelStyle}>{t("finance.repeat")}</p>
+                <Switch
+                  checked={repeatOn}
+                  onChange={(next) => {
+                    setRepeatOn(next);
+                    setRepeatUnit(next ? "month" : "none");
+                  }}
+                  label={t("finance.repeat")}
+                  testId="record-repeat-toggle"
+                />
+              </div>
+              {repeatOn && (
+                <InlineSelect
+                  value={repeatUnit === "none" ? "month" : repeatUnit}
+                  options={REPEATS.filter((value) => value !== "none").map((value) => ({ value, label: t(REPEAT_KEY[value]) }))}
+                  onChange={(value) => setRepeatUnit(value as RepeatUnit)}
+                  label={t("finance.repeat")}
+                  testId="record-repeat"
+                />
+              )}
 
-              {repeatUnit !== "none" && (
+              {repeatOn && repeatUnit !== "none" && (
                 <div className="flex items-center gap-2 pt-1" data-testid="record-repeat-every-row">
                   <span className="text-12 shrink-0" style={labelStyle}>{t("finance.repeat.every")}</span>
                   <div className="ds-field" style={{ width: 84 }}>
@@ -776,7 +798,7 @@ export default function RecordMoneyPage() {
                 </div>
               )}
 
-              {repeatUnit !== "none" && (
+              {repeatOn && repeatUnit !== "none" && (
                 <p className="text-11" style={{ color: "var(--text-tertiary)" }}>
                   {t("finance.repeat.hint")}
                 </p>
@@ -827,29 +849,31 @@ export default function RecordMoneyPage() {
                     aria-label={t("finance.counterparty")}
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!canPickContact()) {
-                      addToast(t("contacts.notSupported"), "info");
-                      return;
-                    }
-                    try {
-                      const contact = await pickContact();
-                      if (contact?.name) setCounterparty(contact.name);
-                    } catch {
-                      addToast(t("contacts.permissionDenied"), "error");
-                    }
-                  }}
-                  disabled={saving}
-                  aria-label={t("contacts.pick")}
-                  title={t("contacts.pick")}
-                  data-testid="record-counterparty-contact"
-                  className="size-12 rounded-full flex items-center justify-center shrink-0 active:opacity-70 disabled:opacity-45"
-                  style={{ background: "var(--surface-2)", color: "var(--text-secondary)", border: "1px solid var(--divider)" }}
-                >
-                  <ContactRound size={17} />
-                </button>
+                {/* The phone's contact picker is offered only where the platform actually has
+                    one. Before this, the button was drawn everywhere and a WebView without the
+                    Contact Picker API answered a tap with an error toast — a control that could
+                    only fail. A device that cannot pick contacts simply does not show it. */}
+                {canPickContact() && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const contact = await pickContact();
+                        if (contact?.name) setCounterparty(contact.name);
+                      } catch {
+                        // A refused permission is the reader's choice, not an error to shout about.
+                      }
+                    }}
+                    disabled={saving}
+                    aria-label={t("contacts.pick")}
+                    title={t("contacts.pick")}
+                    data-testid="record-counterparty-contact"
+                    className="size-12 rounded-full flex items-center justify-center shrink-0 active:opacity-70 disabled:opacity-45"
+                    style={{ background: "var(--surface-2)", color: "var(--text-secondary)", border: "1px solid var(--divider)" }}
+                  >
+                    <ContactRound size={17} />
+                  </button>
+                )}
               </div>
               {/* A saved customer is a suggestion, not a lock: the field still accepts a name
                   typed by hand. The contact button is the same native picker the customer form

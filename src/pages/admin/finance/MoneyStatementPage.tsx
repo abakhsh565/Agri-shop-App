@@ -399,14 +399,17 @@ export default function MoneyStatementPage() {
 
           {isOwner && (
             <div className="px-4 pt-2">
+              {/* The owner's correction (2026-11-29): the primary write on this screen is a dark
+                  plate with brand-green text, in both themes. The old bare green text read as a
+                  link beside the totals, not as the action the screen exists for. */}
               <button
                 type="button"
                 onClick={() => navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } })}
                 data-testid="money-record"
-                className="min-h-11 flex items-center gap-1.5 text-13 font-semibold active:opacity-60"
-                style={{ color: "var(--brand-dark)" }}
+                className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-13 font-semibold active:opacity-80"
+                style={{ background: "#2c2c2a", color: "var(--brand)" }}
               >
-                <Plus size={15} />
+                <Plus size={16} />
                 {t("money.recordAction")}
               </button>
             </div>

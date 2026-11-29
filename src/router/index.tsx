@@ -78,6 +78,9 @@ import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
 import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
 import ReminderCategoryPage from "@/pages/admin/reminders/ReminderCategoryPage";
+import ReminderCustomerPage from "@/pages/admin/reminders/ReminderCustomerPage";
+import ReminderPaymentPage from "@/pages/admin/reminders/ReminderPaymentPage";
+import RecurringRemindersPage from "@/pages/admin/reminders/RecurringRemindersPage";
 import AddEmployeePage from "@/pages/admin/employees/AddEmployeePage";
 import EmployeeSalaryPage from "@/pages/admin/employees/EmployeeSalaryPage";
 const AdminPurchasesPage = React.lazy(() => import("@/pages/admin/purchases/AdminPurchasesPage"));
@@ -552,6 +555,11 @@ export const router = createBrowserRouter([
           // Every reminder kind, one door, then one page per kind: its open work, its history and
           // the existing screens that do the deeper job.
           { path: "reminders", element: <RemindersHubPage /> },
+          // The owner's four entry points (2026-11-29). Static paths win over `:kind`, so the
+          // older diary book stays reachable at `reminders/all` and `reminders/credit`.
+          { path: "reminders/customer", element: <ReminderCustomerPage /> },
+          { path: "reminders/payment", element: <ReminderPaymentPage /> },
+          { path: "reminders/recurring", element: <RecurringRemindersPage /> },
           { path: "reminders/:kind", element: <ReminderCategoryPage /> },
         ] },
 

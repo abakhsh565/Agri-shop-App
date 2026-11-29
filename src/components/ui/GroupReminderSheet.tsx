@@ -3,7 +3,7 @@ import { useDelayedDismiss } from "@/hooks/usePresence";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
-import { X, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import SelectorField from "./SelectorField";
 import DateField from "./DateField";
 import NumberStepper from "./NumberStepper";
@@ -119,13 +119,10 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
           <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
         </div>
 
-        <div className="px-5 pb-3 flex items-center justify-between">
+        <div className="px-5 pb-3 flex items-center justify-center">
           <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>
             {t("inline.create_group_reminder")}
           </p>
-          <button onClick={dismiss} className="size-8 rounded-full flex items-center justify-center ds-pressable" style={{ background: "var(--sheet-chip)" }}>
-            <X size={16} style={{ color: "var(--text-secondary)" }} />
-          </button>
         </div>
 
         {/* Step indicator */}
@@ -153,7 +150,10 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
           </button>
         </div>
 
-        <div className="px-5 pb-6 flex flex-col gap-4 overflow-y-auto" style={{ flex: 1 }}>
+        {/* `min-h-0` is what makes the contact list scroll: a flex child's default minimum is its
+            content height, so without it this box grew past the sheet and the rows below the fold
+            were unreachable (owner, 2026-11-29). */}
+        <div className="px-5 pb-6 flex flex-col gap-4 overflow-y-auto min-h-0" style={{ flex: 1 }}>
           {step === "customers" ? (
             <>
               {/* Group name */}
