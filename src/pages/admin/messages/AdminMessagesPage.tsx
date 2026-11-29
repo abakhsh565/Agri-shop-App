@@ -20,6 +20,7 @@ import { formatTime } from "@/lib/formatters";
 import { copyText } from "@/lib/clipboard";
 import { useShopStore } from "@/stores/shopStore";
 import { useFarmerMessagesStore, type FarmerThreadRow } from "@/stores/farmerMessagesStore";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 
 /**
  * Messages — one list of people, the way a phone's messenger works.
@@ -311,13 +312,25 @@ export default function AdminMessagesPage() {
             onChange={(e) => setName(e.target.value)}
             placeholder={t("messages.farmerName")}
           />
-          <Input
-            label={t("messages.farmerPhone")}
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="03001234567"
-          />
+          <div className="flex items-end gap-2">
+            <div className="flex-1 min-w-0">
+              <Input
+                label={t("messages.farmerPhone")}
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="03001234567"
+              />
+            </div>
+            <ContactPickButton
+              variant="icon"
+              testId="messages-contact-pick"
+              onPick={(contact) => {
+                if (contact.name) setName(contact.name);
+                if (contact.phone) setPhone(contact.phone);
+              }}
+            />
+          </div>
           <Input
             label={t("messages.village")}
             value={village}

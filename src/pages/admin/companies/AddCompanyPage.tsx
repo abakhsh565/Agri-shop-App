@@ -9,6 +9,7 @@ import { useThemeStore } from "@/stores/themeStore";
 import { clearNav } from "@/lib/navContext";
 import { readReturnTo, withCreatedId } from "@/lib/dependencyGraph";
 import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 
@@ -105,7 +106,13 @@ export default function AddCompanyPage() {
               className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none" style={fieldStyle} />
           </div>
           <div>
-            <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("common.phone")} <span style={{ opacity: 0.6 }}>{t("common.optional")}</span></p>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("common.phone")} <span style={{ opacity: 0.6 }}>{t("common.optional")}</span></p>
+              <ContactPickButton
+                testId="company-contact-pick"
+                onPick={(contact) => contact.phone && setPhone(digitsOnlyPhone(contact.phone))}
+              />
+            </div>
             <input {...phoneFieldProps()} value={phone} onChange={(e) => setPhone(digitsOnlyPhone(e.target.value))} placeholder="03001234567"
               className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none" style={fieldStyle} />
           </div>

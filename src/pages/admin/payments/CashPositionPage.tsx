@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,7 +13,6 @@ import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import NavHeader from "@/components/ui/NavHeader";
 import SearchBar from "@/components/ui/SearchBar";
-import Sheet from "@/components/ui/Sheet";
 import SectionActionsSheet, {
   SectionActionsButton,
   type SectionAction,
@@ -62,9 +62,16 @@ interface SavedCount {
   variance: number;
 }
 
+interface CashRecordRow extends SavedCount {
+  id: string;
+  date: string;
+}
+
 export default function CashPositionPage() {
   const t = useT();
   const base = useShellBase();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { addToast } = useUIStore();
   const role = useAuthStore((s) => s.user?.membershipRole);
   const isOwner = role === "owner";
@@ -84,13 +91,18 @@ export default function CashPositionPage() {
 
   const today = pkToday();
   const [date, setDate] = useState(today);
+  // The calendar opens on the month (owner's instruction), so the screen answers "how did the
+  // month's tills go" first; a single day is a filter inside it.
+  const [month, setMonth] = useState(() => {
+    const linked = searchParams.get("month") ?? "";
+    return /^\d{4}-\d{2}$/.test(linked) ? linked : today.slice(0, 7);
+  });
+  const [records, setRecords] = useState<CashRecordRow[] | null>(null);
 
   const [count, setCount] = useState<SavedCount | null>(null);
   const [countLoading, setCountLoading] = useState(false);
   const [countReloadKey, setCountReloadKey] = useState(0);
-  const [cashOpen, setCashOpen] = useState(false);
-  const [cashAmount, setCashAmount] = useState("");
-  const [savingCash, setSavingCash] = useState(false);
+
 
   useEffect(() => {
     if (!salesReady) void loadSales();
@@ -147,6 +159,46 @@ export default function CashPositionPage() {
       live = false;
     };
   }, [activeShopId, date, countReloadKey]);
+
+  // The month's saved counts, newest day first. A missing list is "none counted", never a plain
+  // zero: the heading says so.
+  useEffect(() => {
+    let live = true;
+    if (!activeShopId) {
+      setRecords([]);
+      return;
+    }
+    const [year, monthNumber] = month.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    void supabase
+      .from("cash_reconciliations")
+      .select("id, reconciliation_date, counted_cash, expected_cash, variance")
+      .eq("shop_id", activeShopId)
+      .gte("reconciliation_date", `${month}-01`)
+      .lte("reconciliation_date", `${month}-${String(lastDay).padStart(2, "0")}`)
+      .order("reconciliation_date", { ascending: false })
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          setRecords([]);
+          return;
+        }
+        setRecords(
+          ((data as { id: string; reconciliation_date: string; counted_cash: number; expected_cash: number; variance: number }[] | null) ?? []).map(
+            (row) => ({
+              id: row.id,
+              date: row.reconciliation_date,
+              counted: Number(row.counted_cash),
+              expected: Number(row.expected_cash),
+              variance: Number(row.variance),
+            }),
+          ),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [activeShopId, month, countReloadKey]);
 
   const cashSales = useMemo(
     () =>
@@ -216,41 +268,10 @@ export default function CashPositionPage() {
     if (!salesReady) void loadSales();
   }, [salesReady, loadSales]);
 
+  // Counting the till is its own screen (owner, 2026-11-29): the keyboard covered the sheet and
+  // the day underneath it scrolled away. The screen receives the day it is counting.
   function openCount() {
-    setCashAmount(count ? String(count.counted) : "");
-    setCashOpen(true);
-  }
-
-  async function saveCount() {
-    if (!isOwner || savingCash) return;
-    const amount = Number(cashAmount);
-    if (cashAmount.trim() === "" || !Number.isFinite(amount) || amount < 0) {
-      addToast(t("copy.enterCountedCash"), "warning");
-      return;
-    }
-    // A day's till cannot hold more than the day produced. The count is a verification of the
-    // expected figure, not a second, independent input (owner, 2026-11-29): an amount above it is
-    // a mis-tap or a note from another day, and saving it would hide a real variance.
-    if (amount > expected + 0.005) {
-      addToast(t("cashPosition.countOverExpected", { amount: formatCurrency(expected) }), "warning");
-      return;
-    }
-    setSavingCash(true);
-    try {
-      // The ledger's current name (`0025` dropped the `_v1` form; `0308` restores the write under
-      // this signature). Calling the retired name is a call `authenticated` cannot execute.
-      const { error } = await supabase.rpc("record_cash_reconciliation", {
-        payload: { date, expectedCash: expected, countedCash: amount, notes: null },
-      });
-      if (error) throw error;
-      setCount({ counted: amount, expected, variance: amount - expected });
-      setCashOpen(false);
-      addToast(t("cashPosition.saved"), "success");
-    } catch {
-      addToast(t("cashPosition.saveFailed"), "error");
-    } finally {
-      setSavingCash(false);
-    }
+    navigate(`${base}/payments/daily-cash/record?date=${date}`);
   }
 
   function exportRows() {
@@ -418,6 +439,73 @@ export default function CashPositionPage() {
         </div>
       </div>
 
+      {/* The month's counts: the calendar opens on a month, and these are the tills that were
+          counted in it. Each one opens its own detail screen, where edit and delete live. */}
+      <div className="px-4 pt-4">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="min-w-0">
+            <p className="text-13 font-bold">{t("cashPosition.records")}</p>
+            <p className="text-10 mt-0.5" style={{ color: "var(--text-secondary)" }}>
+              {t("cashPosition.recordsHint")}
+            </p>
+          </div>
+          <input
+            type="month"
+            value={month}
+            max={today.slice(0, 7)}
+            onChange={(event) => {
+              if (/^\d{4}-\d{2}$/.test(event.target.value)) setMonth(event.target.value);
+            }}
+            aria-label={t("cashPosition.month")}
+            data-testid="cash-position-month"
+            className="h-8 px-3 rounded-full text-11 font-semibold shrink-0"
+            style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)", border: "none" }}
+          />
+        </div>
+        {records === null ? (
+          <SkeletonList rows={2} tile />
+        ) : records.length === 0 ? (
+          <p className="text-11 py-2" style={{ color: "var(--text-tertiary)" }}>
+            {t("cashPosition.recordsEmpty")}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2" data-testid="cash-position-records">
+            {records.map((record) => (
+              <button
+                key={record.id}
+                type="button"
+                onClick={() => navigate(`${base}/payments/daily-cash/records/${record.id}`)}
+                data-testid={`cash-position-record-${record.id}`}
+                className="w-full rounded-[var(--radius-card)] p-3 flex items-center gap-3 text-start active:opacity-70"
+                style={{ background: "var(--tone-card)" }}
+              >
+                <span
+                  className="size-8 rounded-full flex items-center justify-center shrink-0"
+                  style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+                >
+                  <ReceiptText size={14} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-12 font-bold truncate">
+                    {displayDate(record.date)}
+                  </span>
+                  <span className="block text-10 mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+                    {t("cashPosition.detailCounted")}: {formatCurrency(record.counted)}
+                  </span>
+                </span>
+                <span
+                  className="text-11 font-bold tabular-nums shrink-0"
+                  style={{ color: record.variance === 0 ? "var(--success)" : "var(--error)" }}
+                >
+                  {record.variance > 0 ? "+" : record.variance < 0 ? "−" : ""}
+                  {formatCurrency(Math.abs(record.variance))}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="px-4 pt-4">
         <SearchBar
           value={search}
@@ -545,82 +633,36 @@ export default function CashPositionPage() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={t("cashPosition.title")}
-        actions={actions.map((action) => ({
-          ...action,
-          onClick: () => {
-            setMenuOpen(false);
-            action.onClick();
+        groups={[
+          {
+            id: "data",
+            title: t("sheetActions.groupData"),
+            actions: actions
+              .filter((action) => action.id !== "refresh")
+              .map((action) => ({
+                ...action,
+                onClick: () => {
+                  setMenuOpen(false);
+                  action.onClick();
+                },
+              })),
           },
-        }))}
+          {
+            id: "other",
+            title: t("sheetActions.groupOther"),
+            actions: actions
+              .filter((action) => action.id === "refresh")
+              .map((action) => ({
+                ...action,
+                onClick: () => {
+                  setMenuOpen(false);
+                  action.onClick();
+                },
+              })),
+          },
+        ]}
       />
 
-      <Sheet
-        open={cashOpen}
-        onClose={() => {
-          if (!savingCash) setCashOpen(false);
-        }}
-        title={t("cashPosition.record")}
-        closeButton={false}
-      >
-        <div className="px-4 pb-4">
-          {/* The reference's field label is a sentence, not a section caps line: one field in a
-              sheet is a form, and a form labels the thing you type, not the section you are in. */}
-          <div className="flex items-baseline justify-between gap-3 mb-2">
-            <p className="text-13 font-medium" style={{ color: "var(--text-secondary)" }}>
-              {t("admin.countedCash")}
-            </p>
-            <p className="text-11 tabular-nums" style={{ color: "var(--text-tertiary)" }}>
-              {t("cashPosition.expectedToday")}: {formatCurrency(expected)}
-            </p>
-          </div>
-          <input
-            autoFocus
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max={expected}
-            step="0.01"
-            value={cashAmount}
-            onChange={(event) => setCashAmount(event.target.value)}
-            placeholder="0"
-            aria-label={t("admin.countedCash")}
-            data-testid="cash-position-count-input"
-            className="w-full h-11 rounded-[12px] px-3.5 text-16 tabular-nums outline-none transition-colors"
-            style={{
-              background: "var(--field-bg)",
-              color: "var(--text-primary)",
-              // The one field in the sheet is the thing in focus, so its brand ring is drawn from
-              // the moment the sheet opens rather than waiting for a tap the user already made.
-              border: "1.5px solid var(--brand)",
-            }}
-          />
-          <p className="text-11 mt-2" style={{ color: "var(--text-tertiary)" }}>
-            {t("cashPosition.countLimitHint", { amount: formatCurrency(expected) })}
-          </p>
-          <div className="flex gap-2 mt-4">
-            <button
-              type="button"
-              onClick={() => setCashOpen(false)}
-              disabled={savingCash}
-              className="flex-1 h-11 rounded-[12px] text-13 font-semibold ds-pressable disabled:opacity-50"
-
-              style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void saveCount()}
-              disabled={savingCash}
-              data-testid="cash-position-save"
-              className="flex-1 h-11 rounded-[12px] text-13 font-semibold ds-pressable disabled:opacity-50"
-              style={{ background: "#2c2c2a", color: "var(--brand)" }}
-            >
-              {savingCash ? t("common.saving") : t("admin.saveReconciliation")}
-            </button>
-          </div>
-        </div>
-      </Sheet>
     </div>
   );
 }

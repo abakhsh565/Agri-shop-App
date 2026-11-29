@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowUpRight, Building2, CalendarDays, ChevronRight, UserRound, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Building2, CalendarDays, ChevronRight, UserRound, Users, Wallet } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
@@ -188,6 +188,23 @@ export default function ReminderPaymentPage() {
           testId="reminder-payment-tabs"
         />
       </div>
+
+      {view !== "recent" && (
+        <div className="px-4 pt-2">
+          {/* One full selection screen, because picking several people inside the reminder sheet
+              is a list the keyboard covers. */}
+          <button
+            type="button"
+            onClick={() => navigate(`${base}/reminders/payment/bulk`)}
+            data-testid="reminder-payment-bulk"
+            className="w-full h-11 rounded-full flex items-center justify-center gap-2 text-12 font-semibold active:opacity-70"
+            style={{ background: "var(--tone-sunken)", color: "var(--text-primary)" }}
+          >
+            <Users size={15} />
+            {t("paymentReminder.bulkButton")}
+          </button>
+        </div>
+      )}
 
       {view === "recent" && (
         <div className="px-4 pt-2 flex justify-end">

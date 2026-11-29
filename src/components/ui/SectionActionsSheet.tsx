@@ -1,6 +1,9 @@
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import ListRow from "@/components/ui/ListRow";
+import SheetActionGroups, { type SheetActionGroup } from "@/components/ui/SheetActionGroups";
+
+export type { SheetActionGroup };
 
 export interface SectionAction {
   id: string;
@@ -15,7 +18,13 @@ interface SectionActionsSheetProps {
   onClose: () => void;
   /** Sheet title — the screen's own name, so the sheet always says where it came from. */
   title: string;
-  actions: SectionAction[];
+  /** A flat list. Screens with more than three actions should pass `groups` instead. */
+  actions?: SectionAction[];
+  /**
+   * The same actions, separated into named groups (the reference board's grammar). When present it
+   * wins over `actions`, so a screen can migrate one sheet at a time without a second component.
+   */
+  groups?: SheetActionGroup[];
 }
 
 /**
@@ -26,21 +35,25 @@ interface SectionActionsSheetProps {
  * what is already visible on the screen is a menu nobody reads. Rows are `ListRow`s, so the sheet
  * has the same height, insets and icons as Settings, the customer hub and the sales overflow.
  */
-export default function SectionActionsSheet({ open, onClose, title, actions }: SectionActionsSheetProps) {
+export default function SectionActionsSheet({ open, onClose, title, actions, groups }: SectionActionsSheetProps) {
   return (
     <Sheet open={open} title={title} onClose={onClose} closeButton={false}>
-      <div className="px-4 pt-1">
-        {actions.map((action) => (
-          <ListRow
-            key={action.id}
-            testId={`section-action-${action.id}`}
-            icon={action.icon}
-            title={action.title}
-            description={action.description}
-            onClick={action.onClick}
-          />
-        ))}
-      </div>
+      {groups ? (
+        <SheetActionGroups groups={groups} />
+      ) : (
+        <div className="px-4 pt-1">
+          {(actions ?? []).map((action) => (
+            <ListRow
+              key={action.id}
+              testId={`section-action-${action.id}`}
+              icon={action.icon}
+              title={action.title}
+              description={action.description}
+              onClick={action.onClick}
+            />
+          ))}
+        </div>
+      )}
     </Sheet>
   );
 }

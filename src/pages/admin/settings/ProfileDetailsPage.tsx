@@ -21,6 +21,7 @@ import NavHeader from "@/components/ui/NavHeader";
 import Sheet from "@/components/ui/Sheet";
 import OTPInput from "@/components/ui/OTPInput";
 import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import ImageCrop from "@/components/ui/ImageCrop";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -479,6 +480,17 @@ export default function ProfileDetailsPage() {
                 style={{ background: "var(--field-bg)", color: "var(--text-primary)" }}
                 data-testid="profile-new-phone"
               />
+              <div className="mt-2 flex justify-end">
+                <ContactPickButton
+                  testId="profile-contact-pick"
+                  onPick={(contact) => {
+                    if (contact.phone) {
+                      setNewPhone(digitsOnlyPhone(contact.phone));
+                      setPhoneError("");
+                    }
+                  }}
+                />
+              </div>
               <p className="mt-2 text-11 leading-relaxed" style={{ color: "var(--text-secondary)" }}>{t("profile.newPhoneHint")}</p>
             </div>
             {phoneError && <p className="text-12" style={{ color: "var(--error)" }} role="alert">{phoneError}</p>}

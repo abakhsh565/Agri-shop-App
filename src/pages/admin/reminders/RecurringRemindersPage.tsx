@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { Plus, Repeat } from "lucide-react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { BellRing, ChevronRight, Plus, Repeat } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
@@ -36,6 +36,7 @@ import { useCompletePaymentReminder } from "@/hooks/useCompletePaymentReminder";
 export default function RecurringRemindersPage() {
   const t = useT();
   const base = useShellBase();
+  const navigate = useNavigate();
   const returnTo = useReturnTo(`${base}/reminders`);
   const book = usePaymentReminderBook();
   const completeReminder = useCompletePaymentReminder();
@@ -115,6 +116,32 @@ export default function RecurringRemindersPage() {
         <p className="text-13" style={{ color: "var(--text-secondary)" }}>
           {t("recurring.subtitle")}
         </p>
+      </div>
+
+      {/* The other kind of "recurring": a condition the books are watched for, rather than a
+          diary line that comes back on a date. */}
+      <div className="px-4 pb-2">
+        <button
+          type="button"
+          onClick={() => navigate(`${base}/reminders/recurring/rules`)}
+          data-testid="recurring-smart-link"
+          className="w-full flex items-center gap-3 rounded-[var(--radius-card)] p-3 text-start active:opacity-70"
+          style={{ background: "var(--tone-card)" }}
+        >
+          <span
+            className="size-9 rounded-full flex items-center justify-center shrink-0"
+            style={{ background: "var(--tone-sunken)", color: "var(--brand-dark)" }}
+          >
+            <BellRing size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-13 font-bold">{t("smartReminder.title")}</span>
+            <span className="block text-11 mt-0.5" style={{ color: "var(--text-secondary)" }}>
+              {t("smartReminder.subtitle")}
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0" style={{ color: "var(--text-tertiary)" }} />
+        </button>
       </div>
 
       {isOwner && (

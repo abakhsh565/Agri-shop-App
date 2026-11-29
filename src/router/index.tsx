@@ -81,6 +81,8 @@ import ReminderCategoryPage from "@/pages/admin/reminders/ReminderCategoryPage";
 import ReminderCustomerPage from "@/pages/admin/reminders/ReminderCustomerPage";
 import ReminderPaymentPage from "@/pages/admin/reminders/ReminderPaymentPage";
 import RecurringRemindersPage from "@/pages/admin/reminders/RecurringRemindersPage";
+import SmartReminderRulesPage from "@/pages/admin/reminders/SmartReminderRulesPage";
+import BulkPaymentReminderPage from "@/pages/admin/reminders/BulkPaymentReminderPage";
 import AddEmployeePage from "@/pages/admin/employees/AddEmployeePage";
 import EmployeeSalaryPage from "@/pages/admin/employees/EmployeeSalaryPage";
 const AdminPurchasesPage = React.lazy(() => import("@/pages/admin/purchases/AdminPurchasesPage"));
@@ -128,6 +130,8 @@ import PurchaseDetailPage from "@/pages/admin/purchases/PurchaseDetailPage";
 import StockMovementHistoryPage from "@/pages/admin/inventory/StockMovementHistoryPage";
 import ReorderSuggestionsPage from "@/pages/admin/inventory/ReorderSuggestionsPage";
 import CashPositionPage from "@/pages/admin/payments/CashPositionPage";
+import RecordCashPage from "@/pages/admin/payments/RecordCashPage";
+import CashRecordDetailPage from "@/pages/admin/payments/CashRecordDetailPage";
 
 // Employee pages
 const DashboardPage = React.lazy(() => import("@/pages/employee/dashboard/DashboardPage"));
@@ -382,6 +386,8 @@ export const router = createBrowserRouter([
           // and what moved — and only one of them actually saved the count. `daily-cash` is the
           // one route now; `cash-position` stays as an alias so an old link still lands on it.
           { path: "payments/daily-cash", element: <CashPositionPage /> },
+          { path: "payments/daily-cash/record", element: <RecordCashPage /> },
+          { path: "payments/daily-cash/records/:id", element: <CashRecordDetailPage /> },
           { path: "payments/cash-position", element: <Navigate to="/admin/payments/daily-cash" replace /> },
         ] },
 
@@ -559,7 +565,9 @@ export const router = createBrowserRouter([
           // older diary book stays reachable at `reminders/all` and `reminders/credit`.
           { path: "reminders/customer", element: <ReminderCustomerPage /> },
           { path: "reminders/payment", element: <ReminderPaymentPage /> },
+          { path: "reminders/payment/bulk", element: <BulkPaymentReminderPage /> },
           { path: "reminders/recurring", element: <RecurringRemindersPage /> },
+          { path: "reminders/recurring/rules", element: <SmartReminderRulesPage /> },
           { path: "reminders/:kind", element: <ReminderCategoryPage /> },
         ] },
 

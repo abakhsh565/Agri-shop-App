@@ -31,6 +31,7 @@ import { useShellBase } from "@/lib/useShellBase";
 import { usePermissionLabels } from "@/lib/permissionLabels";
 import { supabase } from "@/lib/supabase";
 import { digitsOnlyPhone, localPhone, phoneFieldProps } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import { normalizePhone } from "@/lib/auth";
 import { branchKind } from "@/lib/branchKind";
 import { clearNav, navigateBack } from "@/lib/navContext";
@@ -571,7 +572,13 @@ export default function AddEmployeePage() {
               />
             </div>
             <div>
-              <p className="text-13 font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>{t("addEmployee.phone")} *</p>
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <p className="text-13 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("addEmployee.phone")} *</p>
+                <ContactPickButton
+                  testId="employee-contact-pick"
+                  onPick={(contact) => contact.phone && setPhone(digitsOnlyPhone(contact.phone))}
+                />
+              </div>
               <input
                 {...phoneFieldProps()}
                 value={phone}

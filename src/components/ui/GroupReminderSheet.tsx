@@ -5,6 +5,7 @@ import { useDelayedDismiss } from "@/hooks/usePresence";
 const SHEET_MS = 280;
 import { Users } from "lucide-react";
 import SelectorField from "./SelectorField";
+import InlineSelect from "./InlineSelect";
 import DateField from "./DateField";
 import NumberStepper from "./NumberStepper";
 import { useT } from "@/lib/i18n";
@@ -208,7 +209,9 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                     onChange={(v) => updateConfig("startDays", v)} />
                   <span className="text-13" style={{ color: "var(--text-secondary)" }}>{t("reminder.days")}</span>
                   <div className="flex-1">
-                    <SelectorField
+                    {/* A value from a short list opens under its own field, inside this sheet.
+                        A second overlay for four words was two scrims for one answer. */}
+                    <InlineSelect
                       value={config.anchor}
                       options={[
                         { value: "after_credit", label: t("reminder.afterCreditGiven") },
@@ -216,10 +219,9 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                         { value: "after_due", label: t("reminder.afterDueDateFull") },
                         { value: "before_harvest", label: t("reminder.beforeHarvestFull") },
                       ]}
-                      placeholder={t("reminder.afterCreditGiven")}
-                      title={t("reminder.startReminders")}
+                      label={t("reminder.startReminders")}
+                      testId="group-reminder-anchor"
                       onChange={(v) => updateConfig("anchor", v as ReminderAnchor)}
-                      showTile={false}
                     />
                   </div>
                 </div>
@@ -227,17 +229,16 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
 
               <div>
                 <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("reminder.repeat")}</p>
-                <SelectorField
+                <InlineSelect
                   value={config.repeat}
                   options={[
                     { value: "once", label: t("reminder.oneTimeReminder") },
                     { value: "interval", label: t("reminder.fixedInterval") },
                     { value: "escalate", label: t("reminder.escalatingSeq") },
                   ]}
-                  placeholder={t("reminder.oneTimeReminder")}
-                  title={t("reminder.repeat")}
+                  label={t("reminder.repeat")}
+                  testId="group-reminder-repeat"
                   onChange={(v) => setRepeat(v as ReminderRepeat)}
-                  showTile={false}
                 />
               </div>
 
@@ -250,16 +251,15 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                       inputTestId="group-reminder-interval"
                       onChange={(v) => updateConfig("intervalN", v)} />
                     <div className="w-[116px]">
-                      <SelectorField
+                      <InlineSelect
                         value={config.intervalUnit}
                         options={[
                           { value: "days", label: t("reminder.days") },
                           { value: "weeks", label: t("reminder.weeks") },
                         ]}
-                        placeholder={t("reminder.days")}
-                        title={t("reminder.repeat")}
+                        label={t("reminder.repeat")}
+                        testId="group-reminder-interval-unit"
                         onChange={(v) => updateConfig("intervalUnit", v as "days" | "weeks")}
-                        showTile={false}
                       />
                     </div>
                   </div>
@@ -294,17 +294,16 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
 
               <div>
                 <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("reminder.ends")}</p>
-                <SelectorField
+                <InlineSelect
                   value={config.ends}
                   options={[
                     { value: "paid", label: t("reminder.untilPaid") },
                     { value: "date", label: t("reminder.specificDate") },
                     { value: "count", label: t("reminder.afterCount") },
                   ]}
-                  placeholder={t("reminder.untilPaid")}
-                  title={t("reminder.ends")}
+                  label={t("reminder.ends")}
+                  testId="group-reminder-ends"
                   onChange={(v) => updateConfig("ends", v as ReminderEnds)}
-                  showTile={false}
                 />
               </div>
 

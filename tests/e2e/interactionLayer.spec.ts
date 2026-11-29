@@ -247,11 +247,11 @@ test.describe('Interaction layer: motion, feedback, skeletons, toasts, date chro
     await page.goto(`${BASE_URL}/admin/payments/daily-cash`);
     await page.waitForTimeout(1200);
 
-    // One cash screen now (2026-11-16): the till count is recorded through its own sheet and
-    // saved, so the toast this test watches for is the real confirmation of that write.
+    // Recording the count opens its own screen (2026-11-29): the button on daily cash navigates
+    // to the record-cash screen, whose save is the real confirmation the toast reports.
     await page.getByTestId('cash-position-add').click();
-    await page.getByTestId('cash-position-count-input').fill('500');
-    await page.getByTestId('cash-position-save').click();
+    await page.getByTestId('record-cash-input').fill('500');
+    await page.getByTestId('record-cash-save').click();
     await page.waitForTimeout(600);
 
     const toast = page.locator('.ds-anim-toast-in').first();
