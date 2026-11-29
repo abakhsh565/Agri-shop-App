@@ -22,7 +22,8 @@ import type { LucideIcon } from "lucide-react";
  *
  * Before this screen the same reminder lived under Customers, under Finance and under Alerts,
  * so an owner had to remember where they had seen it. The list below is the one place to start;
- * each row opens the book that already exists rather than a second copy of it.
+ * each row opens that category's own page — its open work, its history, and the existing screens
+ * that do the deeper job — instead of every row landing on one undifferentiated diary.
  */
 export default function RemindersHubPage() {
   const t = useT();
@@ -36,28 +37,28 @@ export default function RemindersHubPage() {
       icon: Wallet,
       title: t("remindersHub.credit"),
       hint: t("remindersHub.creditHint"),
-      to: `${base}/alerts/reminders`,
+      to: `${base}/reminders/credit`,
     },
     {
       id: "customer",
       icon: UserRound,
       title: t("remindersHub.customer"),
       hint: t("remindersHub.customerHint"),
-      to: `${base}/customers/reminders`,
+      to: `${base}/reminders/customer`,
     },
     {
       id: "supplier",
       icon: Truck,
       title: t("remindersHub.supplier"),
       hint: t("remindersHub.supplierHint"),
-      to: `${base}/settings/hub/finance/reminders`,
+      to: `${base}/reminders/supplier`,
     },
     {
       id: "general",
       icon: BellRing,
       title: t("remindersHub.general"),
       hint: t("remindersHub.generalHint"),
-      to: `${base}/settings/hub/finance/reminders`,
+      to: `${base}/reminders/general`,
     },
   ];
 

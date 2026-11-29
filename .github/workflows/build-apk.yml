@@ -291,6 +291,14 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      # The notification shade is part of the brand. `android/` was just regenerated, so the
+      # drawable, the accent colour and Firebase's two manifest defaults would be Capacitor's
+      # (a plain bell) unless they are copied from the tracked `resources/push/` sources here.
+      # The send-push function already names `ic_stat_agrishop`; this step is what makes that name
+      # resolve inside the APK.
+      - name: Inject HisabPay push icon and accent
+        run: node .github/inject-push-icon.cjs
+
       # `android/` is gitignored and regenerated above, so the manifest cannot be edited in
       # the repo — everything the app needs in it is injected here.
       - name: Inject Android manifest entries (camera + invite deep links)

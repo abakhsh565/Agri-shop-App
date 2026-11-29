@@ -1,0 +1,27 @@
+<!--
+  The small icon every push notification draws in the status bar.
+
+  `android/` is gitignored and regenerated on every build, so this file lives in `resources/push/`
+  and `.github/inject-push-icon.cjs` copies it into the generated project. Without that step the
+  APK keeps Firebase's default bell and none of the app's branding reaches the notification shade.
+
+  Android renders this as an alpha mask: only the shape survives, the colour is chosen by the
+  system. That is why it is a single white stroke on transparent rather than the coloured
+  launcher artwork — the launcher icon as a status icon turns into a white square.
+
+  The mark is the sprout this app already uses (the same Lucide "sprout" glyph as the starter
+  paths), so a notification in the shade is recognisable as HisabPay.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7,20h10M10,20c5.5,-2.5 0.8,-6.4 3,-10M9.5,9.4c1.1,0.8 1.8,2.2 2.3,3.7c-2,0.4 -3.5,0.4 -4.8,-0.3c-1.2,-0.6 -2.3,-1.9 -3,-4.2c2.8,-0.5 4.4,0 5.5,0.8zM14.1,7.3a7,7 0 0,0 -1.1,4c1.9,-0.1 3.3,-0.6 4.3,-1.4c1,-1 1.6,-2.3 1.7,-4.6c-2.7,0.1 -4,1 -4.9,2z" />
+</vector>
