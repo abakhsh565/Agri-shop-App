@@ -24,6 +24,8 @@ import { verifyPinDetailed } from "@/lib/pinLock";
 import { useShopStore } from "@/stores/shopStore";
 import ShopSwitcherSheet from "@/components/shop/ShopSwitcherSheet";
 import ShopAccessNotice, { useNoActiveShop } from "@/components/shop/ShopAccessNotice";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
 
 const LOCK_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -66,6 +68,30 @@ export default function AdminLayout() {
 
   // Online/offline detection, auto-sync, and the toast that reports how many changes it sent.
   useConnectivityToasts();
+
+  /**
+   * The badge on the app's own icon.
+   *
+   * A closed app has no screen to show a dot on, so the number has to reach the launcher. The
+   * Web App Badging API is the only route a WebView exposes without another native plugin; it is
+   * absent on many builds, so every call is optional and a refusal is ignored. The count is the
+   * same two numbers the Home screen shows: unread notifications plus unread farmer messages.
+   */
+  const unreadNotifications = useNotificationStore((s) => s.items.filter((n) => !n.read).length);
+  const unreadMessages = useFarmerMessagesStore((s) => s.threads.reduce((sum, row) => sum + (row.unread_count ?? 0), 0));
+  useEffect(() => {
+    const badging = navigator as Navigator & {
+      setAppBadge?: (count?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    const total = unreadNotifications + unreadMessages;
+    try {
+      if (total > 0) void badging.setAppBadge?.(total);
+      else void badging.clearAppBadge?.();
+    } catch {
+      // No badging support on this WebView: the in-app badges still carry the number.
+    }
+  }, [unreadNotifications, unreadMessages]);
 
   // Session lock timer (same as employee side)
   function resetLockTimer() {

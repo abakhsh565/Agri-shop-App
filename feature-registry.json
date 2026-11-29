@@ -1915,6 +1915,8 @@
       "domain": "Finance",
       "status": "LIVE",
       "screens": [
+        "reminders",
+        "reminders/:kind",
         "settings/hub/finance/reminders",
         "payments/daily-cash",
         "settings/overview/customers",
@@ -1924,7 +1926,8 @@
       "components": [
         "src/components/ui/PaymentReminderCard.tsx",
         "src/components/ui/PaymentReminderSheet.tsx",
-        "src/pages/admin/finance/PaymentRemindersBookPage.tsx"
+        "src/pages/admin/reminders/RemindersHubPage.tsx",
+        "src/pages/admin/reminders/ReminderCategoryPage.tsx"
       ],
       "state": [],
       "libs": [
@@ -1971,8 +1974,9 @@
           "where": "supabase/migrations/0257_a_payment_reminder_knows_who_it_is_about.sql"
         }
       ],
-      "lastVerified": "2026-10-30",
+      "lastVerified": "2026-11-28",
       "risks": [
+        "The category page redirects when the role lacks the grant the deeper screen asks for, so a shared link cannot show a note or a credit row the role may not read.",
         "Money-adjacent note, not a payment: no balance moves, but the screen sits beside the cash book.",
         "No scheduler: the app never claims a reminder was delivered while it was closed."
       ]

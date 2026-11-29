@@ -5,6 +5,7 @@ import { useThemeStore, applyTheme, applyDirection } from "@/stores/themeStore";
 import { Dir } from "@/lib/dirContext";
 
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
+import UpdatePrompt from "@/components/ui/UpdatePrompt";
 import { Capacitor } from "@capacitor/core";
 import { parseInviteLink, inviteSearchParams } from "@/lib/deepLink";
 import { logEnvironmentInfo } from "@/lib/envGuard";
@@ -151,6 +152,10 @@ export default function App() {
         style={{ background: "var(--background)", height: "100dvh" }}
       >
         <ErrorBoundary><Dir><RouterProvider router={router} /></Dir></ErrorBoundary>
+        {/* An OTA bundle that has been downloaded and verified announces itself here. It sits on the
+            app frame rather than inside a screen, so a person on any screen — a sale, stock, a
+            customer — is told the same thing and can act on it without losing their place. */}
+        <UpdatePrompt />
       </div>
       {/*
         NOTE: an agent-annotation overlay (`agentation`) used to mount here, guarded only by

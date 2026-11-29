@@ -1,0 +1,21 @@
+--------- beginning of main
+11-29 02:07:54.613 25966 25966 I CapgoUpdater: 🟢 WebView set successfully for logging
+11-29 02:07:54.622 25966 25966 I CapgoUpdater: 🟢 appId: com.agrishop.app
+11-29 02:07:54.659 25966 25966 I CapgoUpdater: 🟢 init for device a8f0b161-b46e-4a26-9a55-1ed8fc81b889
+11-29 02:07:54.659 25966 25966 I CapgoUpdater: 🟢 version native 1.1.0
+11-29 02:07:54.664 25966 25966 I CapgoUpdater: 🟢 Using activity lifecycle callbacks for foreground/background detection (Android <14)
+11-29 02:07:54.664 25966 25966 I CapgoUpdater: 🟢 semaphoreUp
+11-29 02:07:54.667 25966 26091 I CapgoUpdater: 🟢 Cleanup complete
+11-29 02:07:54.704 25966 25966 I CapgoUpdater: 🟢 handleOnStart: onActivityStarted com.agrishop.app.MainActivity
+11-29 02:07:54.705 25966 25966 I CapgoUpdater: 🟢 handleOnStart: appMovedToForeground
+11-29 02:07:54.716 25966 25966 I CapgoUpdater: 🟢 Background timestamp unset
+11-29 02:07:54.718 25966 25966 I CapgoUpdater: 🟢 Auto update is disabled
+11-29 02:07:54.718 25966 25966 I CapgoUpdater: 🟢 sendReadyToJs: disabled
+11-29 02:07:54.722 25966 26118 I CapgoUpdater: 🟢 Wait for 15000ms, then check for notifyAppReady
+11-29 02:07:55.227 25966 26087 I CapgoUpdater: 🟢 Version successfully loaded: 1.1.52
+11-29 02:07:55.228 25966 26087 I CapgoUpdater: 🟢 Current bundle loaded successfully. ['notifyAppReady()' was called] {"id":"thzkZXzA0g","version":"1.1.52","downloaded":"2026-11-28T20:55:24.625+0000","checksum":"8427ee861137d6697c7695ac294673a65efe8b3f2c387166be3e2bdd8b1fcdaf","status":"success"}
+11-29 02:07:55.228 25966 26087 I CapgoUpdater: 🟢 semaphoreReady countDown
+11-29 02:07:55.228 25966 26087 I CapgoUpdater: 🟢 semaphoreDown
+11-29 02:07:55.228 25966 26087 I CapgoUpdater: 🟢 semaphoreDown count 0
+11-29 02:07:55.228 25966 26087 I CapgoUpdater: 🟢 semaphoreReady countDown done
+11-29 02:07:55.228 25966 26116 I CapgoUpdater: 🟢 semaphoreReady count 1

@@ -76,6 +76,8 @@ import SupplierPayablePage from "@/pages/admin/settings/SupplierPayablePage";
 import SupplierCreditPage from "@/pages/admin/settings/SupplierCreditPage";
 import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
+import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
+import ReminderCategoryPage from "@/pages/admin/reminders/ReminderCategoryPage";
 import AddEmployeePage from "@/pages/admin/employees/AddEmployeePage";
 import EmployeeSalaryPage from "@/pages/admin/employees/EmployeeSalaryPage";
 const AdminPurchasesPage = React.lazy(() => import("@/pages/admin/purchases/AdminPurchasesPage"));
@@ -189,7 +191,6 @@ import OutstandingCreditPage from "@/pages/admin/customers/OutstandingCreditPage
 import CreditLimitRequestsPage from "@/pages/admin/customers/CreditLimitRequestsPage";
 import CustomerPaymentsPage from "@/pages/admin/customers/CustomerPaymentsPage";
 import PaymentRemindersPage from "@/pages/admin/customers/PaymentRemindersPage";
-import PaymentRemindersBookPage from "@/pages/admin/finance/PaymentRemindersBookPage";
 import InventoryAlertsPage from "@/pages/admin/alerts/InventoryAlertsPage";
 import ExpiryAlertsPage from "@/pages/admin/alerts/ExpiryAlertsPage";
 import GroupDetailPage from "@/pages/admin/alerts/GroupDetailPage";
@@ -491,11 +492,11 @@ export const router = createBrowserRouter([
           // destination is `/settings/hub/finance/money`; this old URL forwards to it.
           { path: "settings/hub/finance/entries", element: <Navigate to="/admin/settings/hub/finance/money" replace /> },
           { path: "settings/hub/finance/money", element: <MoneyStatementPage /> },
-          // The owner's payment diary, all of it (0257): customer, supplier and general notes in
-          // one book, the way the cash screen's few reminders are one list. Its own screen checks
-          // `payments.view` and redirects, so the address stays one plain route the screen index
-          // can map.
-          { path: "settings/hub/finance/reminders", element: <PaymentRemindersBookPage /> },
+          // The owner's payment diary, all of it (0257). This address is the complete book and
+          // stays working for the Finance hub and every old link; a category is its own page
+          // under `reminders/:kind`. The page checks `payments.view` and redirects, so the
+          // address stays one plain route the screen index can map.
+          { path: "settings/hub/finance/reminders", element: <ReminderCategoryPage /> },
           { path: "settings/hub/:sectionId", element: <SectionHubPage /> },
           // One screen, one address. Business Overview used to be mounted here as well as at
           // `settings/hub/overview`, so the same dashboard answered to two URLs and a link could
@@ -548,6 +549,10 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="notifications.view" />,
         children: [
           { path: "notifications", element: <AdminNotificationsPage /> },
+          // Every reminder kind, one door, then one page per kind: its open work, its history and
+          // the existing screens that do the deeper job.
+          { path: "reminders", element: <RemindersHubPage /> },
+          { path: "reminders/:kind", element: <ReminderCategoryPage /> },
         ] },
 
       // ── Alerts (requires alerts.view) ────────────────────────────────────

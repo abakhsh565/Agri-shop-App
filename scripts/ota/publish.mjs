@@ -147,11 +147,38 @@ function collectFiles(directory, base = directory, collected = []) {
   return collected;
 }
 
+/**
+ * A bundle that cannot ask for its own successor is a dead end.
+ *
+ * `src/lib/ota.ts` compiles `VITE_OTA_MANIFEST_URL` into the JavaScript. When the build was made
+ * without it, the whole update path is folded away as dead code: the check never runs, so it never
+ * fails, and every phone that installs this bundle is frozen on it — silently. That is what
+ * happened to 1.1.0–1.1.47 on the staging channel, and nothing in the pipeline noticed, because a
+ * bundle that does not check for updates looks exactly like a bundle that is up to date.
+ *
+ * The publisher is the only writer, so the refusal lives here: the bytes that would cause it are
+ * never uploaded, whatever built them.
+ */
+function assertBundleCanUpdate(files) {
+  const needle = '/functions/v1/ota-manifest';
+  const carrier = files.find(
+    (file) => /\.(js|mjs)$/.test(file.relative) && fs.readFileSync(file.full, 'utf8').includes(needle),
+  );
+  if (!carrier) {
+    fail(
+      'the bundle carries no OTA manifest URL, so an install of it could never update. ' +
+        'Build with VITE_OTA_MANIFEST_URL (and VITE_OTA_CHANNEL) for this environment.',
+    );
+  }
+  note(`the bundle can check for its own updates (${carrier.relative})`);
+}
+
 async function zipDirectory(directory) {
   const files = collectFiles(directory);
   if (!files.some((file) => file.relative === 'index.html')) {
     fail(`${directory} has no index.html — that is not a web bundle`);
   }
+  assertBundleCanUpdate(files);
 
   const archive = new ZipArchive({ zlib: { level: 9 } });
   const sink = new PassThrough();

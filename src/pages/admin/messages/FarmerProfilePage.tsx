@@ -423,6 +423,12 @@ export default function FarmerProfilePage() {
               <p className="text-11" style={{ color: "var(--text-secondary)" }}>
                 {t("messages.appCodeScan")}
               </p>
+              {/* The invitation is a per-farmer credential, not the shop code. Saying so here is
+                  what stops a farmer typing 64 characters into Join a shop, where the code is
+                  six characters and the invitation is refused. */}
+              <p className="text-11" style={{ color: "var(--text-secondary)" }}>
+                {t("messages.appCodeShopCode")}
+              </p>
               <p className="text-11" style={{ color: "var(--text-primary)" }}>
                 {t("messages.appCodeWarn")}
               </p>

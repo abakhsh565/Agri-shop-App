@@ -1,10 +1,10 @@
 import BusinessSettingsSheet from '@/components/ui/BusinessSettingsSheet';
 import StockAlertsSheet from '@/components/ui/StockAlertsSheet';
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, Bell, Check, ChevronRight, Compass, Fingerprint, Gauge, Globe, Loader2, Lock,
-  LogOut, MessageSquare, Moon, ShieldCheck, Sprout, Sun, Trash2, UserCog, X,
+  LogOut, MessageSquare, Moon, RefreshCw, ShieldCheck, Sprout, Sun, Trash2, UserCog, X,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
@@ -28,6 +28,7 @@ import { deleteAccount } from "@/lib/auth";
 import { forgetLastProfile, forgetPhoneVerification } from "@/lib/loginWindow";
 import { entryDoor } from "@/lib/entryDoor";
 import { APP_NAME, APP_VERSION } from "@/lib/brand";
+import { checkForUpdateNow, runningBundleVersion } from "@/lib/ota";
 import {
   biometricUnavailableReason,
   BIOMETRIC_REASON_KEY,
@@ -74,6 +75,56 @@ export default function AdminSettingsPage() {
    * what this screen manages: removing it would take every branch with it.
    */
   const [accountDeleteOpen, setAccountDeleteOpen] = useState(false);
+  /**
+   * The bundle the phone is ACTUALLY running, not the one its shell shipped with.
+   *
+   * OTA can replace every screen while `versionName` in the APK stays put, so the compiled
+   * `APP_VERSION` is the wrong answer to "which update is this?" — it never changes when an
+   * update lands. On a phone this reads the updater's current bundle (1.1.48, …); on the web it
+   * stays the compiled version. Either way the footer is the place the owner can check in
+   * seconds, without a cable.
+   */
+  const [bundleVersion, setBundleVersion] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void runningBundleVersion().then((version) => {
+      if (active && version) setBundleVersion(version);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  /** A check the owner asks for, next to the version it answers about. */
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  // Synchronous guard: a second tap in the same task must not start a second check.
+  const checkingUpdateRef = useRef(false);
+  async function handleCheckForUpdate() {
+    if (checkingUpdateRef.current) return;
+    checkingUpdateRef.current = true;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForUpdateNow();
+      if (result.startsWith("AVAILABLE:")) {
+        addToast(t("ota.updateAvailable"), "info");
+      } else if (result === "UP_TO_DATE" || result === "NOT_NEWER") {
+        addToast(t("ota.upToDate"), "success");
+      } else if (result === "NOT_NATIVE") {
+        // A browser tab has no bundle to update. "Could not check" is the wrong sentence:
+        // nothing failed, this surface simply has no OTA channel.
+        addToast(t("ota.checkWeb"), "info");
+      } else if (result === "NO_MANIFEST_URL" || result === "NO_CHANNEL") {
+        // This build was compiled without an update address or channel. Reporting it as a
+        // network failure told the owner to retry something that can never succeed.
+        addToast(t("ota.checkUnconfigured"), "info");
+      } else {
+        addToast(t("ota.checkFailed"), "error");
+      }
+    } finally {
+      checkingUpdateRef.current = false;
+      setCheckingUpdate(false);
+    }
+  }
+
   const branches = useShopStore((s) => s.branches);
   const branchesLoaded = useShopStore((s) => s.branchesLoaded);
   const loadBranches = useShopStore((s) => s.loadBranches);
@@ -423,6 +474,27 @@ export default function AdminSettingsPage() {
               testId="settings-stock-alerts"
               trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
             />
+            {/* Which update this phone is running, and a way to ask for a newer one now. The
+                footer below says the same version; this row is where a person looks for it, and
+                where "check again" belongs when a deploy has just gone out. */}
+            <ListRow
+              onClick={() => void handleCheckForUpdate()}
+              icon={RefreshCw}
+              title={t("settings.appVersion")}
+              meta={
+                bundleVersion
+                  ? `v${bundleVersion} · ${t("settings.appVersion.hint")}`
+                  : t("settings.appVersion.hint")
+              }
+              testId="settings-app-version"
+              trailing={
+                checkingUpdate ? (
+                  <Loader2 size={14} className="animate-spin shrink-0" style={{ color: "var(--text-secondary)" }} />
+                ) : (
+                  <ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />
+                )
+              }
+            />
           </ListCard>
         </div>
 
@@ -474,7 +546,7 @@ export default function AdminSettingsPage() {
             they are on — so it is gone, and the version survives as the smallest text on
             the page, under the copyright, where every phone app puts it. */}
         <p className="text-11 mt-5 text-center" style={{ color: "var(--text-tertiary)" }}>
-          © 2026 {APP_NAME} · v{APP_VERSION}
+          © 2026 {APP_NAME} · {t("settings.versionFooter", { version: bundleVersion ?? APP_VERSION })}
         </p>
       </div>
 
