@@ -144,7 +144,8 @@ function androidNotification(body: string | null) {
     // silently, and a cut-off sentence is worse than a short one.
     ...(body ? { body } : {}),
     icon: "ic_stat_agrishop",
-    color: "#1F7A4D",
+    // The brand green of `resources/Brand logo.svg`, which the drawable is built from.
+    color: "#70B20B",
   };
 }
 

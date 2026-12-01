@@ -6,22 +6,30 @@
   APK keeps Firebase's default bell and none of the app's branding reaches the notification shade.
 
   Android renders this as an alpha mask: only the shape survives, the colour is chosen by the
-  system. That is why it is a single white stroke on transparent rather than the coloured
-  launcher artwork — the launcher icon as a status icon turns into a white square.
+  system from `android.notification.color` (or the manifest default). So it is the brand mark —
+  the four blades of `resources/Brand logo.svg` — in a single white fill on transparent, not the
+  coloured launcher artwork: the launcher icon as a status icon turns into a white square.
 
-  The mark is the sprout this app already uses (the same Lucide "sprout" glyph as the starter
-  paths), so a notification in the shade is recognisable as HisabPay.
+  The 150-unit artwork sits inside a 190-unit square viewport, translated by 20 units, so the
+  system's square mask does not stretch it.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M7,20h10M10,20c5.5,-2.5 0.8,-6.4 3,-10M9.5,9.4c1.1,0.8 1.8,2.2 2.3,3.7c-2,0.4 -3.5,0.4 -4.8,-0.3c-1.2,-0.6 -2.3,-1.9 -3,-4.2c2.8,-0.5 4.4,0 5.5,0.8zM14.1,7.3a7,7 0 0,0 -1.1,4c1.9,-0.1 3.3,-0.6 4.3,-1.4c1,-1 1.6,-2.3 1.7,-4.6c-2.7,0.1 -4,1 -4.9,2z" />
+    android:viewportWidth="190"
+    android:viewportHeight="190">
+    <group android:translateY="20">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M46.8565,1.43823C47.4374,0.541403 48.4332,0 49.5017,0H96.2014C98.6999,0 100.205,2.7683 98.8466,4.86528L52.5018,76.41C51.9209,77.3068 50.9251,77.8482 49.8566,77.8482H3.15694C0.658447,77.8482 -0.846681,75.0799 0.511683,72.983L46.8565,1.43823Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M53.7903,72.983C54.3712,72.0861 55.367,71.5447 56.4356,71.5447H103.135C105.634,71.5447 107.139,74.313 105.78,76.41L59.4357,147.955C58.8548,148.852 57.859,149.393 56.7904,149.393H10.0908C7.5923,149.393 6.08717,146.625 7.44553,144.528L53.7903,72.983Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M129.748,1.43823C130.328,0.541403 131.324,0 132.393,0H179.092C181.591,0 183.096,2.7683 181.738,4.86528L135.393,76.41C134.812,77.3068 133.816,77.8482 132.748,77.8482H86.048C83.5495,77.8482 82.0444,75.0799 83.4027,72.983L129.748,1.43823Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M136.681,72.983C137.262,72.0861 138.258,71.5447 139.327,71.5447H186.026C188.525,71.5447 190.03,74.313 188.672,76.41L142.327,147.955C141.746,148.852 140.75,149.393 139.681,149.393H92.9818C90.4833,149.393 88.9782,146.625 90.3366,144.528L136.681,72.983Z" />
+    </group>
 </vector>

@@ -60,6 +60,14 @@ const INTERNAL_TABLES = [
   // through SECURITY DEFINER readers, so the same rule as `push_devices` applies: the correct shape
   // is "no policy", not "a policy that happens to return nothing".
   'farmer_message_attachments',
+  // 0349–0354: the reminder rules and the delivery pipeline. RLS is on and every client grant is
+  // revoked (`0349`, `0354`) — the reminders screen and the delivery screen read them only through
+  // SECURITY DEFINER RPCs (`get_reminder_rules`, `list_notification_deliveries`, …), and the
+  // customer/farmer link is read only by `customer_farmer_link` / `farmer_customer_link`. So the
+  // correct shape here is "no policy", exactly like the farmer and push tables above, not a policy
+  // that happens to return nothing.
+  'reminder_rules', 'reminder_rule_events', 'customer_farmer_links',
+  'notification_deliveries', 'notification_delivery_settings',
 ];
 
 /** Genuinely pre-auth or platform-internal RPCs. */
@@ -81,7 +89,24 @@ const ANON_ALLOWED_WRITES = [
  * test reads each function's source and proves both halves of the guard are present, so removing the
  * owner check fails here instead of passing quietly.
  */
-const OWNER_ROLE_GATED_WRITES = ['archive_operating_branch'];
+const OWNER_ROLE_GATED_WRITES = [
+  'archive_operating_branch',
+  // 0349 / 0350: the reminder rule editor and the till count. Both resolve
+  // `membership_in_active_shop(NULL)` and refuse a caller whose role is not the owner, inside a
+  // `NOT_AUTHORIZED` refusal — the same shape, proven by the test below.
+  'delete_reminder_rule', 'delete_cash_reconciliation',
+];
+
+/**
+ * Write RPCs gated by a membership helper that is not one of the permission names above.
+ *
+ * `0354` added `delivery_membership()` — the delivery screen's own door: it resolves the caller's
+ * membership in the session shop and raises `NOT_AUTHORIZED` when there is none, so an RPC that
+ * starts with it cannot run for a stranger. It is named here rather than folded into the permission
+ * regex because it is a different helper, and the second test reads the function's source to prove
+ * the helper is called AND that the refusal is real, so deleting either half fails.
+ */
+const MEMBERSHIP_GATED_WRITES = ['approve_notification_delivery'];
 
 /** Tables that carry business operations and therefore need branch ownership. */
 const BRANCH_OWNED = [
@@ -244,8 +269,28 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       .filter((r) => !(SELF_SERVICE.test(r.proname) && r.self_guard))
       .map((r) => r.proname)
       .filter((f) => !ANON_ALLOWED_WRITES.includes(f) && !INTERNAL_FUNCTIONS.includes(f))
-      .filter((f) => !OWNER_ROLE_GATED_WRITES.includes(f));
+      .filter((f) => !OWNER_ROLE_GATED_WRITES.includes(f))
+      .filter((f) => !MEMBERSHIP_GATED_WRITES.includes(f));
     expect(unguarded).toEqual([]);
+  });
+
+  it('every membership-gated exemption calls its helper and refuses without a member', async () => {
+    for (const name of MEMBERSHIP_GATED_WRITES) {
+      const rows = await sql<{ def: string }>(`
+        SELECT pg_get_functiondef(p.oid) AS def
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = '${name}'
+      `);
+      expect(rows.length, `${name} is exempted above, so it must still exist`).toBeGreaterThan(0);
+      const definition = rows.map((r) => r.def).join('\n');
+      expect(definition, `${name} must resolve membership, not trust an argument`).toMatch(
+        /delivery_membership\(\)/,
+      );
+      expect(
+        definition,
+        `${name} must refuse a caller outside the shop with NOT_AUTHORIZED`,
+      ).toMatch(/RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'/);
+    }
   });
 
   it('every owner-role exemption actually carries an owner check', async () => {
