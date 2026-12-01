@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CalendarDays, ChevronRight, Download, Plus, Share2, UserRound } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, Download, Plus, Share, UserRound } from "lucide-react";
 import PaymentReminderSheet, { type PaymentReminderDefaults } from "@/components/ui/PaymentReminderSheet";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import { csvFileName, exportCsv, exportText, toCsv } from "@/lib/exportData";
@@ -262,7 +262,7 @@ export default function CustomerReceivablePage() {
           },
           {
             id: "share",
-            icon: Share2,
+            icon: Share,
             title: t("sales.shareReport"),
             description: t("sales.shareReportHint"),
             onClick: () => { void shareReceivable(); },

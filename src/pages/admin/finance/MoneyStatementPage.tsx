@@ -8,7 +8,7 @@ import {
   Pencil,
   Plus,
   Repeat,
-  Share2,
+  Share,
   X,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
@@ -357,7 +357,7 @@ export default function MoneyStatementPage() {
             title: t("sheetActions.groupData"),
             actions: [
               { id: "export", icon: Download, title: t("money.export"), onClick: () => { void download(); } },
-              { id: "share", icon: Share2, title: t("money.share"), onClick: () => { void share(); } },
+              { id: "share", icon: Share, title: t("money.share"), onClick: () => { void share(); } },
             ],
           },
         ]}

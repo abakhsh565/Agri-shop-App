@@ -37,6 +37,8 @@ export interface ReminderRule {
   repeatUnit: RuleRepeatUnit;
   isActive: boolean;
   lastCheckedOn: string | null;
+  /** When the owner made the reminder (`created_at`, 0351). */
+  createdAt: string;
   openEvents: number;
 }
 
@@ -66,6 +68,7 @@ interface RawRule {
   repeat_unit: string | null;
   is_active: boolean | null;
   last_checked_on: string | null;
+  created_at: string;
   open_events: number | string | null;
 }
 
@@ -106,8 +109,20 @@ export const THRESHOLD_TRIGGERS: ReminderTrigger[] = [
   "expense_threshold",
 ];
 
-/** The conditions that look back over a period (so the builder shows the day window). */
-export const WINDOW_TRIGGERS: ReminderTrigger[] = ["overdue", "expiry", "inactivity"];
+/**
+ * The conditions that look back over a period (so the builder shows the day window).
+ *
+ * Sales and expenses belong here too: the evaluator already sums them over `window_days`, so a
+ * "sales below a line" reminder that did not ask for the window would silently mean one day. The
+ * form asks the owner for the period instead of assuming it.
+ */
+export const WINDOW_TRIGGERS: ReminderTrigger[] = [
+  "overdue",
+  "expiry",
+  "inactivity",
+  "sales_threshold",
+  "expense_threshold",
+];
 
 const TRIGGER_SET = new Set<string>(REMINDER_TRIGGERS);
 
@@ -167,6 +182,7 @@ export function useReminderRules(): {
       repeatUnit: (row.repeat_unit ?? "day") as RuleRepeatUnit,
       isActive: row.is_active !== false,
       lastCheckedOn: row.last_checked_on,
+      createdAt: row.created_at,
       openEvents: Number(row.open_events ?? 0),
     }));
   }, []);

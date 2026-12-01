@@ -1,4 +1,4 @@
-import { Download, Printer, Share2 } from "lucide-react";
+import { Download, Printer, Share } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import { useT } from "@/lib/i18n";
 import { useUIStore } from "@/stores/uiStore";
@@ -149,7 +149,7 @@ export default function StatementMovementSheet({
         </div>
 
         <div className="grid grid-cols-3 gap-2 mt-3 pb-2">
-          <Action icon={<Share2 size={16} />} label={t("statementDetail.share")} onClick={() => void share()} testId="statement-share" />
+          <Action icon={<Share size={16} />} label={t("statementDetail.share")} onClick={() => void share()} testId="statement-share" />
           <Action icon={<Download size={16} />} label={t("statementDetail.download")} onClick={download} testId="statement-download" />
           <Action icon={<Printer size={16} />} label={t("statementDetail.print")} onClick={print} testId="statement-print" />
         </div>

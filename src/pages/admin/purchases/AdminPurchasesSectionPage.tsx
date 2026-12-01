@@ -9,7 +9,7 @@ import {
   PackagePlus,
   Plus,
   ReceiptText,
-  Share2,
+  Share,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -353,7 +353,7 @@ export default function AdminPurchasesSectionPage() {
     },
     {
       id: "share",
-      icon: Share2,
+      icon: Share,
       title: t("sales.shareReport"),
       description: t("sales.shareReportHint"),
       onClick: () => {

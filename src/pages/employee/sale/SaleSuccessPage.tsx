@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import { Share2, Home, Check, Printer, ShoppingCart } from "lucide-react";
+import { Share, Home, Check, Printer, ShoppingCart } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import type { Sale } from "@/types";
 import { useShellBase } from "@/lib/useShellBase";
@@ -222,7 +222,7 @@ export default function SaleSuccessPage() {
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" size="md" className="flex-1" onClick={handleShare}>
-              <Share2 size={15} strokeWidth={2.5} className="me-1.5" /> {t("saleSuccess.share")}
+              <Share size={15} strokeWidth={2.5} className="me-1.5" /> {t("saleSuccess.share")}
             </Button>
             <Button variant="outline" size="md" className="flex-1" onClick={handlePrint}>
               <Printer size={15} strokeWidth={2} className="me-1.5" /> {t("saleSuccess.print")}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
+import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ContactRound, Mic, Square } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
@@ -50,10 +50,9 @@ import {
  * change, so switching a tab keeps what was already typed — what a person does when they realise
  * the money went out rather than came in.
  *
- * THE TAB MOVE IS ANIMATED, DELIBERATELY QUIETLY. A thin brand mark slides to the tab you chose
- * (its position measured from the real button, so it is right in English and Urdu alike) and the
- * form settles in under it. Both are transform/opacity-only, both take ~220ms, and the app-wide
- * reduced-motion rule collapses them for anyone who asks for less motion.
+ * THE TABS CARRY NO MARK. Weight and colour alone say which kind is chosen (owner, 2026-11-29:
+ * the thin brand line under the active tab was removed). The form still settles in under them,
+ * and the app-wide reduced-motion rule collapses that motion for anyone who asks for less.
  *
  * WHAT THE SCREEN DOES NOT DECIDE. The database derives the shop and the branch from the session
  * and refuses a future day (0254); this form only collects the six facts a row needs and gives
@@ -337,35 +336,6 @@ export default function RecordMoneyPage() {
   const today = pkToday();
 
   /**
-   * The sliding mark under the chosen tab.
-   *
-   * Measured from the real buttons rather than computed from their text, so the mark is exactly
-   * under the label in either language, at any font size, at any width. It is stored as physical
-   * offsets because that is what `offsetLeft` reports; the container is the positioning context.
-   */
-  const tabListRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<Partial<Record<FinanceEntryKind, HTMLButtonElement | null>>>({});
-  const [mark, setMark] = useState({ left: 0, width: 0 });
-
-  const measureMark = useCallback(() => {
-    const active = tabRefs.current[kind];
-    if (!active) return;
-    setMark({ left: active.offsetLeft, width: active.offsetWidth });
-  }, [kind]);
-
-  useLayoutEffect(() => {
-    measureMark();
-  }, [measureMark, language]);
-
-  useEffect(() => {
-    const host = tabListRef.current;
-    if (!host || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measureMark);
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, [measureMark]);
-
-  /**
    * The leading control is a BACK arrow, because this page is a step, not a panel: it is opened
    * from the Home grid, from a finance book, or from the Assistant's hand-over.
    *
@@ -534,7 +504,7 @@ export default function RecordMoneyPage() {
 
       {/* ── The frame ────────────────────────────────────────────────────────────
           Black page, the cross, then the three kinds as words. No segmented control, no
-          boxes: the only difference between them is weight and the mark that slides. */}
+          boxes, no underline: the only difference between them is weight and colour. */}
       <div className="px-4 pt-1 pb-4">
         <div className="flex items-center gap-5">
           <button
@@ -551,7 +521,6 @@ export default function RecordMoneyPage() {
           </button>
 
           <div
-            ref={tabListRef}
             className="relative flex items-center gap-5 min-w-0 overflow-x-auto"
             role="tablist"
             style={{ scrollbarWidth: "none" }}
@@ -561,9 +530,6 @@ export default function RecordMoneyPage() {
               return (
                 <button
                   key={option}
-                  ref={(node) => {
-                    tabRefs.current[option] = node;
-                  }}
                   type="button"
                   role="tab"
                   aria-selected={active}
@@ -580,21 +546,6 @@ export default function RecordMoneyPage() {
                 </button>
               );
             })}
-
-            {/* The mark that travels. It is decoration for the eye only — the tab's own
-                `aria-selected` is what a screen reader announces. */}
-            <span
-              aria-hidden
-              className="absolute -bottom-2 h-[2px] rounded-full"
-              data-testid="record-tab-mark"
-              style={{
-                left: mark.left,
-                width: mark.width,
-                background: mark.width ? "var(--brand)" : "transparent",
-                transition:
-                  "left 220ms cubic-bezier(0.32, 0.72, 0, 1), width 220ms cubic-bezier(0.32, 0.72, 0, 1)",
-              }}
-            />
           </div>
         </div>
       </div>

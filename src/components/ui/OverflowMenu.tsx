@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from "react";
 import { MoreVertical } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
+import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import { tNow } from "@/lib/i18n";
 
@@ -65,7 +66,10 @@ export default function OverflowMenu({
       </button>
 
       <Sheet open={open} title={title ?? label ?? tNow("common.more")} onClose={() => setOpen(false)} closeButton={false}>
-        <div className="px-4 pt-1">
+        {/* Grouped, the way a native action sheet groups: one surface, full-bleed separators,
+            destructive actions in the error colour, and a clear tap target per row. */}
+        <div className="px-4 pt-1 pb-2">
+          <ListCard>
           {actions.map((action) => (
             <ListRow
               key={action.label}
@@ -80,6 +84,7 @@ export default function OverflowMenu({
               }}
             />
           ))}
+          </ListCard>
         </div>
       </Sheet>
     </>

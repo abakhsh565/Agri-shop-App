@@ -20,6 +20,7 @@ import { useReturnTo } from "@/lib/useReturnTo";
 import {
   Bell, ShoppingCart, CreditCard, RotateCcw, Package,
   AlertTriangle, Users, Truck, Info, MessageSquare, Wallet, MapPin, UserPlus,
+  Send, ChevronRight,
 } from "lucide-react";
 
 /** Map notification kind + entity_id → the correct route in the active shell. */
@@ -204,6 +205,30 @@ export default function AdminNotificationsPage() {
       style={{ background: "var(--background)", color: "var(--text-primary)", direction: isUrdu ? "rtl" : "ltr" }}
     >
       <StatusBar />
+      {/* The other half of this screen: what was delivered, and how each kind goes out. It sits
+          here rather than in Settings because a notification's delivery is read where the
+          notification is read — and a preference nobody can see the effect of is a switch in
+          the dark. */}
+      <button
+        type="button"
+        onClick={() => navigate(`${base}/notifications/delivery`)}
+        className="mx-4 mt-1 mb-1 flex items-center justify-between gap-3 rounded-[var(--radius-card)] px-4 py-3 text-start ds-pressable"
+        style={{ background: "var(--tone-card)" }}
+        data-testid="notifications-delivery"
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Send size={16} style={{ color: "var(--brand-dark)" }} />
+          <span className="min-w-0">
+            <span className="block text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+              {t("delivery.title")}
+            </span>
+            <span className="block text-11 truncate" style={{ color: "var(--text-secondary)" }}>
+              {t("delivery.rowHint")}
+            </span>
+          </span>
+        </span>
+        <ChevronRight size={16} style={{ color: "var(--text-tertiary)" }} />
+      </button>
       <NavHeader
         title={t("notifications.title")}
         backTo={returnTo}

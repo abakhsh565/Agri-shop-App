@@ -8,7 +8,7 @@ import { formatCurrency, formatDateTime } from "@/lib/formatters";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
-import { Building2, HandCoins, Printer, Share2 } from "lucide-react";
+import { Building2, HandCoins, Printer, Share } from "lucide-react";
 import { useUIStore } from "@/stores/uiStore";
 import { exportText } from "@/lib/exportData";
 import { supabase } from "@/lib/supabase";
@@ -211,7 +211,7 @@ export default function PurchaseDetailPage() {
               ]
             : []),
           { id: "print", icon: Printer, title: t("purchase.print"), description: t("purchase.printHint"), onClick: printBill },
-          { id: "share", icon: Share2, title: t("purchase.share"), description: t("purchase.shareHint"), onClick: () => { void shareBill(); } },
+          { id: "share", icon: Share, title: t("purchase.share"), description: t("purchase.shareHint"), onClick: () => { void shareBill(); } },
           {
             id: "supplier" as const,
             icon: Building2,

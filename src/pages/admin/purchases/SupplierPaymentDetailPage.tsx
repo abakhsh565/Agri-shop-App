@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import Button from "@/components/ui/Button";
@@ -202,7 +202,7 @@ export default function SupplierPaymentDetailPage() {
           onClick={() => { void handleShare(); }}
           testId="supplier-payment-share"
         >
-          <Share2 size={15} strokeWidth={2.5} className="me-2" />
+          <Share size={15} strokeWidth={2.5} className="me-2" />
           {t("supplierPayments.shareDetails")}
         </Button>
       </div>

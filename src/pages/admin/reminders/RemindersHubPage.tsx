@@ -6,24 +6,23 @@ import ListRow from "@/components/ui/ListRow";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
-import { ChevronRight, Repeat, Truck, UserRound, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * Reminders — four doors, each one the place that owns the job.
+ * Reminders — three doors, each one the place that owns the job.
  *
- * The owner's four actions (2026-11-29):
+ *   Customer reminder   the notes saved at the level of a customer's detail screen, gathered here
+ *                       and grouped by day (Today, Yesterday, then the date).
+ *   Payment reminder    the money question: what customers owe me, what I owe suppliers, the
+ *                       reminders already set on those parties, and the payments still pending.
+ *   Smart reminder      ONE reminder system. Every reminder is a condition the shop watches
+ *                       (credit, overdue bills, supplier dues, stock, expiry, sales, expenses,
+ *                       the till) that repeats on its own and clears when the condition is gone.
  *
- *   Customer reminder   the reminders saved at the level of a customer's detail screen, gathered
- *                       here and grouped by day (Today, Yesterday, then the date).
- *   Payment reminder    the money question: what customers owe me, what I owe suppliers, and the
- *                       payments that are still pending — with a calendar and tabs.
- *   Supplier reminders  the payable book itself (`purchases/payments`), whose record-payment CTA
- *                       opens the supplier sheet with each supplier's own logo.
- *   Recurring reminder  the reminders that come back on a cadence until they are closed.
- *
- * Each row goes straight to that screen. There is no intermediate card whose only job is to be
- * another card: the four rows ARE the screen's four actions.
+ * The supplier book is no longer a separate door: supplier dues and their reminders are read in
+ * the payment reminder screen's "Money to pay" tab, and the supplier's own page owns payment.
+ * The date-only recurring diary is gone too — a reminder is now the conditional, repeating kind.
  */
 export default function RemindersHubPage() {
   const t = useT();
@@ -47,17 +46,10 @@ export default function RemindersHubPage() {
       to: `${base}/reminders/payment`,
     },
     {
-      id: "supplier",
-      icon: Truck,
-      title: t("remindersHub.supplierReminders"),
-      hint: t("remindersHub.supplierRemindersHint"),
-      to: `${base}/purchases/payments`,
-    },
-    {
-      id: "recurring",
-      icon: Repeat,
-      title: t("remindersHub.recurringReminder"),
-      hint: t("remindersHub.recurringReminderHint"),
+      id: "smart",
+      icon: BellRing,
+      title: t("remindersHub.smartReminder"),
+      hint: t("remindersHub.smartReminderHint"),
       to: `${base}/reminders/recurring`,
     },
   ];
@@ -67,13 +59,7 @@ export default function RemindersHubPage() {
       <StatusBar />
       <NavHeader title={t("remindersHub.title")} backTo={returnTo} />
 
-      <div className="px-4 pt-2 pb-3">
-        <p className="text-13" style={{ color: "var(--text-secondary)" }}>
-          {t("remindersHub.subtitle")}
-        </p>
-      </div>
-
-      <div className="px-4 pb-8 animate-fade-in-up">
+      <div className="px-4 pt-3 pb-8 animate-fade-in-up">
         <ListCard>
           {rows.map(({ id, icon: Icon, title, hint, to }) => (
             <ListRow

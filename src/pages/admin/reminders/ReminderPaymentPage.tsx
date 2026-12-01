@@ -1,22 +1,39 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDownLeft, ArrowUpRight, Building2, CalendarDays, ChevronRight, UserRound, Users, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BellRing, Building2, CalendarDays, ChevronRight, UserRound, Wallet } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
+import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import BalanceDateSheet, { type BalancePeriod } from "@/components/ui/BalanceDateSheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import Photo from "@/components/ui/Photo";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useCompaniesStore } from "@/stores/companiesStore";
 import { loadPaymentLedger, type LedgerPayment } from "@/lib/paymentLedger";
+import PaymentReminderCard from "@/components/ui/PaymentReminderCard";
+import { sortReminders, usePaymentReminderBook } from "@/lib/paymentReminders";
 import { formatCurrency, formatSmartDateTime } from "@/lib/formatters";
 import { pkToday } from "@/lib/pkDate";
 import { useCurrentTime } from "@/lib/useCurrentTime";
 
 type View = "receive" | "pay" | "recent";
+
+/** The same avatar colours the customer and supplier lists use, so a person looks the same here. */
+const AVATAR_COLORS = ["#4d7c0f", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#0891b2", "#4f46e5", "#16a34a", "#9333ea", "#dc2626"];
+
+function avatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function initials(name: string): string {
+  return name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2);
+}
 
 /**
  * Payment reminders — the money question in one screen.
@@ -26,10 +43,16 @@ type View = "receive" | "pay" | "recent";
  *   Money to pay      Σ companies.outstanding_payable   (what the shop owes)
  *
  * Under them, three views of the same book:
- *   To receive  every customer still carrying a balance, largest first.
- *   To pay      every supplier still carrying a payable, largest first.
+ *   To receive  the reminders already set on a customer's detail screen, then every customer
+ *               still carrying a balance, largest first.
+ *   To pay      the reminders set on a supplier's page, then every supplier still carrying a
+ *               payable, largest first.
  *   Recent      the payments ledger (customer receipts and supplier payments) for the chosen
  *               period, with a calendar that changes the window.
+ *
+ * A reminder is created where the party lives — the bell on the customer or supplier screen —
+ * so this screen only reads the rows it finds. There is no "remind several" action here: the
+ * owner asked for one reminder at a time, saved against the record it is about.
  *
  * Nothing here recomputes a balance from sales: the two totals are the same fields the Payments
  * screen and the credit engine read, so this screen cannot disagree with them.
@@ -41,6 +64,7 @@ export default function ReminderPaymentPage() {
   const returnTo = useReturnTo(`${base}/reminders`);
   const now = useCurrentTime();
 
+  const book = usePaymentReminderBook();
   const customers = useCustomersStore((s) => s.customers);
   const customersReady = useCustomersStore((s) => s.ready);
   const loadCustomers = useCustomersStore((s) => s.load);
@@ -52,6 +76,7 @@ export default function ReminderPaymentPage() {
   const [entries, setEntries] = useState<LedgerPayment[] | null>(null);
   const [period, setPeriod] = useState<BalancePeriod>("month");
   const [periodOpen, setPeriodOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const today = pkToday();
@@ -91,6 +116,19 @@ export default function ReminderPaymentPage() {
         .filter((c) => c.outstandingPayable > 0)
         .sort((a, b) => b.outstandingPayable - a.outstandingPayable),
     [companies],
+  );
+
+  /* The reminders the owner saved on a customer or supplier page, in the tab that owns them.
+     Only open rows: a finished reminder is the party's history, not today's work. */
+  const savedReminders = useMemo(
+    () =>
+      sortReminders(
+        (book.rows ?? []).filter(
+          (row) => row.kind === (view === "pay" ? "supplier" : "customer") && row.status === "upcoming",
+        ),
+        today,
+      ),
+    [book.rows, view, today],
   );
 
   const windowFrom =
@@ -140,7 +178,17 @@ export default function ReminderPaymentPage() {
       data-testid="reminder-payment-page"
     >
       <StatusBar />
-      <NavHeader title={t("remindersHub.paymentReminder")} backTo={returnTo} />
+      <NavHeader
+        title={t("remindersHub.paymentReminder")}
+        backTo={returnTo}
+        right={
+          <SectionActionsButton
+            onClick={() => setActionsOpen(true)}
+            label={t("common.more")}
+            testId="reminder-payment-actions"
+          />
+        }
+      />
 
       {/* The two halves of the same question. */}
       <div className="px-4 pt-2 grid grid-cols-2 gap-2">
@@ -189,40 +237,58 @@ export default function ReminderPaymentPage() {
         />
       </div>
 
-      {view !== "recent" && (
-        <div className="px-4 pt-2">
-          {/* One full selection screen, because picking several people inside the reminder sheet
-              is a list the keyboard covers. */}
-          <button
-            type="button"
-            onClick={() => navigate(`${base}/reminders/payment/bulk`)}
-            data-testid="reminder-payment-bulk"
-            className="w-full h-11 rounded-full flex items-center justify-center gap-2 text-12 font-semibold active:opacity-70"
-            style={{ background: "var(--tone-sunken)", color: "var(--text-primary)" }}
-          >
-            <Users size={15} />
-            {t("paymentReminder.bulkButton")}
-          </button>
-        </div>
-      )}
-
       {view === "recent" && (
-        <div className="px-4 pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={() => setPeriodOpen(true)}
-            aria-label={t("period.sheetTitle")}
-            data-testid="reminder-payment-period"
-            className="flex items-center gap-1.5 h-8 px-3 rounded-full text-11 active:opacity-60"
-            style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
-          >
-            <CalendarDays size={13} />
-            {periodLabel}
-          </button>
-        </div>
+        <p className="px-4 pt-3 text-11" style={{ color: "var(--text-tertiary)" }} data-testid="reminder-payment-period-label">
+          {periodLabel}
+        </p>
       )}
 
-      <div className="flex flex-col gap-2 px-4 pt-3 pb-10">
+      <div className="flex flex-col gap-2 px-4 pt-4 pb-10">
+        {view !== "recent" && (
+          <>
+            <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
+              {t("remindersPage.createdReminders")}
+            </p>
+            {book.rows === null && !book.failed ? (
+              <SkeletonList rows={2} tile />
+            ) : savedReminders.length === 0 ? (
+              <p
+                className="text-12 pb-2 leading-relaxed"
+                style={{ color: "var(--text-tertiary)" }}
+                data-testid="reminder-payment-no-created"
+              >
+                {view === "receive"
+                  ? t("remindersPage.noCustomerRemindersCreated")
+                  : t("remindersPage.noSupplierRemindersCreated")}
+              </p>
+            ) : (
+              savedReminders.map((reminder) => {
+                const partyTarget =
+                  reminder.kind === "customer" && reminder.customerId
+                    ? `${base}/customers/${reminder.customerId}`
+                    : reminder.companyId
+                      ? `${base}/companies/${reminder.companyId}`
+                      : null;
+                return (
+                  <PaymentReminderCard
+                    key={reminder.id}
+                    reminder={reminder}
+                    today={today}
+                    testId={`reminder-payment-saved-${reminder.id}`}
+                    onOpenParty={partyTarget ? () => navigate(partyTarget) : undefined}
+                  />
+                );
+              })
+            )}
+
+            <p className="ds-section-label pt-3" style={{ color: "var(--text-secondary)" }}>
+              {view === "receive"
+                ? t("remindersPage.customerBalances")
+                : t("remindersPage.supplierBalances")}
+            </p>
+          </>
+        )}
+
         {view === "receive" &&
           (!customersReady ? (
             <SkeletonList rows={4} tile />
@@ -233,6 +299,8 @@ export default function ReminderPaymentPage() {
               <Row
                 key={customer.id}
                 icon={<UserRound size={16} />}
+                avatarUrl={customer.imageUrl}
+                person
                 title={customer.name}
                 meta={customer.phone || undefined}
                 amount={customer.outstandingBalance}
@@ -253,6 +321,8 @@ export default function ReminderPaymentPage() {
               <Row
                 key={company.id}
                 icon={<Building2 size={16} />}
+                avatarUrl={company.logoUrl}
+                person
                 title={company.name}
                 meta={company.phone || undefined}
                 amount={company.outstandingPayable}
@@ -294,6 +364,44 @@ export default function ReminderPaymentPage() {
           ))}
       </div>
 
+      <SectionActionsSheet
+        open={actionsOpen}
+        onClose={() => setActionsOpen(false)}
+        title={t("remindersHub.paymentReminder")}
+        actions={[
+          {
+            id: "dates",
+            icon: CalendarDays,
+            title: t("remindersPage.changeDates"),
+            description: periodLabel,
+            onClick: () => {
+              setActionsOpen(false);
+              setPeriodOpen(true);
+            },
+          },
+          {
+            id: "customer-reminders",
+            icon: UserRound,
+            title: t("remindersHub.customerReminder"),
+            description: t("remindersHub.customerReminderHint"),
+            onClick: () => {
+              setActionsOpen(false);
+              navigate(`${base}/reminders/customer`);
+            },
+          },
+          {
+            id: "smart-reminders",
+            icon: BellRing,
+            title: t("remindersHub.smartReminder"),
+            description: t("remindersHub.smartReminderHint"),
+            onClick: () => {
+              setActionsOpen(false);
+              navigate(`${base}/reminders/recurring`);
+            },
+          },
+        ]}
+      />
+
       <BalanceDateSheet
         open={periodOpen}
         onClose={() => setPeriodOpen(false)}
@@ -315,6 +423,8 @@ export default function ReminderPaymentPage() {
 
 function Row({
   icon,
+  avatarUrl,
+  person,
   title,
   meta,
   amount,
@@ -323,6 +433,10 @@ function Row({
   onClick,
 }: {
   icon: ReactNode;
+  /** The uploaded photo or logo; when there is none the row draws the party's initials. */
+  avatarUrl?: string;
+  /** A person or a supplier row, rather than a ledger movement with no party to picture. */
+  person?: boolean;
   title: string;
   meta?: string;
   amount: number;
@@ -339,12 +453,30 @@ function Row({
       className="w-full rounded-[var(--radius-card)] p-3.5 flex items-center gap-3 text-start active:opacity-70 disabled:opacity-100"
       style={{ background: "var(--tone-card)" }}
     >
-      <span
-        className="size-9 rounded-full flex items-center justify-center shrink-0"
-        style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
-      >
-        {icon}
-      </span>
+      {/* The party's own picture, as on every other list: the uploaded photo where there is one,
+          their initials on a colour where there is not, and the kind's glyph only for a ledger row
+          that has no party to show. */}
+      {person ? (
+        <Photo
+          src={avatarUrl}
+          className="size-9 rounded-full object-cover shrink-0"
+          fallback={
+            <span
+              className="size-9 rounded-full flex items-center justify-center text-11 font-bold shrink-0"
+              style={{ background: avatarUrl ? "var(--tone-sunken)" : avatarColor(title), color: avatarUrl ? "var(--text-secondary)" : "#fff" }}
+            >
+              {avatarUrl ? icon : initials(title)}
+            </span>
+          }
+        />
+      ) : (
+        <span
+          className="size-9 rounded-full flex items-center justify-center shrink-0"
+          style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+        >
+          {icon}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block text-14 font-bold truncate">{title}</span>
         {meta && (

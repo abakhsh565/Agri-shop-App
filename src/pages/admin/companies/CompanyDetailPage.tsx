@@ -46,7 +46,7 @@ import {
   X,
   MoreVertical,
   Printer,
-  Share2,
+  Share,
   ChevronRight,
   Search,
   Bell,
@@ -400,7 +400,7 @@ export default function CompanyDetailPage() {
                     onClick={() => { setMenuOpen(false); printStatement(); }}
                   />
                   <MenuItem
-                    icon={Share2}
+                    icon={Share}
                     label={t("supplierDetail.share")}
                     onClick={() => { setMenuOpen(false); void shareStatement(); }}
                   />

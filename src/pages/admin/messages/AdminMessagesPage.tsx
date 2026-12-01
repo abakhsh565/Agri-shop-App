@@ -233,7 +233,7 @@ export default function AdminMessagesPage() {
                   tile={
                     <button
                       type="button"
-                      onClick={() => navigate(`${base}/messages/${row.farmer_id}/profile`)}
+                      onClick={() => navigate(`${base}/messages/${row.farmer_id}`)}
                       aria-label={t("messages.openProfileAria", { name: row.name })}
                       className="shrink-0 rounded-full"
                       data-testid={`farmer-avatar-${row.farmer_id}`}

@@ -9,7 +9,7 @@ import {
   FileText,
   ReceiptText,
   RotateCw,
-  Share2,
+  Share,
   Store,
   Undo2,
 } from "lucide-react";
@@ -1047,7 +1047,7 @@ export default function AdminSalesSectionPage() {
           />
           <ListRow
             testId="report-option-share"
-            icon={Share2}
+            icon={Share}
             title={t("sales.shareReport")}
             description={t("sales.shareReportHint")}
             trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}

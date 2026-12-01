@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Eye, Loader2 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
@@ -69,6 +69,63 @@ const FIELDS: Array<{ key: keyof InvoiceVisibleFields; labelKey: I18nKey }> = [
  * have to choose it again on every invoice. The print screen reads this record; the invoice form
  * starts from it.
  */
+/**
+ * A one-line note field that grows with what is typed.
+ *
+ * WHY NOT `rows={3}`. A three-row box on a phone is a 90px pill before a single word is typed;
+ * these notes are usually one line, and the empty box made the screen look unfinished. It starts at
+ * a normal field height, grows line by line as the text wraps, and stops at 80px — past that the
+ * text scrolls inside the field, with the scrollbar hidden so the box keeps its clean edge.
+ */
+function NoteField({
+  label,
+  value,
+  onChange,
+  testId,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  testId: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const next = Math.min(el.scrollHeight, 80);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > 80 ? "auto" : "hidden";
+  }, [value]);
+
+  return (
+    <label className="mt-4 flex flex-col gap-2">
+      <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
+        {label}
+      </span>
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        rows={1}
+        maxLength={240}
+        data-testid={testId}
+        className="ds-note-scroll w-full rounded-[var(--radius-field)] border px-4 py-2.5 text-13 outline-none"
+        style={{
+          background: "var(--field-bg)",
+          color: "var(--text-primary)",
+          borderColor: "var(--field-border)",
+          resize: "none",
+          minHeight: "40px",
+          maxHeight: "80px",
+          lineHeight: "1.5",
+        }}
+      />
+    </label>
+  );
+}
+
 export default function InvoiceSettingsPage() {
   const t = useT();
   const navigate = useNavigate();
@@ -81,7 +138,8 @@ export default function InvoiceSettingsPage() {
   const [shop, setShop] = useState<ShopIdentity>({ name: activeShopName ?? "", phone: null, address: null, logoUrl: null });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  /** The design whose eye was tapped; the sheet previews that one, not just the chosen one. */
+  const [previewChoice, setPreviewChoice] = useState<DesignChoice | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -165,12 +223,14 @@ export default function InvoiceSettingsPage() {
         {choices.map((choice) => {
           const chosen = isChosen(choice);
           return (
+            <div key={`${choice.paper}-${choice.design}`} className="relative">
+            {/* The eye is a sibling of the card, not a button inside one: the card still selects,
+                the eye previews that exact design without choosing it. */}
             <button
-              key={`${choice.paper}-${choice.design}`}
               type="button"
               onClick={() => chooseDesign(choice)}
               aria-pressed={chosen}
-              className="relative flex flex-col items-center gap-1.5 rounded-[var(--radius-tile)] p-2 ds-pressable"
+              className="relative w-full flex flex-col items-center gap-1.5 rounded-[var(--radius-tile)] p-2 ds-pressable"
               style={{
                 background: "var(--surface-2)",
                 border: `1.5px solid ${chosen ? "var(--brand-dark)" : "transparent"}`,
@@ -183,8 +243,8 @@ export default function InvoiceSettingsPage() {
                 sample={{ ...sample, design: choice.design }}
                 shop={shop}
                 settings={settings}
-                width={thermal ? 46 : 58}
-                height={thermal ? 74 : 76}
+                width={thermal ? 62 : 88}
+                height={thermal ? 92 : 112}
               />
               <span className="text-11 font-semibold text-center leading-tight" style={{ color: "var(--text-primary)" }}>
                 {t(INVOICE_DESIGN_KEYS[choice.design])}
@@ -198,6 +258,17 @@ export default function InvoiceSettingsPage() {
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => setPreviewChoice(choice)}
+              aria-label={`${t("invoiceSettings.preview")} ${t(INVOICE_DESIGN_KEYS[choice.design])}`}
+              data-testid={`invoice-design-preview-${choice.design}-${choice.paper}`}
+              className="absolute top-1.5 start-1.5 z-10 flex size-7 items-center justify-center rounded-full active:opacity-60"
+              style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+            >
+              <Eye size={14} />
+            </button>
+            </div>
           );
         })}
       </div>
@@ -207,57 +278,26 @@ export default function InvoiceSettingsPage() {
   return (
     <div className="flex flex-col bg-background w-full min-h-full pb-8">
       <StatusBar />
-      <NavHeader
-        title={t("invoiceSettings.title")}
-        backTo={`${base}/invoices`}
-        right={
-          <button
-            type="button"
-            onClick={() => setPreviewOpen(true)}
-            aria-label={t("invoiceSettings.preview")}
-            data-testid="invoice-settings-preview"
-            className="flex items-center justify-center size-11 rounded-full active:opacity-60"
-            style={{ color: "var(--brand-dark)" }}
-          >
-            <Eye size={18} />
-          </button>
-        }
-      />
+      <NavHeader title={t("invoiceSettings.title")} backTo={`${base}/invoices`} />
 
-      {/* 1. The mark at the top of the paper. */}
-      <section className="px-4 pt-1">
-        <ListCard>
-          <ListRow
-            title={t("invoiceSettings.logo")}
-            description={t("invoiceSettings.tapToChange")}
-            trailing={
-              <ImageUpload
-                bucket="company-logos"
-                value={shop.logoUrl}
-                onChange={(url) => void saveLogo(url)}
-                shape="square"
-                size={56}
-              />
-            }
-          />
-        </ListCard>
+      {/* 1. The mark at the top of the paper — an upload of its own, not a tile beside a label. */}
+      <section className="px-4 pt-1" data-testid="invoice-settings-logo">
+        <ImageUpload
+          variant="block"
+          bucket="company-logos"
+          value={shop.logoUrl}
+          onChange={(url) => void saveLogo(url)}
+          label={t("invoiceSettings.logo")}
+          title={t("invoiceSettings.uploadLogo")}
+          hint={t("invoiceSettings.logoHint")}
+        />
       </section>
 
       {/* 2. The paper itself, grouped by the size it prints on. */}
       <section className="px-4 pt-5" data-testid="invoice-settings-designs">
-        <div className="mb-1 flex items-baseline justify-between gap-3">
-          <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
-            {t("invoiceSettings.design")}
-          </p>
-          <button
-            type="button"
-            onClick={() => setPreviewOpen(true)}
-            className="text-12 font-semibold ds-pressable"
-            style={{ color: "var(--brand-dark)" }}
-          >
-            {t("invoiceSettings.preview")}
-          </button>
-        </div>
+        <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>
+          {t("invoiceSettings.design")}
+        </p>
         <p className="text-11 mb-3" style={{ color: "var(--text-tertiary)" }}>
           {t("invoiceSettings.chooseDesign")}
         </p>
@@ -324,35 +364,19 @@ export default function InvoiceSettingsPage() {
           />
         </ListCard>
 
-        <label className="mt-4 flex flex-col gap-2">
-          <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
-            {t("invoiceSettings.headerNote")}
-          </span>
-          <textarea
-            value={settings.headerNote}
-            onChange={(e) => setSettings((prev) => ({ ...prev, headerNote: e.target.value }))}
-            rows={3}
-            maxLength={240}
-            data-testid="invoice-header-note"
-            className="w-full rounded-[var(--radius-field)] border px-4 py-3 text-13 outline-none"
-            style={{ background: "var(--field-bg)", color: "var(--text-primary)", borderColor: "var(--field-border)", resize: "vertical" }}
-          />
-        </label>
+        <NoteField
+          label={t("invoiceSettings.headerNote")}
+          value={settings.headerNote}
+          onChange={(headerNote) => setSettings((prev) => ({ ...prev, headerNote }))}
+          testId="invoice-header-note"
+        />
 
-        <label className="mt-4 flex flex-col gap-2">
-          <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
-            {t("invoiceSettings.footerNote")}
-          </span>
-          <textarea
-            value={settings.footerNote}
-            onChange={(e) => setSettings((prev) => ({ ...prev, footerNote: e.target.value }))}
-            rows={3}
-            maxLength={240}
-            data-testid="invoice-footer-note"
-            className="w-full rounded-[var(--radius-field)] border px-4 py-3 text-13 outline-none"
-            style={{ background: "var(--field-bg)", color: "var(--text-primary)", borderColor: "var(--field-border)", resize: "vertical" }}
-          />
-        </label>
+        <NoteField
+          label={t("invoiceSettings.footerNote")}
+          value={settings.footerNote}
+          onChange={(footerNote) => setSettings((prev) => ({ ...prev, footerNote }))}
+          testId="invoice-footer-note"
+        />
       </section>
 
       <div className="px-4 pt-6">
@@ -365,12 +389,18 @@ export default function InvoiceSettingsPage() {
       </div>
 
       <Sheet
-        open={previewOpen}
+        open={previewChoice !== null}
         title={t("invoiceSettings.preview")}
-        onClose={() => setPreviewOpen(false)}
+        onClose={() => setPreviewChoice(null)}
       >
         <div className="px-3 pb-6" data-testid="invoice-settings-preview-sheet">
-          <InvoiceSheet invoice={sample} shop={shop} design={settings.design} paper={settings.paper} settings={settings} />
+          <InvoiceSheet
+            invoice={sampleInvoice(previewChoice?.design ?? settings.design)}
+            shop={shop}
+            design={previewChoice?.design ?? settings.design}
+            paper={previewChoice?.paper ?? settings.paper}
+            settings={settings}
+          />
         </div>
       </Sheet>
     </div>
