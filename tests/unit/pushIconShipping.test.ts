@@ -23,9 +23,11 @@ describe("push notification logo ships in the APK", () => {
   it("keeps the drawable and accent as tracked sources", () => {
     const icon = read("resources/push/ic_stat_agrishop.xml");
     expect(icon).toContain("<vector");
-    expect(icon).toContain('android:strokeColor="#FFFFFFFF"');
-    // An alpha mask: a filled background would draw a white square in the status bar.
-    expect(icon).toContain('android:fillColor="#00000000"');
+    expect(icon).toContain('android:fillColor="#FFFFFFFF"');
+    // The brand mark itself, not a generic glyph: the first blade of resources/Brand logo.svg.
+    // If the logo is ever redrawn, this guard fails until the shade follows it.
+    expect(icon).toContain('android:pathData="M46.8565,1.43823');
+    expect(icon.match(/android:pathData=/g) ?? []).toHaveLength(4);
     expect(read("resources/push/notification-colors.xml")).toContain("notification_accent");
   });
 
@@ -43,8 +45,8 @@ describe("push notification logo ships in the APK", () => {
     const sender = read("supabase/functions/send-push/index.ts");
     const injector = read(".github/inject-push-icon.cjs");
     expect(sender).toContain('icon: "ic_stat_agrishop"');
-    expect(sender).toContain('color: "#1F7A4D"');
+    expect(sender).toContain('color: "#70B20B"');
     expect(injector).toContain('const ICON_NAME = "ic_stat_agrishop"');
-    expect(read("resources/push/notification-colors.xml")).toContain("#1F7A4D");
+    expect(read("resources/push/notification-colors.xml")).toContain("#70B20B");
   });
 });

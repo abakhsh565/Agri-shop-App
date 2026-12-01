@@ -106,7 +106,7 @@ export default function RecordDetailSheet({
     field.options ?? (field.kind === "time" ? timeOptions() : []);
 
   return (
-    <Sheet open={open} title={title} onClose={onClose} closeButton>
+    <Sheet open={open} title={title} onClose={onClose}>
       <div className="px-5 pb-6 flex flex-col gap-4">
         {fields.map((field) => {
           if (field.kind === "text") {

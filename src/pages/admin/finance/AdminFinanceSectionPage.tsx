@@ -17,7 +17,7 @@ import {
   Printer,
   Repeat,
   RotateCw,
-  Share2,
+  Share,
   TrendingUp,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -703,7 +703,7 @@ export default function AdminFinanceSectionPage() {
             : []),
           { id: "print", icon: Printer, title: t("finance.print"), description: t("finance.printHint"), onClick: printStatement },
           { id: "export", icon: Download, title: t("data.export"), description: t("data.exportHint"), onClick: () => { void exportFigures(); } },
-          { id: "share", icon: Share2, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
+          { id: "share", icon: Share, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
           {
             id: "period" as const,
             icon: CalendarRange,

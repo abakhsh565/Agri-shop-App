@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The brand green, used as the notification's accent. This is the same #1F7A4D the
-         send-push function sends in `android.notification.color`, so the shade accents match
-         the payload even when the system falls back to the manifest default. -->
-    <color name="notification_accent">#1F7A4D</color>
+    <!-- The brand green, used as the notification's accent. This is the same #70B20B the
+         send-push function sends in `android.notification.color` (and the fill of
+         `resources/Brand logo.svg`), so the shade accents match the payload even when the
+         system falls back to the manifest default. -->
+    <color name="notification_accent">#70B20B</color>
 </resources>

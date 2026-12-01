@@ -1,0 +1,46 @@
+import ListCard from "@/components/ui/ListCard";
+import ListRow from "@/components/ui/ListRow";
+import type { SectionAction } from "@/components/ui/SectionActionsSheet";
+
+export interface SheetActionGroup {
+  id: string;
+  /** Kept for the caller's own naming and for logs; the reference draws no heading over a card. */
+  title: string;
+  actions: SectionAction[];
+}
+
+/**
+ * The reference's Actions sheet, as one component.
+ *
+ * THE SHAPE (owner's reference, 2026-11-29). Every action sheet in the app is the same picture:
+ * a column of rounded cards, each card a run of rows — glyph, label, hairline between them — and
+ * the cards held apart by tone and space alone. There is no caption over a card: the card IS the
+ * group, and a heading restating it would be a second, redundant label in a menu.
+ *
+ * Grouping still matters for behaviour: a screen that passes several groups gets several cards,
+ * separated so the reader sees where one kind of action ends and the next begins.
+ *
+ * A group with no actions is not drawn: an empty card is a promise the sheet does not keep.
+ */
+export default function SheetActionGroups({ groups }: { groups: SheetActionGroup[] }) {
+  const visible = groups.filter((group) => group.actions.length > 0);
+  return (
+    <div className="px-4 pt-1 flex flex-col gap-3" data-testid="sheet-action-groups">
+      {visible.map((group) => (
+        <ListCard key={group.id}>
+          {group.actions.map((action) => (
+            <ListRow
+              key={action.id}
+              testId={`section-action-${action.id}`}
+              icon={action.icon}
+              title={action.title}
+              description={action.description}
+              danger={action.danger}
+              onClick={action.onClick}
+            />
+          ))}
+        </ListCard>
+      ))}
+    </div>
+  );
+}

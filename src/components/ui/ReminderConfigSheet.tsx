@@ -107,7 +107,7 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full max-w-[390px] mx-auto rounded-t-[24px] flex flex-col ${
+        className={`w-full rounded-t-[24px] flex flex-col ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
         style={{ background: "var(--tone-sheet)", maxHeight: "90vh" }}
@@ -217,16 +217,20 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
             <div className="ps-4 flex flex-col gap-3">
               {local.escalation.map((step, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <span className="text-13 w-[96px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>{step.label === "Gentle" ? t("reminder.gentle") : step.label === "Firmer" ? t("reminder.firmer") : t("reminder.finalNotice")}</span>
-                  <span className="text-12" style={{ color: "var(--text-muted, var(--text-secondary))" }}>{t("reminder.day")}</span>
-                  <NumberStepper
-                    value={step.day}
-                    min={0}
-                    width={92}
-                    ariaLabel={`${t("reminder.day")} ${i + 1}`}
-                    inputTestId={`reminder-step-${i}`}
-                    onChange={(v) => updateEscDay(i, v)}
-                  />
+                  <span className="text-13 w-[88px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>{step.label === "Gentle" ? t("reminder.gentle") : step.label === "Firmer" ? t("reminder.firmer") : t("reminder.finalNotice")}</span>
+                  <span className="text-12 shrink-0" style={{ color: "var(--text-muted, var(--text-secondary))" }}>{t("reminder.day")}</span>
+                  {/* The stepper takes whatever the row has left, so the three stages line up and
+                      the row reaches the sheet's edge (owner, 2026-11-29). */}
+                  <div className="flex-1 min-w-0">
+                    <NumberStepper
+                      value={step.day}
+                      min={0}
+                      width="100%"
+                      ariaLabel={`${t("reminder.day")} ${i + 1}`}
+                      inputTestId={`reminder-step-${i}`}
+                      onChange={(v) => updateEscDay(i, v)}
+                    />
+                  </div>
                 </div>
               ))}
               {escalationInvalid && (

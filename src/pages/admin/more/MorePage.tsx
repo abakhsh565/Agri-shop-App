@@ -441,7 +441,7 @@ export default function AdminMorePage() {
       <section className="mx-4 mt-4" data-testid="admin-more-shortcuts">
         <div className="mb-2 flex items-center justify-between gap-3 px-1">
           <p
-            className="text-10 font-semibold uppercase tracking-[0.08em]"
+            className="text-12 font-semibold uppercase tracking-[0.08em]"
             style={{ color: "var(--text-tertiary)" }}
           >
             {t("more.shortcuts.label")}

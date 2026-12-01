@@ -19,6 +19,11 @@ interface SegmentedTabsProps<K extends string> {
   semantics?: "pressed" | "tab";
   /** A smaller type step for four short tabs in one row (the supplier screen). */
   compact?: boolean;
+  /**
+   * `pill` is the track with a sliding pill; `underline` is the editorial strip used on a person's
+   * record, where the sections are panes of one story rather than a filter over a list.
+   */
+  variant?: "pill" | "underline";
   className?: string;
   testId?: string;
   itemTestId?: (key: K) => string;
@@ -53,6 +58,7 @@ export default function SegmentedTabs<K extends string>({
   ariaLabel,
   semantics = "pressed",
   compact = false,
+  variant = "pill",
   className = "",
   testId,
   itemTestId,
@@ -82,6 +88,63 @@ export default function SegmentedTabs<K extends string>({
       cancelAnimationFrame(id);
     };
   }, [value, items, compact]);
+
+  if (variant === "underline") {
+    return (
+      <div
+        ref={trackRef}
+        role={isTab ? "tablist" : "group"}
+        aria-label={ariaLabel}
+        data-testid={testId}
+        className={`relative flex items-stretch ${className}`}
+        style={{ borderBottom: "1px solid var(--hairline)" }}
+      >
+        {pill && (
+          <span
+            aria-hidden="true"
+            data-testid={testId ? `${testId}-pill` : undefined}
+            className="absolute pointer-events-none rounded-full"
+            style={{
+              left: pill.left,
+              width: pill.width,
+              bottom: -1,
+              height: 2,
+              background: "var(--text-primary)",
+              transition: settled
+                ? "left 280ms cubic-bezier(0.34, 1.24, 0.64, 1), width 280ms cubic-bezier(0.34, 1.24, 0.64, 1)"
+                : "none",
+            }}
+          />
+        )}
+        {items.map((item) => {
+          const selected = item.key === value;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role={isTab ? "tab" : undefined}
+              aria-selected={isTab ? selected : undefined}
+              aria-pressed={isTab ? undefined : selected}
+              onClick={() => onChange(item.key)}
+              ref={(el) => {
+                if (el) tabRefs.current.set(item.key, el);
+                else tabRefs.current.delete(item.key);
+              }}
+              data-testid={itemTestId?.(item.key)}
+              className="relative flex-1 min-w-0 pb-3 pt-1 text-13 truncate"
+              style={{
+                fontWeight: selected ? 700 : 600,
+                color: selected ? "var(--text-primary)" : "var(--text-secondary)",
+                transition: "color 160ms var(--ease-out)",
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div

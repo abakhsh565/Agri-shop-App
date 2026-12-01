@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { fetchPurchases, fetchSupplierPayments, type SupplierPaymentEntry } from "@/lib/db";
 import { exportText } from "@/lib/exportData";
 import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import type { Purchase } from "@/types";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { unitWord } from "@/lib/inventoryView";
@@ -45,7 +46,7 @@ import {
   X,
   MoreVertical,
   Printer,
-  Share2,
+  Share,
   ChevronRight,
   Search,
   Bell,
@@ -399,7 +400,7 @@ export default function CompanyDetailPage() {
                     onClick={() => { setMenuOpen(false); printStatement(); }}
                   />
                   <MenuItem
-                    icon={Share2}
+                    icon={Share}
                     label={t("supplierDetail.share")}
                     onClick={() => { setMenuOpen(false); void shareStatement(); }}
                   />
@@ -895,7 +896,15 @@ function EditSupplierSheet({
           </div>
 
           <div>
-            <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</p>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</p>
+              <ContactPickButton
+                testId="company-detail-contact-pick"
+                onPick={(contact) =>
+                  contact.phone && setEdit({ ...edit, phone: digitsOnlyPhone(contact.phone) })
+                }
+              />
+            </div>
             <input {...phoneFieldProps()} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: digitsOnlyPhone(e.target.value) })}
               placeholder="03001234567" className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none" style={fieldStyle} />
           </div>

@@ -22,7 +22,7 @@ import {
   ClipboardList,
   Download,
   Plus,
-  Share2,
+  Share,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -699,7 +699,7 @@ export default function AdminSalesListPage() {
           />
           <ListRow
             testId="sales-action-share"
-            icon={Share2}
+            icon={Share}
             title={t("sales.shareReport")}
             description={t("sales.shareReportHint")}
             onClick={() => { void shareSummary(); }}
@@ -722,7 +722,15 @@ export default function AdminSalesListPage() {
             <div key={section.label} className="mt-4">
               <div className="px-4 mb-2">
                 <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
-                  {section.label}
+                  {section.label === "Today"
+                    ? t("sales.today")
+                    : section.label === "Yesterday"
+                      ? t("sales.yesterday")
+                      : section.label === "This Week"
+                        ? t("sales.thisWeek")
+                        : section.label === "This Month"
+                          ? t("sales.thisMonth")
+                          : t("sales.earlier")}
                 </p>
               </div>
               <ListCard className="mx-4">

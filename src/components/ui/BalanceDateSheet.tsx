@@ -88,7 +88,9 @@ export default function BalanceDateSheet({
           data-testid={`${testIdPrefix}-options`}
         >
           {options.map((option) => {
-            const chosen = option.key === "custom" ? customChosen : value === option.key;
+            // Exactly one chip is chosen: while Custom is being filled in, it is the chosen one and
+            // the window that was in force before is no longer drawn as chosen beside it.
+            const chosen = option.key === (customChosen ? "custom" : value);
             return (
               <button
                 key={option.key}
@@ -105,10 +107,10 @@ export default function BalanceDateSheet({
                 }}
                 aria-pressed={chosen}
                 data-testid={`${testIdPrefix}-${option.key}`}
-                className="shrink-0 whitespace-nowrap h-10 px-4 rounded-full text-13 font-semibold transition-colors active:opacity-70"
+                className="ds-chip shrink-0 whitespace-nowrap h-10 px-4 rounded-full text-13 font-semibold transition-colors active:opacity-70"
                 style={
                   chosen
-                    ? { background: "var(--brand)", color: "#0a0a0a" }
+                    ? { background: "var(--brand)", color: "#ffffff" }
                     : { background: "var(--tone-sunken)", color: "var(--text-secondary)" }
                 }
               >

@@ -3,8 +3,9 @@ import { useDelayedDismiss } from "@/hooks/usePresence";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
-import { X, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import SelectorField from "./SelectorField";
+import InlineSelect from "./InlineSelect";
 import DateField from "./DateField";
 import NumberStepper from "./NumberStepper";
 import { useT } from "@/lib/i18n";
@@ -109,7 +110,7 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full max-w-[390px] mx-auto rounded-t-[24px] flex flex-col ${
+        className={`w-full rounded-t-[24px] flex flex-col ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
         style={{ background: "var(--tone-sheet)", maxHeight: "92vh" }}
@@ -119,13 +120,10 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
           <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
         </div>
 
-        <div className="px-5 pb-3 flex items-center justify-between">
+        <div className="px-5 pb-3 flex items-center justify-center">
           <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>
             {t("inline.create_group_reminder")}
           </p>
-          <button onClick={dismiss} className="size-8 rounded-full flex items-center justify-center ds-pressable" style={{ background: "var(--sheet-chip)" }}>
-            <X size={16} style={{ color: "var(--text-secondary)" }} />
-          </button>
         </div>
 
         {/* Step indicator */}
@@ -153,7 +151,10 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
           </button>
         </div>
 
-        <div className="px-5 pb-6 flex flex-col gap-4 overflow-y-auto" style={{ flex: 1 }}>
+        {/* `min-h-0` is what makes the contact list scroll: a flex child's default minimum is its
+            content height, so without it this box grew past the sheet and the rows below the fold
+            were unreachable (owner, 2026-11-29). */}
+        <div className="px-5 pb-6 flex flex-col gap-4 overflow-y-auto min-h-0" style={{ flex: 1 }}>
           {step === "customers" ? (
             <>
               {/* Group name */}
@@ -175,6 +176,7 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
               <CustomerSelector
                 selectedIds={selectedIds}
                 onChange={setSelectedIds}
+                listClassName="max-h-[46vh]"
               />
 
               {selectedIds.size > 0 && (
@@ -208,7 +210,9 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                     onChange={(v) => updateConfig("startDays", v)} />
                   <span className="text-13" style={{ color: "var(--text-secondary)" }}>{t("reminder.days")}</span>
                   <div className="flex-1">
-                    <SelectorField
+                    {/* A value from a short list opens under its own field, inside this sheet.
+                        A second overlay for four words was two scrims for one answer. */}
+                    <InlineSelect
                       value={config.anchor}
                       options={[
                         { value: "after_credit", label: t("reminder.afterCreditGiven") },
@@ -216,10 +220,9 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                         { value: "after_due", label: t("reminder.afterDueDateFull") },
                         { value: "before_harvest", label: t("reminder.beforeHarvestFull") },
                       ]}
-                      placeholder={t("reminder.afterCreditGiven")}
-                      title={t("reminder.startReminders")}
+                      label={t("reminder.startReminders")}
+                      testId="group-reminder-anchor"
                       onChange={(v) => updateConfig("anchor", v as ReminderAnchor)}
-                      showTile={false}
                     />
                   </div>
                 </div>
@@ -227,17 +230,16 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
 
               <div>
                 <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("reminder.repeat")}</p>
-                <SelectorField
+                <InlineSelect
                   value={config.repeat}
                   options={[
                     { value: "once", label: t("reminder.oneTimeReminder") },
                     { value: "interval", label: t("reminder.fixedInterval") },
                     { value: "escalate", label: t("reminder.escalatingSeq") },
                   ]}
-                  placeholder={t("reminder.oneTimeReminder")}
-                  title={t("reminder.repeat")}
+                  label={t("reminder.repeat")}
+                  testId="group-reminder-repeat"
                   onChange={(v) => setRepeat(v as ReminderRepeat)}
-                  showTile={false}
                 />
               </div>
 
@@ -250,16 +252,15 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                       inputTestId="group-reminder-interval"
                       onChange={(v) => updateConfig("intervalN", v)} />
                     <div className="w-[116px]">
-                      <SelectorField
+                      <InlineSelect
                         value={config.intervalUnit}
                         options={[
                           { value: "days", label: t("reminder.days") },
                           { value: "weeks", label: t("reminder.weeks") },
                         ]}
-                        placeholder={t("reminder.days")}
-                        title={t("reminder.repeat")}
+                        label={t("reminder.repeat")}
+                        testId="group-reminder-interval-unit"
                         onChange={(v) => updateConfig("intervalUnit", v as "days" | "weeks")}
-                        showTile={false}
                       />
                     </div>
                   </div>
@@ -270,18 +271,23 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
                 <div className="ps-4 flex flex-col gap-3">
                   {config.escalation.map((step, i) => (
                     <div key={i} className="flex items-center gap-3">
-                      <span className="text-13 w-[96px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>
+                      <span className="text-13 w-[88px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>
                         {step.label === "Gentle" ? t("reminder.gentle") : step.label === "Firmer" ? t("reminder.firmer") : t("reminder.finalNotice")}
                       </span>
-                      <span className="text-12" style={{ color: "var(--text-secondary)" }}>{t("reminder.day")}</span>
-                      <NumberStepper value={step.day} min={0} width={92}
-                        ariaLabel={`${t("reminder.day")} ${i + 1}`}
-                        inputTestId={`group-reminder-step-${i}`}
-                        onChange={(v) => {
-                          const esc = [...config.escalation];
-                          esc[i] = { ...esc[i], day: v };
-                          updateConfig("escalation", esc);
-                        }} />
+                      <span className="text-12 shrink-0" style={{ color: "var(--text-secondary)" }}>{t("reminder.day")}</span>
+                      {/* The stepper takes whatever the row has left, so the three stages line up
+                          and the row reaches the sheet's edge instead of stopping short (owner,
+                          2026-11-29). */}
+                      <div className="flex-1 min-w-0">
+                        <NumberStepper value={step.day} min={0} width="100%"
+                          ariaLabel={`${t("reminder.day")} ${i + 1}`}
+                          inputTestId={`group-reminder-step-${i}`}
+                          onChange={(v) => {
+                            const esc = [...config.escalation];
+                            esc[i] = { ...esc[i], day: v };
+                            updateConfig("escalation", esc);
+                          }} />
+                      </div>
                     </div>
                   ))}
                   {escalationInvalid && (
@@ -294,17 +300,16 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
 
               <div>
                 <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("reminder.ends")}</p>
-                <SelectorField
+                <InlineSelect
                   value={config.ends}
                   options={[
                     { value: "paid", label: t("reminder.untilPaid") },
                     { value: "date", label: t("reminder.specificDate") },
                     { value: "count", label: t("reminder.afterCount") },
                   ]}
-                  placeholder={t("reminder.untilPaid")}
-                  title={t("reminder.ends")}
+                  label={t("reminder.ends")}
+                  testId="group-reminder-ends"
                   onChange={(v) => updateConfig("ends", v as ReminderEnds)}
-                  showTile={false}
                 />
               </div>
 

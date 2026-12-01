@@ -1,0 +1,752 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, Check, Smartphone, UserPlus, UserRound } from "lucide-react";
+import Sheet from "@/components/ui/Sheet";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import ListRow from "@/components/ui/ListRow";
+import Skeleton from "@/components/ui/Skeleton";
+import { useT } from "@/lib/i18n";
+import { useUIStore } from "@/stores/uiStore";
+import { useShellBase } from "@/lib/useShellBase";
+import { formatCurrency } from "@/lib/formatters";
+import {
+  createCustomerFromFarmer,
+  fetchCustomerFarmerLink,
+  fetchDeliverySettings,
+  fetchFarmerCustomerLink,
+  linkCustomerFarmer,
+  listLinkableCustomers,
+  listLinkableFarmers,
+  saveDeliverySetting,
+  unlinkCustomerFarmer,
+  type CustomerSummary,
+  type DeliveryGroup,
+  type FarmerSummary,
+  type LinkState,
+} from "@/lib/customerFarmer";
+
+/** The four kinds of update a connected pair can send each other. */
+const PREF_GROUPS: { group: DeliveryGroup; labelKey: string; hintKey: string }[] = [
+  { group: "payment_reminder", labelKey: "pref.payments", hintKey: "pref.paymentsHint" },
+  { group: "visit_update", labelKey: "pref.visits", hintKey: "pref.visitsHint" },
+  { group: "farmer_message", labelKey: "pref.messages", hintKey: "pref.messagesHint" },
+  { group: "customer_update", labelKey: "pref.offers", hintKey: "pref.offersHint" },
+];
+
+interface Candidate {
+  id: string;
+  name: string;
+  phone: string;
+  extra: string | null;
+  samePhone: boolean;
+  takenBy: string | null;
+}
+
+export interface PersonConnectionController {
+  mode: "customer" | "farmer";
+  state: LinkState | null;
+  other: { id: string; name: string; phone: string; village?: string | null; balance?: number | null } | null;
+  /** The partner record's own facts, for the sections that show the other half of the person. */
+  farmer: FarmerSummary | null;
+  customer: CustomerSummary | null;
+  connected: boolean;
+  refresh: () => Promise<void>;
+  openConnect: () => void;
+  openManage: () => void;
+  customerId?: string;
+  farmerId?: string;
+  /** Sheet visibility, so the page can render both sheets once and drive them from its actions. */
+  connectOpen: boolean;
+  manageOpen: boolean;
+  setConnectOpen: (open: boolean) => void;
+  setManageOpen: (open: boolean) => void;
+}
+
+/**
+ * The connection between a customer record and a farmer app profile, as one piece of screen.
+ *
+ * WHY IT IS ITS OWN MODULE. Before connecting, the connection is the question the page has to ask
+ * ("we think this is the same person — review it"); after connecting it is a fact the page states
+ * in one pill and one action ("Manage"). Those are two different pieces of UI for one piece of
+ * state, and both routes need them, so the state, the pair of sheets and the match card live here
+ * and the pages only decide where to place them.
+ *
+ * WHAT IT NEVER DOES. It never merges money. Linking writes one row; disconnecting stamps
+ * `unlinked_at`. Purchases, payments, limits and Khata history stay on the customer record exactly
+ * as they were.
+ */
+export function usePersonConnection(input: {
+  mode: "customer" | "farmer";
+  customerId?: string;
+  farmerId?: string;
+  self?: { name: string; phone: string };
+}): PersonConnectionController {
+  const { mode, customerId, farmerId, self } = input;
+  const [state, setState] = useState<LinkState | null>(null);
+  const [other, setOther] = useState<PersonConnectionController["other"]>(null);
+  const [farmer, setFarmer] = useState<FarmerSummary | null>(null);
+  const [customer, setCustomer] = useState<CustomerSummary | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      if (mode === "customer" && customerId) {
+        const row = await fetchCustomerFarmerLink(customerId);
+        setState(row.state);
+        const found = row.farmer ?? row.match;
+        setFarmer(found);
+        setCustomer(null);
+        setOther(found ? { id: found.id, name: found.name, phone: found.phone, village: found.village } : null);
+      } else if (mode === "farmer" && farmerId) {
+        const row = await fetchFarmerCustomerLink(farmerId);
+        setState(row.state);
+        const found = row.customer ?? row.match;
+        setCustomer(found);
+        setFarmer(null);
+        setOther(
+          found
+            ? {
+                id: found.id,
+                name: found.name,
+                phone: found.phone,
+                balance: found.outstanding_balance ?? null,
+              }
+            : null,
+        );
+      }
+    } catch {
+      // Unreadable is not "not connected": keep the last answer instead of claiming a state.
+    }
+  }, [mode, customerId, farmerId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return {
+    mode,
+    customerId,
+    farmerId,
+    state,
+    other,
+    farmer,
+    customer,
+    connected: state === "linked",
+    refresh,
+    openConnect: () => setConnectOpen(true),
+    openManage: () => setManageOpen(true),
+    connectOpen,
+    manageOpen,
+    setConnectOpen,
+    setManageOpen,
+  };
+}
+
+type Controller = ReturnType<typeof usePersonConnection>;
+
+/**
+ * The card that asks the question, before the connection exists.
+ *
+ * A phone match is evidence, not proof — so the card says what was found, says what is about to
+ * happen, and hands the decision to the owner rather than linking on a guess.
+ */
+export function PersonConnectionCard({ conn }: { conn: Controller }) {
+  const t = useT();
+
+  if (conn.state === null) return <Skeleton className="h-[104px] w-full" />;
+  if (conn.connected) return null;
+
+  const farmerSide = conn.mode === "customer";
+
+  if (conn.state === "matched" && conn.other) {
+    return (
+      <div
+        className="p-5 flex flex-col gap-3"
+        style={{
+          background: "var(--tone-card)",
+          border: "1px solid var(--divider)",
+          borderRadius: 22,
+        }}
+        data-testid="connection-match-card"
+      >
+        {/* Title and verdict on one line, the explanation below, the record it matched under it,
+            and the action last: a decision card reads top-down to one button. */}
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-16 font-bold min-w-0" style={{ color: "var(--text-primary)" }}>
+            {farmerSide ? t("connect.foundTitle") : t("connect.customerFoundTitle")}
+          </p>
+          <span
+            className="shrink-0 text-10 font-semibold px-2.5 py-1 rounded-full"
+            style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
+          >
+            {t("connect.phoneMatch")}
+          </span>
+        </div>
+        <p className="text-13 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          {farmerSide ? t("connect.foundBody") : t("connect.customerFoundBody")}
+        </p>
+        <div className="flex items-center gap-2 text-12" style={{ color: "var(--text-tertiary)" }}>
+          <span
+            className="flex size-5 shrink-0 items-center justify-center rounded-[6px]"
+            style={{ border: "1px solid var(--divider)" }}
+          >
+            <Smartphone size={11} strokeWidth={1.6} />
+          </span>
+          <span className="truncate">
+            {conn.other.name} · {conn.other.phone}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={conn.openConnect}
+          data-testid="connection-review"
+          className="h-11 rounded-full text-14 font-semibold flex items-center justify-center gap-1.5 ds-pressable"
+          style={{ background: "var(--text-primary)", color: "var(--background)" }}
+        >
+          {t("connect.review")}
+          <ArrowRight size={15} strokeWidth={2} className="rtl:rotate-180" />
+        </button>
+      </div>
+    );
+  }
+
+  // Nothing to review: say what is missing, and offer the one action that fixes it.
+  return (
+    <div className="ds-card p-4 flex flex-col gap-3" data-testid="connection-empty-card">
+      <div>
+        <p className="text-15 font-bold" style={{ color: "var(--text-primary)" }}>
+          {farmerSide ? t("connect.notFoundTitle") : t("connect.farmerNotFoundTitle")}
+        </p>
+        <p className="text-13 mt-1" style={{ color: "var(--text-secondary)" }}>
+          {farmerSide ? t("connect.notFoundBody") : t("connect.farmerNotFoundBody")}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={conn.openConnect}
+        data-testid="connection-open-connect"
+        className="h-11 rounded-full text-14 font-semibold ds-pressable"
+        style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
+      >
+        {farmerSide ? t("connect.connectFarmer") : t("connect.addAsCustomerTitle")}
+      </button>
+    </div>
+  );
+}
+
+/** One checkbox row: the reference's "Updates to receive", in this app's row grammar. */
+function PrefRow({
+  checked,
+  label,
+  hint,
+  onToggle,
+  testId,
+}: {
+  checked: boolean;
+  label: string;
+  hint: string;
+  onToggle: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      data-testid={testId}
+      aria-pressed={checked}
+      className="w-full flex items-start gap-3 py-3 text-start ds-pressable"
+      style={{ borderTop: "1px solid var(--hairline)" }}
+    >
+      <span
+        className="shrink-0 mt-0.5 flex size-[22px] items-center justify-center rounded-[7px]"
+        style={{
+          background: checked ? "var(--brand)" : "transparent",
+          border: checked ? "none" : "1.5px solid var(--divider)",
+          transition: "background 180ms var(--ease-out), border-color 180ms var(--ease-out)",
+        }}
+      >
+        <Check
+          size={14}
+          strokeWidth={3}
+          style={{ color: "#0a0a0a", opacity: checked ? 1 : 0, transition: "opacity 150ms var(--ease-out)" }}
+        />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-14 font-medium" style={{ color: "var(--text-primary)" }}>
+          {label}
+        </span>
+        <span className="block text-12 mt-0.5" style={{ color: "var(--text-secondary)" }}>
+          {hint}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function UpdatePreferences({
+  value,
+  onChange,
+}: {
+  value: Record<string, boolean>;
+  onChange: (group: DeliveryGroup, on: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col">
+      {PREF_GROUPS.map((row) => (
+        <PrefRow
+          key={row.group}
+          testId={`pref-${row.group}`}
+          checked={value[row.group] ?? true}
+          label={t(row.labelKey)}
+          hint={t(row.hintKey)}
+          onToggle={() => onChange(row.group, !(value[row.group] ?? true))}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Both sheets, and the pickers behind them. Rendered once, by the page. */
+export function PersonConnectionSheets({
+  conn,
+  self,
+}: {
+  conn: Controller;
+  self: { name: string; phone: string };
+}) {
+  const t = useT();
+  const base = useShellBase();
+  const navigate = useNavigate();
+  const addToast = useUIStore((s) => s.addToast);
+
+  const { mode, customerId, farmerId, other } = conn;
+  const sheets = conn;
+
+  const [busy, setBusy] = useState(false);
+  const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loadingCandidates, setLoadingCandidates] = useState(false);
+  const [pendingDifferent, setPendingDifferent] = useState<Candidate | null>(null);
+
+  const loadPrefs = useCallback(async () => {
+    try {
+      const rows = await fetchDeliverySettings();
+      const next: Record<string, boolean> = {};
+      for (const row of rows) {
+        if (row.channel !== "farmer_app") continue;
+        next[row.kind_group] = row.mode !== "off";
+      }
+      setPrefs(next);
+    } catch {
+      // Unreadable preferences fall back to "on", which is the default the database uses.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sheets.connectOpen || sheets.manageOpen) void loadPrefs();
+  }, [sheets.connectOpen, sheets.manageOpen, loadPrefs]);
+
+  async function savePrefs(values: Record<string, boolean> = prefs) {
+    try {
+      for (const row of PREF_GROUPS) {
+        const on = values[row.group] ?? true;
+        await saveDeliverySetting(row.group, "farmer_app", on ? "auto" : "off");
+      }
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : t("connect.failed"), "error");
+    }
+  }
+
+  /** A toggle is the save: there is no button to press afterwards. */
+  async function togglePref(group: string, on: boolean) {
+    const next = { ...prefs, [group]: on };
+    setPrefs(next);
+    await savePrefs(next);
+  }
+
+  async function connect(targetId: string) {
+    const linkCustomerId = mode === "customer" ? customerId : targetId;
+    const linkFarmerId = mode === "farmer" ? farmerId : targetId;
+    if (busy || !linkCustomerId || !linkFarmerId) return;
+    setBusy(true);
+    try {
+      await linkCustomerFarmer(linkCustomerId, linkFarmerId);
+      await savePrefs();
+      sheets.setConnectOpen(false);
+      setPickerOpen(false);
+      setPendingDifferent(null);
+      addToast(t("link.connectedToast"), "success");
+      await conn.refresh();
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : t("link.failed"), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addAsCustomer() {
+    if (busy || !farmerId) return;
+    setBusy(true);
+    try {
+      const result = await createCustomerFromFarmer(farmerId);
+      addToast(result.created ? t("link.customerAdded") : t("link.connectedToast"), "success");
+      sheets.setConnectOpen(false);
+      await conn.refresh();
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : t("link.failed"), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    const target = mode === "customer" ? customerId : other?.id;
+    if (busy || !target) return;
+    setBusy(true);
+    try {
+      await unlinkCustomerFarmer(target);
+      setConfirmUnlink(false);
+      sheets.setManageOpen(false);
+      addToast(t("link.disconnectedToast"), "success");
+      await conn.refresh();
+      // Pages showing this person's other half have to let go too: the farmer's short page comes
+      // back, and the customer record asks to be left for it.
+      window.dispatchEvent(
+        new CustomEvent("person-connection-changed", {
+          detail: { farmerId: mode === "customer" ? other?.id ?? null : farmerId ?? null },
+        }),
+      );
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : t("link.failed"), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openPicker() {
+    setPickerOpen(true);
+    setSearch("");
+    setCandidates([]);
+    setLoadingCandidates(true);
+    try {
+      if (mode === "customer" && customerId) {
+        const rows = await listLinkableFarmers(customerId, "");
+        setCandidates(
+          rows.map((row) => ({
+            id: row.farmer_id,
+            name: row.name,
+            phone: row.phone,
+            extra: row.village,
+            samePhone: row.same_phone,
+            takenBy: row.linked_customer_id ? (row.linked_customer_name ?? "") : null,
+          })),
+        );
+      } else if (mode === "farmer" && farmerId) {
+        const rows = await listLinkableCustomers(farmerId, "");
+        setCandidates(
+          rows.map((row) => ({
+            id: row.customer_id,
+            name: row.name,
+            phone: row.phone,
+            extra:
+              row.outstanding_balance != null
+                ? t("link.outstanding", { amount: formatCurrency(Number(row.outstanding_balance)) })
+                : null,
+            samePhone: row.same_phone,
+            takenBy: row.linked_farmer_id ? (row.linked_farmer_name ?? "") : null,
+          })),
+        );
+      }
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : t("link.failed"), "error");
+    } finally {
+      setLoadingCandidates(false);
+    }
+  }
+
+  function choose(candidate: Candidate) {
+    if (candidate.takenBy) return;
+    if (candidate.samePhone) {
+      void connect(candidate.id);
+      return;
+    }
+    setPickerOpen(false);
+    setPendingDifferent(candidate);
+  }
+
+  const visible = candidates.filter((row) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return row.name.toLowerCase().includes(q) || row.phone.includes(q) || (row.extra ?? "").toLowerCase().includes(q);
+  });
+
+  const primaryClass =
+    "h-12 rounded-full text-14 font-semibold w-full ds-pressable disabled:opacity-60";
+  const primaryStyle = { background: "var(--brand)", color: "#0a0a0a" } as const;
+  const ghostStyle = {
+    background: "transparent",
+    color: "var(--text-primary)",
+    border: "1px solid var(--divider)",
+  } as const;
+
+  return (
+    <>
+      {/* ── Connect ─────────────────────────────────────────────────────────────────────── */}
+      <Sheet
+        open={sheets.connectOpen}
+        title={
+          mode === "customer"
+            ? other && !conn.connected
+              ? t("connect.title")
+              : t("connect.title")
+            : t("connect.addAsCustomerTitle")
+        }
+        onClose={() => sheets.setConnectOpen(false)}
+      >
+        <div className="px-4 pb-6 flex flex-col">
+          {mode === "farmer" && !conn.other ? (
+            <>
+              <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+                {t("connect.addAsCustomerBody")}
+              </p>
+              <div className="flex flex-col gap-2 mt-4">
+                <button
+                  type="button"
+                  className={primaryClass}
+                  style={primaryStyle}
+                  onClick={() => void addAsCustomer()}
+                  disabled={busy}
+                  data-testid="connect-create-customer"
+                >
+                  {t("connect.createCustomer")}
+                </button>
+                <button
+                  type="button"
+                  className={primaryClass}
+                  style={ghostStyle}
+                  onClick={() => void openPicker()}
+                  data-testid="connect-link-existing"
+                >
+                  {t("connect.linkExisting")}
+                </button>
+              </div>
+            </>
+          ) : mode === "customer" && !conn.other ? (
+            <>
+              <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+                {t("connect.pickFarmerBody")}
+              </p>
+              <div className="flex flex-col gap-2 mt-4">
+                <button
+                  type="button"
+                  className={primaryClass}
+                  style={primaryStyle}
+                  onClick={() => void openPicker()}
+                  data-testid="connect-connect-farmer"
+                >
+                  {t("connect.chooseFarmer")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* The match the shop is asked to confirm. */}
+              <div
+                className="rounded-[var(--radius-tile)] p-3 flex items-center gap-3"
+                style={{ background: "var(--surface-2)" }}
+              >
+                <span
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: "var(--brand-light)", color: "var(--brand-dark)" }}
+                >
+                  <Smartphone size={17} strokeWidth={1.5} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-14 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                    {other?.name ?? self.name}
+                  </p>
+                  <p className="text-12 truncate" style={{ color: "var(--text-secondary)" }}>
+                    {t("connect.matchLine")} · {other?.phone ?? self.phone}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 text-10 font-semibold px-2 py-1 rounded-full"
+                  style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
+                >
+                  {t("connect.phoneMatch")}
+                </span>
+              </div>
+
+              <p className="text-15 font-bold mt-4" style={{ color: "var(--text-primary)" }}>
+                {mode === "customer" ? t("connect.linkTitle") : t("connect.linkCustomerTitle")}
+              </p>
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {[t("connect.bulletRequests"), t("connect.bulletErp"), t("connect.bulletNoDuplicate")].map((line) => (
+                  <li key={line} className="flex gap-2 text-13" style={{ color: "var(--text-secondary)" }}>
+                    <span style={{ color: "var(--brand-dark)" }}>•</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <p className="text-15 font-bold mt-5" style={{ color: "var(--text-primary)" }}>
+                {t("connect.preferences")}
+              </p>
+              <UpdatePreferences
+                value={prefs}
+                onChange={(group, on) => void togglePref(group, on)}
+              />
+            </>
+          )}
+
+          {!(mode === "farmer" && !conn.other) && !(mode === "customer" && !conn.other) && (
+            <div className="flex gap-3 mt-5">
+              <button
+                type="button"
+                className={primaryClass}
+                style={ghostStyle}
+                onClick={() => sheets.setConnectOpen(false)}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                className={primaryClass}
+                style={primaryStyle}
+                onClick={() => conn.other && void connect(conn.other.id)}
+                disabled={busy || !conn.other}
+                data-testid="connect-confirm"
+              >
+                {busy ? t("common.saving") : t("connect.confirm")}
+              </button>
+            </div>
+          )}
+          {mode === "customer" && conn.other && (
+            <p className="text-11 mt-3 text-center" style={{ color: "var(--text-tertiary)" }}>
+              {t("connect.footnote")}
+            </p>
+          )}
+        </div>
+      </Sheet>
+
+      {/* ── Manage ──────────────────────────────────────────────────────────────────────── */}
+      <Sheet
+        open={sheets.manageOpen}
+        title={t("connect.manageTitle")}
+        onClose={() => sheets.setManageOpen(false)}
+        centered
+      >
+        <div className="px-5 pb-6 flex flex-col items-center text-center">
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <span
+              className="text-10 font-semibold px-2 py-1 rounded-full inline-flex items-center gap-1"
+              style={{ background: "var(--brand-light)", color: "var(--brand-dark)" }}
+            >
+              <Check size={11} strokeWidth={3} />
+              {t("link.connected")}
+            </span>
+            <span className="text-12 truncate" style={{ color: "var(--text-secondary)" }}>
+              {(mode === "customer" ? t("link.farmerApp") : t("link.customerRecord"))} · {other?.phone}
+            </span>
+          </div>
+
+          <div className="mt-5 pt-4 w-full" style={{ borderTop: "1px solid var(--hairline)" }}>
+            <p className="text-15 font-bold" style={{ color: "var(--text-primary)" }}>
+              {t("connect.disconnectTitle")}
+            </p>
+            <p className="text-12 mt-1" style={{ color: "var(--text-secondary)" }}>
+              {t("connect.disconnectBody")}
+            </p>
+            <button
+              type="button"
+              className={`${primaryClass} mt-3`}
+              style={{ background: "transparent", color: "var(--error)", border: "1px solid var(--error)" }}
+              onClick={() => setConfirmUnlink(true)}
+              data-testid="connect-disconnect"
+            >
+              {t("connect.disconnect")}
+            </button>
+            <button
+              type="button"
+              className={`${primaryClass} mt-2`}
+              style={ghostStyle}
+              onClick={() => sheets.setManageOpen(false)}
+              data-testid="connect-manage-cancel"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+
+      {/* ── Pickers ─────────────────────────────────────────────────────────────────────── */}
+      <Sheet
+        open={pickerOpen}
+        title={mode === "customer" ? t("connect.chooseFarmer") : t("connect.chooseCustomer")}
+        onClose={() => setPickerOpen(false)}
+      >
+        <div className="px-4 pb-6 flex flex-col gap-3">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("connect.search")}
+            className="w-full h-11 rounded-[var(--radius-input)] px-4 text-sm outline-none"
+            style={{ background: "var(--field-bg)", color: "var(--text-primary)" }}
+          />
+          {loadingCandidates ? (
+            <Skeleton className="h-14 w-full" />
+          ) : visible.length === 0 ? (
+            <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+              {t("connect.noMatches")}
+            </p>
+          ) : (
+            visible.map((row) => (
+              <ListRow
+                key={row.id}
+                title={row.name}
+                meta={`${row.phone}${row.extra ? ` · ${row.extra}` : ""}`}
+                value={row.takenBy ? t("connect.taken", { name: row.takenBy }) : row.samePhone ? t("link.samePhone") : undefined}
+                icon={mode === "customer" ? UserRound : UserPlus}
+                disabled={Boolean(row.takenBy)}
+                onClick={() => choose(row)}
+                testId={`connect-candidate-${row.id}`}
+              />
+            ))
+          )}
+        </div>
+      </Sheet>
+
+      <ConfirmDialog
+        open={pendingDifferent !== null}
+        title={t("link.differentPhoneTitle")}
+        message={t("link.differentPhoneBody", {
+          name: pendingDifferent?.name ?? "",
+          phone: pendingDifferent?.phone ?? "",
+        })}
+        confirmLabel={t("link.connectAnyway")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={() => pendingDifferent && void connect(pendingDifferent.id)}
+        onCancel={() => setPendingDifferent(null)}
+        loading={busy}
+      />
+
+      <ConfirmDialog
+        open={confirmUnlink}
+        title={t("connect.disconnectTitle")}
+        message={t("connect.disconnectBody")}
+        confirmLabel={t("link.disconnect")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={() => void disconnect()}
+        onCancel={() => setConfirmUnlink(false)}
+        destructive
+        loading={busy}
+      />
+    </>
+  );
+}
+

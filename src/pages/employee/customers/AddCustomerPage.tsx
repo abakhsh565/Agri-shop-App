@@ -17,11 +17,11 @@ import LocationField from "@/components/ui/LocationField";
 import type { PickedPlace } from "@/lib/geo";
 import type { ReminderConfig } from "@/types";
 import { Bell } from "lucide-react";
-import { ContactRound } from "lucide-react";
+
 import { KNOWN_CROPS } from "@/lib/recommendationEngine";
 import { saveCustomerCrops, saveReminderConfig } from "@/lib/reminderEngine";
 import { hasPermission } from "@/lib/tenantContext";
-import { canPickContact, pickContact } from "@/lib/contacts";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 
 function normalizePhone(p: string): string {
   return p.replace(/[\s\-()]/g, "").replace(/^\+?92/, "0");
@@ -191,28 +191,13 @@ export default function AddCustomerPage() {
               <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
                 {t("addCustomer.phone")}
               </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!canPickContact()) {
-                    addToast(t("contacts.notSupported"), "info");
-                    return;
-                  }
-                  try {
-                    const contact = await pickContact();
-                    if (!contact) return;
-                    if (contact.name) setName(contact.name);
-                    if (contact.phone) setPhone(digitsOnlyPhone(contact.phone));
-                  } catch {
-                    addToast(t("contacts.permissionDenied"), "error");
-                  }
+              <ContactPickButton
+                testId="customer-contact-pick"
+                onPick={(contact) => {
+                  if (contact.name) setName(contact.name);
+                  if (contact.phone) setPhone(digitsOnlyPhone(contact.phone));
                 }}
-                data-testid="customer-contact-pick"
-                className="flex items-center gap-1.5 h-7 px-2.5 rounded-full text-10 font-semibold active:opacity-70"
-                style={{ background: "var(--surface-2)", color: "var(--text-secondary)", border: "1px solid var(--divider)" }}
-              >
-                <ContactRound size={12} /> {t("contacts.pick")}
-              </button>
+              />
             </div>
             <input
               {...phoneFieldProps()}

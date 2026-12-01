@@ -13,6 +13,12 @@ interface CustomerSelectorProps {
   onChange: (ids: Set<string>) => void;
   filterFn?: (customer: any) => boolean;
   maxSelections?: number;
+  /**
+   * The scrolling window for the rows. Defaults to the 300px used inside a form; a sheet that
+   * owns the bottom of the phone passes a taller one so the list scrolls there rather than the
+   * sheet around it.
+   */
+  listClassName?: string;
 }
 function getAvatarColor(name: string): string {
   const colors = ["#4d7c0f","#2563eb","#7c3aed","#db2777","#ea580c","#0891b2","#4f46e5","#16a34a","#9333ea","#dc2626"];
@@ -35,7 +41,13 @@ function getRiskTag(score: number, t: (key: string) => string): { label: string;
   if (score >= 30) return { label: t("inline.on_time"), color: "#16a34a", bg: "#d9f99d" };
   return null;
 }
-export default function CustomerSelector({ selectedIds, onChange, filterFn, maxSelections = 100 }: CustomerSelectorProps) {
+export default function CustomerSelector({
+  selectedIds,
+  onChange,
+  filterFn,
+  maxSelections = 100,
+  listClassName = "max-h-[300px]",
+}: CustomerSelectorProps) {
   const customers = useCustomersStore((s) => s.customers);
   // The picker is a list that fetches: before the customers arrive it must not
   // answer "No customers found" about data that has simply not loaded.
@@ -79,7 +91,7 @@ export default function CustomerSelector({ selectedIds, onChange, filterFn, maxS
           </button>
         </div>
       </div>
-      <div className="flex flex-col gap-1 max-h-[300px] overflow-y-auto">
+      <div className={`flex flex-col gap-1 overflow-y-auto overscroll-contain ${listClassName}`}>
         {!customersReady ? (
           <SkeletonList rows={4} bare />
         ) : filteredCustomers.length === 0 ? (

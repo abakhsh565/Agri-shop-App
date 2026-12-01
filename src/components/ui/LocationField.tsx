@@ -300,7 +300,7 @@ export default function LocationField({ value, onChange, label, hint, disabled, 
       {hint && value && <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{hint}</p>}
 
       {!pagePicker && (
-        <Sheet open={open} title={t("location.sheetTitle")} onClose={close} closeButton>
+        <Sheet open={open} title={t("location.sheetTitle")} onClose={close}>
           <div className="flex flex-col gap-3 p-4">
             {/* A search box, not a location box: what is typed here is a QUESTION, and the answer
                 is a row below that carries a point. Nothing in this field is ever stored. */}

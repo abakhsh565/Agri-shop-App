@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Printer, Settings, Share2 } from "lucide-react";
+import { Printer, Settings, Share } from "lucide-react";
 import NavHeader from "@/components/ui/NavHeader";
 import StatusBar from "@/components/ui/StatusBar";
 import Button from "@/components/ui/Button";
@@ -211,7 +211,7 @@ export default function InvoicePrintPage() {
         </Button>
         <Button variant="outline" size="lg" fullWidth onClick={share}>
           <span className="flex items-center justify-center gap-2">
-            <Share2 size={16} /> {t("invoice.share")}
+            <Share size={16} /> {t("invoice.share")}
           </span>
         </Button>
       </div>

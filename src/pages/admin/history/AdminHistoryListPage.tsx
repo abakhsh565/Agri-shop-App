@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Download, History as HistoryIcon, RotateCw, Search, Share2 } from "lucide-react";
+import { Download, History as HistoryIcon, RotateCw, Search, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import { pkDate, pkDateFromISO, pkMonthStart, pkWeekStart, pkYesterday } from "@/lib/pkDate";
 import Button from "@/components/ui/Button";
 import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import EmptyState from "@/components/ui/EmptyState";
@@ -87,6 +88,8 @@ interface Tx {
   /** A quantity shown instead of money (stock movements). */
   quantity?: string;
   status?: { label: string; tone: "paid" | "due" | "returned" };
+  /** The instant it happened, for the date sections. */
+  at?: string;
   /** A screen that owns this record. When absent the card opens the detail sheet. */
   to?: string;
   detail: TxDetailRow[];
@@ -179,6 +182,7 @@ async function loadTransactions(
         id: text(row.id),
         title,
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: employee ? `${t("history.soldBy")}: ${employee}` : undefined,
         amount: total,
         status: statusPill(text(row.status), due, paid, t),
@@ -211,6 +215,7 @@ async function loadTransactions(
         id: text(row.id),
         title: text(row.customer_name) || t("history.walkIn"),
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.invoice_number),
         amount: total,
         status: statusPill(text(row.status), total - paid, paid, t),
@@ -242,6 +247,7 @@ async function loadTransactions(
         id: text(row.id),
         title: text(row.company_name) || t("history.supplier"),
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.purchase_number),
         amount: total,
         status: statusPill(text(row.status), due, paid, t),
@@ -272,6 +278,7 @@ async function loadTransactions(
         id: text(row.id),
         title: text(row.customer_name) || t("history.walkIn"),
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.return_number),
         amount: refund,
         status: { label: t("history.returned"), tone: "returned" },
@@ -303,6 +310,7 @@ async function loadTransactions(
         id: text(row.id),
         title,
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.recorded_by_name),
         amount,
         detail: [
@@ -335,6 +343,7 @@ async function loadTransactions(
         id: text(row.id),
         title,
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.recorded_by_name),
         amount,
         to: `${base}/purchases/payments/${text(row.id)}`,
@@ -367,6 +376,7 @@ async function loadTransactions(
         id: text(row.id),
         title,
         meta: when(text(row.created_at)),
+        at: text(row.created_at),
         sub: text(row.recorded_by_name),
         amount,
         detail: [
@@ -397,6 +407,7 @@ async function loadTransactions(
       id: text(row.id),
       title: product,
       meta: when(text(row.created_at)),
+        at: text(row.created_at),
       sub: [text(row.adjustment_type), text(row.adjusted_by)].filter(Boolean).join(" · "),
       amount: null,
       quantity: `${change > 0 ? "+" : ""}${change}`,
@@ -527,6 +538,35 @@ export default function AdminHistoryListPage() {
     );
   }, [transactions, query]);
 
+  /*
+   * One ledger, read by when it happened: today's entries under one heading, yesterday's under the
+   * next, then the week, the month and everything older. Same five words the sales screen uses, so
+   * a shopkeeper reads the same rhythm on both.
+   */
+  const sections = useMemo(() => {
+    const todayStr = pkDate(new Date());
+    const yesterdayStr = pkYesterday();
+    const weekStartStr = pkWeekStart();
+    const monthStartStr = pkMonthStart();
+    const groups: { key: string; items: Tx[] }[] = [
+      { key: "sales.today", items: [] },
+      { key: "sales.yesterday", items: [] },
+      { key: "sales.thisWeek", items: [] },
+      { key: "sales.thisMonth", items: [] },
+      { key: "sales.earlier", items: [] },
+    ];
+    for (const tx of visible) {
+      const day = tx.at ? pkDateFromISO(tx.at) : "";
+      if (!day) groups[4].items.push(tx);
+      else if (day === todayStr) groups[0].items.push(tx);
+      else if (day === yesterdayStr) groups[1].items.push(tx);
+      else if (day >= weekStartStr) groups[2].items.push(tx);
+      else if (day >= monthStartStr) groups[3].items.push(tx);
+      else groups[4].items.push(tx);
+    }
+    return groups.filter((group) => group.items.length > 0);
+  }, [visible]);
+
   const summaryText = useMemo(() => {
     const lines = visible.slice(0, 40).map((tx) => {
       const value = tx.amount != null ? formatCurrency(tx.amount) : tx.quantity ?? "";
@@ -610,7 +650,7 @@ export default function AdminHistoryListPage() {
             title={t(info.labelKey)}
             actions={[
               { icon: RotateCw, label: t("history.refresh"), onClick: () => setNonce((n) => n + 1), testId: "history-refresh" },
-              { icon: Share2, label: t("history.share"), onClick: () => void share(), testId: "history-share" },
+              { icon: Share, label: t("history.share"), onClick: () => void share(), testId: "history-share" },
               { icon: Download, label: t("history.export"), onClick: exportCsv, testId: "history-export" },
             ]}
           />
@@ -699,7 +739,12 @@ export default function AdminHistoryListPage() {
         />
       ) : (
         <div className="px-4 pt-3 pb-8 flex flex-col gap-2" data-testid="history-cards">
-          {visible.map((tx) => {
+          {sections.map((section) => (
+            <div key={section.key} className="flex flex-col gap-2">
+              <p className="ds-section-label mt-3" style={{ color: "var(--text-secondary)" }}>
+                {t(section.key)}
+              </p>
+          {section.items.map((tx) => {
             const tone =
               tx.status?.tone === "paid" ? PAID : tx.status?.tone === "returned" ? RETURNED : DUE;
             const initial = tx.title.charAt(0).toUpperCase();
@@ -763,6 +808,8 @@ export default function AdminHistoryListPage() {
               </button>
             );
           })}
+            </div>
+          ))}
         </div>
       )}
 

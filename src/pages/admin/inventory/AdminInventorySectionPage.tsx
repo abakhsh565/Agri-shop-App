@@ -9,7 +9,7 @@ import {
   Package,
   Plus,
   RefreshCw,
-  Share2,
+  Share,
   type LucideIcon,
 } from "lucide-react";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
@@ -226,7 +226,7 @@ export default function AdminInventorySectionPage() {
         title={t("settings.menu.inventory")}
         actions={[
           { id: "export", icon: Download, title: t("data.export"), description: t("data.exportHint"), onClick: () => { void exportFigures(); } },
-          { id: "share", icon: Share2, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
+          { id: "share", icon: Share, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
         ]}
       />
 

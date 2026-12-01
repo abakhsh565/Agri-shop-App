@@ -49,7 +49,8 @@ const SaleDetailView = React.lazy(() => import("@/components/sales/SaleDetailVie
 
 import AdminMessagesPage from "@/pages/admin/messages/AdminMessagesPage";
 import FarmerThreadPage from "@/pages/admin/messages/FarmerThreadPage";
-import FarmerProfilePage from "@/pages/admin/messages/FarmerProfilePage";
+import FarmerContactPage from "@/pages/admin/messages/FarmerContactPage";
+import VisitOfficerPage from "@/pages/admin/messages/VisitOfficerPage";
 import BranchDetailPage from "@/pages/admin/more/BranchDetailPage";
 const EmployeesListPage = React.lazy(() => import("@/pages/admin/employees/EmployeesListPage"));
 const EmployeeDetailPage = React.lazy(() => import("@/pages/admin/employees/EmployeeDetailPage"));
@@ -76,8 +77,13 @@ import SupplierPayablePage from "@/pages/admin/settings/SupplierPayablePage";
 import SupplierCreditPage from "@/pages/admin/settings/SupplierCreditPage";
 import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
+import NotificationDeliveryPage from "@/pages/admin/notifications/NotificationDeliveryPage";
 import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
 import ReminderCategoryPage from "@/pages/admin/reminders/ReminderCategoryPage";
+import ReminderCustomerPage from "@/pages/admin/reminders/ReminderCustomerPage";
+import ReminderPaymentPage from "@/pages/admin/reminders/ReminderPaymentPage";
+import SmartReminderRulesPage from "@/pages/admin/reminders/SmartReminderRulesPage";
+import ReminderBuilderPage from "@/pages/admin/reminders/ReminderBuilderPage";
 import AddEmployeePage from "@/pages/admin/employees/AddEmployeePage";
 import EmployeeSalaryPage from "@/pages/admin/employees/EmployeeSalaryPage";
 const AdminPurchasesPage = React.lazy(() => import("@/pages/admin/purchases/AdminPurchasesPage"));
@@ -125,6 +131,8 @@ import PurchaseDetailPage from "@/pages/admin/purchases/PurchaseDetailPage";
 import StockMovementHistoryPage from "@/pages/admin/inventory/StockMovementHistoryPage";
 import ReorderSuggestionsPage from "@/pages/admin/inventory/ReorderSuggestionsPage";
 import CashPositionPage from "@/pages/admin/payments/CashPositionPage";
+import RecordCashPage from "@/pages/admin/payments/RecordCashPage";
+import CashRecordDetailPage from "@/pages/admin/payments/CashRecordDetailPage";
 
 // Employee pages
 const DashboardPage = React.lazy(() => import("@/pages/employee/dashboard/DashboardPage"));
@@ -250,9 +258,14 @@ export const router = createBrowserRouter([
       // One farmer's conversation: the thread, his credit request and his visit request. A new
       // screen, deliberately not the customer profile — a farmer is not a customer of the credit book.
       { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      // Before the two records are connected this is all there is to say about him: who he is,
+      // how the shop reaches him, and the one action that makes him a customer.
+      { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
       // The person behind the conversation, opened by tapping his picture in the list or the
       // thread header: contact details, how the shop reaches him, and every ask in one place.
-      { path: "messages/:farmerId/profile", element: <FarmerProfilePage /> },
+      // The officer for a visit is picked on a screen of its own (owner, this request): the
+      // employees added to this branch, chosen, saved, and back on the request sheet.
+      { path: "messages/:farmerId/visit-officer/:visitId", element: <VisitOfficerPage /> },
       // A request no longer has a screen of its own: it is answered in the chat it belongs to.
       // The old address still works and lands on that chat with the request sheet already open.
       { path: "messages/:farmerId/request/:kind/:requestId", element: <FarmerRequestRedirect /> },
@@ -379,6 +392,8 @@ export const router = createBrowserRouter([
           // and what moved — and only one of them actually saved the count. `daily-cash` is the
           // one route now; `cash-position` stays as an alias so an old link still lands on it.
           { path: "payments/daily-cash", element: <CashPositionPage /> },
+          { path: "payments/daily-cash/record", element: <RecordCashPage /> },
+          { path: "payments/daily-cash/records/:id", element: <CashRecordDetailPage /> },
           { path: "payments/cash-position", element: <Navigate to="/admin/payments/daily-cash" replace /> },
         ] },
 
@@ -549,9 +564,28 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="notifications.view" />,
         children: [
           { path: "notifications", element: <AdminNotificationsPage /> },
+          // How a generated update is delivered, and what happened to each one. A sub-route of
+          // the Action Center because that is where the updates themselves are read.
+          { path: "notifications/delivery", element: <NotificationDeliveryPage /> },
           // Every reminder kind, one door, then one page per kind: its open work, its history and
           // the existing screens that do the deeper job.
           { path: "reminders", element: <RemindersHubPage /> },
+          // The owner's four entry points (2026-11-29). Static paths win over `:kind`, so the
+          // older diary book stays reachable at `reminders/all` and `reminders/credit`.
+          { path: "reminders/customer", element: <ReminderCustomerPage /> },
+          { path: "reminders/payment", element: <ReminderPaymentPage /> },
+          // "Remind several" was removed (2026-11-29): one reminder is saved against the record it
+          // is about, on that customer's or supplier's own page. The old address still lands on
+          // the payment book rather than falling through.
+          { path: "reminders/payment/bulk", element: <Navigate to="/admin/reminders/payment" replace /> },
+          // ONE reminder system: the conditional, repeating reminder. The date-only diary that
+          // used to live here was merged into it, so both addresses open the same screen.
+          { path: "reminders/recurring", element: <SmartReminderRulesPage /> },
+          { path: "reminders/recurring/rules", element: <Navigate to="/admin/reminders/recurring" replace /> },
+          // Making or editing one reminder: three short questions on their own page, not six
+          // fields in a bottom sheet.
+          { path: "reminders/recurring/new", element: <ReminderBuilderPage /> },
+          { path: "reminders/recurring/:ruleId", element: <ReminderBuilderPage /> },
           { path: "reminders/:kind", element: <ReminderCategoryPage /> },
         ] },
 

@@ -6,24 +6,23 @@ import ListRow from "@/components/ui/ListRow";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
-import { BellRing, ChevronRight, Truck, UserRound, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, UserRound, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * Reminders — one door, four books.
+ * Reminders — three doors, each one the place that owns the job.
  *
- * Every reminder the app writes belongs to exactly one of these kinds, and each kind has a
- * different subject and a different screen that acts on it:
+ *   Customer reminder   the notes saved at the level of a customer's detail screen, gathered here
+ *                       and grouped by day (Today, Yesterday, then the date).
+ *   Payment reminder    the money question: what customers owe me, what I owe suppliers, the
+ *                       reminders already set on those parties, and the payments still pending.
+ *   Smart reminder      ONE reminder system. Every reminder is a condition the shop watches
+ *                       (credit, overdue bills, supplier dues, stock, expiry, sales, expenses,
+ *                       the till) that repeats on its own and clears when the condition is gone.
  *
- *   credit      a customer's udhaar schedule (who is due, who is late, what went out)
- *   customer    a note to yourself about one customer's payment
- *   supplier    what the shop owes a supplier and when it is due
- *   general     a reminder that is not tied to one person
- *
- * Before this screen the same reminder lived under Customers, under Finance and under Alerts,
- * so an owner had to remember where they had seen it. The list below is the one place to start;
- * each row opens that category's own page — its open work, its history, and the existing screens
- * that do the deeper job — instead of every row landing on one undifferentiated diary.
+ * The supplier book is no longer a separate door: supplier dues and their reminders are read in
+ * the payment reminder screen's "Money to pay" tab, and the supplier's own page owns payment.
+ * The date-only recurring diary is gone too — a reminder is now the conditional, repeating kind.
  */
 export default function RemindersHubPage() {
   const t = useT();
@@ -33,32 +32,25 @@ export default function RemindersHubPage() {
 
   const rows: Array<{ id: string; icon: LucideIcon; title: string; hint: string; to: string }> = [
     {
-      id: "credit",
-      icon: Wallet,
-      title: t("remindersHub.credit"),
-      hint: t("remindersHub.creditHint"),
-      to: `${base}/reminders/credit`,
-    },
-    {
       id: "customer",
       icon: UserRound,
-      title: t("remindersHub.customer"),
-      hint: t("remindersHub.customerHint"),
+      title: t("remindersHub.customerReminder"),
+      hint: t("remindersHub.customerReminderHint"),
       to: `${base}/reminders/customer`,
     },
     {
-      id: "supplier",
-      icon: Truck,
-      title: t("remindersHub.supplier"),
-      hint: t("remindersHub.supplierHint"),
-      to: `${base}/reminders/supplier`,
+      id: "payment",
+      icon: Wallet,
+      title: t("remindersHub.paymentReminder"),
+      hint: t("remindersHub.paymentReminderHint"),
+      to: `${base}/reminders/payment`,
     },
     {
-      id: "general",
+      id: "smart",
       icon: BellRing,
-      title: t("remindersHub.general"),
-      hint: t("remindersHub.generalHint"),
-      to: `${base}/reminders/general`,
+      title: t("remindersHub.smartReminder"),
+      hint: t("remindersHub.smartReminderHint"),
+      to: `${base}/reminders/recurring`,
     },
   ];
 
@@ -67,13 +59,7 @@ export default function RemindersHubPage() {
       <StatusBar />
       <NavHeader title={t("remindersHub.title")} backTo={returnTo} />
 
-      <div className="px-4 pt-2 pb-3">
-        <p className="text-13" style={{ color: "var(--text-secondary)" }}>
-          {t("remindersHub.subtitle")}
-        </p>
-      </div>
-
-      <div className="px-4 pb-8 animate-fade-in-up">
+      <div className="px-4 pt-3 pb-8 animate-fade-in-up">
         <ListCard>
           {rows.map(({ id, icon: Icon, title, hint, to }) => (
             <ListRow

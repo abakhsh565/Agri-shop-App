@@ -20,6 +20,7 @@ import { useReturnTo } from "@/lib/useReturnTo";
 import {
   Bell, ShoppingCart, CreditCard, RotateCcw, Package,
   AlertTriangle, Users, Truck, Info, MessageSquare, Wallet, MapPin, UserPlus,
+  Send, ChevronRight, Settings,
 } from "lucide-react";
 
 /** Map notification kind + entity_id → the correct route in the active shell. */
@@ -208,19 +209,24 @@ export default function AdminNotificationsPage() {
         title={t("notifications.title")}
         backTo={returnTo}
         right={
-          unreadShown.length > 0 ? (
-            <button
-              // Marking read applies to what is ON SCREEN. With a branch selected that is
-              // that branch; on the all-branches tab it is everything, which is what it
-              // always did.
-              onClick={() => (isAllView ? markAllRead() : markManyRead(unreadShown.map((n) => n.id)))}
-              data-testid="notifications-mark-read"
-              className="text-xs font-semibold"
-              style={{ color: "var(--brand-dark)" }}
-            >
-              {t("notifications.markAllRead")}
-            </button>
-          ) : null
+          // How notifications go out is a SETTING of this screen, not a card inside the list.
+          // It sits in the header on the same line as "mark all read", so the first thing the
+          // owner sees is the notifications themselves.
+          // The header holds ONE control: settings. "Mark all read" is a list action, so it
+          // lives on the list's top time heading, at the end of that row — not wedged between
+          // the title and the gear.
+          <button
+            type="button"
+            onClick={() => navigate(`${base}/notifications/delivery`)}
+            aria-label={t("delivery.title")}
+            title={t("delivery.title")}
+            data-testid="notifications-delivery"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full ds-pressable"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {/* A gear, not sliders: the sliders glyph reads as "filter" and this opens settings. */}
+            <Settings size={18} strokeWidth={1.9} />
+          </button>
         }
       />
 
@@ -329,16 +335,30 @@ export default function AdminNotificationsPage() {
         </div>
       ) : (
         <div className="flex flex-col pb-8">
-          {groups.map((group) => (
+          {groups.map((group, groupIndex) => (
             <div key={group.label}>
-              {/* Group header */}
-              <div className="px-4 pt-5 pb-2">
+              {/* Group header: the time label stays at the start, exactly as before. The one
+                  list-wide action sits at the end of the TOP heading, not in the nav bar. */}
+              <div className="px-4 pt-5 pb-2 flex items-center justify-between gap-3">
                 <p
                   className="ds-section-label"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {group.label}
                 </p>
+                {groupIndex === 0 && unreadShown.length > 0 && (
+                  <button
+                    // Marking read applies to what is ON SCREEN. With a branch selected that is
+                    // that branch; on the all-branches tab it is everything, which is what it
+                    // always did.
+                    onClick={() => (isAllView ? markAllRead() : markManyRead(unreadShown.map((n) => n.id)))}
+                    data-testid="notifications-mark-read"
+                    className="text-xs font-semibold whitespace-nowrap leading-none"
+                    style={{ color: "var(--brand-dark)" }}
+                  >
+                    {t("notifications.markAllRead")}
+                  </button>
+                )}
               </div>
 
               {/* Items */}
