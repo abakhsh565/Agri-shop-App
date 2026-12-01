@@ -20,12 +20,19 @@ DECLARE
   ];
   v_name text;
 BEGIN
+  -- Asked by OID over every signature: `dispatch_customer_update_core` takes six arguments, and
+  -- `has_function_privilege('…', 'public.name()', …)` would test a signature that does not exist.
   FOREACH v_name IN ARRAY v_server_only LOOP
-    IF has_function_privilege('anon', format('public.%I()', v_name), 'EXECUTE') THEN
-      RAISE EXCEPTION '0359: % is still reachable by anon', v_name;
-    END IF;
-    IF has_function_privilege('authenticated', format('public.%I()', v_name), 'EXECUTE') THEN
-      RAISE EXCEPTION '0359: % is still reachable by a signed-in client', v_name;
+    IF EXISTS (
+      SELECT 1
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname = v_name
+         AND (has_function_privilege('anon', p.oid, 'EXECUTE')
+           OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+    ) THEN
+      RAISE EXCEPTION '0359: % is still reachable by an API role', v_name;
     END IF;
   END LOOP;
 END;
