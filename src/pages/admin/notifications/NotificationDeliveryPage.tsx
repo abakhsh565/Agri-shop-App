@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Send, MessageSquare, Smartphone, Bell, AlertTriangle } from "lucide-react";
+import { Send, MessageSquare, Smartphone, Bell, AlertTriangle, Check, Info } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
@@ -16,13 +16,13 @@ import { whatsappShareUrl } from "@/lib/appInvite";
 import {
   DELIVERY_CHANNELS,
   DELIVERY_GROUPS,
-  DELIVERY_MODE_CYCLE,
   approveDelivery,
   fetchDeliveries,
   fetchDeliverySettings,
   markDelivery,
   saveDeliverySetting,
   type DeliveryChannel,
+  type DeliveryGroup,
   type DeliveryMode,
   type DeliveryRow,
   type DeliverySetting,
@@ -35,13 +35,20 @@ const CHANNEL_ICON: Record<DeliveryChannel, typeof Bell> = {
   sms: Send,
 };
 
+/** The three answers, in the order the eye reads them: never, at once, after me. */
+const MODES: DeliveryMode[] = ["off", "auto", "manual"];
+
 /**
- * Delivery — how one generated update reaches the person, and what happened to it.
+ * Delivery — how one update reaches the person, and what happened to it.
  *
- * WHY IT IS ONE SCREEN. The owner asked for two answers that are the same question: "how should
- * this go out" and "did it go out". They live together because a preference nobody can see the
- * effect of is a switch in the dark, and a delivery log without the setting beside it is a list of
- * puzzles.
+ * WHY IT IS ONE SCREEN. "How should this go out" and "did it go out" are the same question asked
+ * twice. They live together because a preference nobody can see the effect of is a switch in the
+ * dark, and a delivery log without the setting beside it is a list of puzzles.
+ *
+ * HOW IT READS. Each group of updates (a sale's message, a payment reminder, an invoice, …) is a
+ * card; each channel inside it carries a three-way control — Off / Auto / Ask — rather than one
+ * chip that cycles through the states on every tap. Choosing a state is a decision, and a decision
+ * should be one tap, not a guess about what the next tap will do.
  *
  * WHAT IT IS HONEST ABOUT. The farmer app channel is a database write, so `sent` means the app can
  * read it. WhatsApp and SMS leave from THIS phone: the row is `queued`, the screen opens the
@@ -86,9 +93,9 @@ export default function NotificationDeliveryPage() {
     return map;
   }, [settings]);
 
-  async function cycle(group: DeliverySetting["kind_group"], channel: DeliveryChannel) {
+  async function choose(group: DeliveryGroup, channel: DeliveryChannel, next: DeliveryMode) {
     const current = modeOf.get(`${group}:${channel}`) ?? "off";
-    const next = DELIVERY_MODE_CYCLE[(DELIVERY_MODE_CYCLE.indexOf(current) + 1) % 3];
+    if (current === next) return;
     // Optimistic: the chip answers the tap immediately, and a failure puts the old value back.
     setSettings((rows) =>
       rows.map((row) =>
@@ -144,6 +151,21 @@ export default function NotificationDeliveryPage() {
 
   const pendingCount = deliveries.filter((d) => d.status === "pending" || d.status === "queued").length;
 
+  /** The colour of a status, in one place so the chip and the dot never disagree. */
+  const statusStyle = (status: DeliveryRow["status"]) => {
+    switch (status) {
+      case "sent":
+        return { background: "var(--brand-light)", color: "var(--brand-dark)" };
+      case "failed":
+        return { background: "rgba(239,68,68,0.12)", color: "#b91c1c" };
+      case "pending":
+      case "queued":
+        return { background: "rgba(217,119,6,0.14)", color: "#b45309" };
+      default:
+        return { background: "var(--muted)", color: "var(--text-secondary)" };
+    }
+  };
+
   return (
     <div
       className="flex flex-col w-full min-h-full"
@@ -152,58 +174,87 @@ export default function NotificationDeliveryPage() {
       <StatusBar />
       <NavHeader title={t("delivery.title")} backTo={`${base}/notifications`} />
 
-      <p className="px-4 pb-3 text-12" style={{ color: "var(--text-secondary)" }}>
-        {t("delivery.subtitle")}
-      </p>
-
-      <div className="px-4 pb-4">
-        {loading && settings.length === 0 ? (
-          <SkeletonList rows={5} />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {DELIVERY_GROUPS.map((group) => (
-              <ListCard key={group} section={t(`delivery.group.${group}`)}>
-                {DELIVERY_CHANNELS.map((channel) => {
-                  const mode = modeOf.get(`${group}:${channel}`) ?? "off";
-                  const Icon = CHANNEL_ICON[channel];
-                  return (
-                    <ListRow
-                      key={channel}
-                      icon={Icon}
-                      title={t(`delivery.channel.${channel}`)}
-                      testId={`delivery-setting-${group}-${channel}`}
-                      trailing={
-                        <button
-                          type="button"
-                          onClick={() => void cycle(group, channel)}
-                          className="text-10 font-semibold rounded-full px-2.5 py-1 shrink-0 ds-pressable"
-                          data-testid={`delivery-mode-${group}-${channel}`}
-                          style={
-                            mode === "auto"
-                              ? { background: "var(--brand)", color: "#0a0a0a" }
-                              : mode === "manual"
-                                ? { background: "rgba(217,119,6,0.14)", color: "#b45309" }
-                                : { background: "var(--muted)", color: "var(--text-secondary)" }
-                          }
-                        >
-                          {t(`delivery.mode.${mode}`)}
-                        </button>
-                      }
-                    />
-                  );
-                })}
-              </ListCard>
-            ))}
-          </div>
-        )}
+      <div className="px-4 pb-1">
+        <p className="text-12 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          {t("delivery.subtitle")}
+        </p>
       </div>
 
-      <div className="px-4 pb-2 flex items-center justify-between">
+      {/* ── How each kind of update goes out ─────────────────────────────────────────────── */}
+      <div className="px-4 pt-3 pb-2 flex items-baseline justify-between gap-3">
+        <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+          {t("delivery.settingsSection")}
+        </p>
+        <p className="text-10" style={{ color: "var(--text-tertiary)" }}>
+          {t("delivery.modeLegend")}
+        </p>
+      </div>
+
+      {loading && settings.length === 0 ? (
+        <div className="px-4 pb-4">
+          <SkeletonList rows={5} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 px-4 pb-3">
+          {DELIVERY_GROUPS.map((group) => (
+            <ListCard key={group} section={t(`delivery.group.${group}`)}>
+              {DELIVERY_CHANNELS.map((channel) => {
+                const mode = modeOf.get(`${group}:${channel}`) ?? "off";
+                const Icon = CHANNEL_ICON[channel];
+                return (
+                  <ListRow
+                    key={channel}
+                    icon={Icon}
+                    title={t(`delivery.channel.${channel}`)}
+                    description={t(`delivery.channelHint.${channel}`)}
+                    testId={`delivery-setting-${group}-${channel}`}
+                    trailing={
+                      <div
+                        className="flex items-center gap-0.5 rounded-full p-0.5 shrink-0"
+                        style={{ background: "var(--surface-2)" }}
+                        role="group"
+                        aria-label={`${t(`delivery.channel.${channel}`)} — ${t(`delivery.group.${group}`)}`}
+                      >
+                        {MODES.map((m) => {
+                          const active = mode === m;
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => void choose(group, channel, m)}
+                              aria-pressed={active}
+                              data-testid={`delivery-mode-${group}-${channel}-${m}`}
+                              className="h-6 px-2 rounded-full text-10 font-bold ds-pressable transition-colors"
+                              style={
+                                active
+                                  ? { background: "var(--brand)", color: "#0a0a0a" }
+                                  : { background: "transparent", color: "var(--text-secondary)" }
+                              }
+                            >
+                              {t(`delivery.mode.short.${m}`)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    }
+                  />
+                );
+              })}
+            </ListCard>
+          ))}
+        </div>
+      )}
+
+      {/* ── What actually went out ──────────────────────────────────────────────────────── */}
+      <div className="px-4 pt-2 pb-2 flex items-center justify-between gap-3">
         <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
           {t("delivery.historySection")}
         </p>
         {pendingCount > 0 && (
-          <span className="text-11" style={{ color: "var(--text-secondary)" }}>
+          <span
+            className="text-10 font-bold rounded-full px-2 py-0.5"
+            style={{ background: "rgba(217,119,6,0.14)", color: "#b45309" }}
+          >
             {t("delivery.waitingCount", { count: pendingCount })}
           </span>
         )}
@@ -239,7 +290,7 @@ export default function NotificationDeliveryPage() {
                         type="button"
                         disabled={busyId === row.id}
                         onClick={() => void act(row)}
-                        className="text-10 font-bold rounded-full px-2.5 py-1 shrink-0 ds-pressable"
+                        className="text-10 font-bold rounded-full px-2.5 py-1 shrink-0 ds-pressable disabled:opacity-50"
                         style={{ background: "var(--brand)", color: "#0a0a0a" }}
                         data-testid={`delivery-act-${row.id}`}
                       >
@@ -247,15 +298,10 @@ export default function NotificationDeliveryPage() {
                       </button>
                     ) : (
                       <span
-                        className="text-10 font-semibold rounded-full px-2.5 py-1 shrink-0"
-                        style={
-                          row.status === "sent"
-                            ? { background: "var(--brand-light)", color: "var(--brand-dark)" }
-                            : row.status === "failed"
-                              ? { background: "rgba(239,68,68,0.12)", color: "#b91c1c" }
-                              : { background: "var(--muted)", color: "var(--text-secondary)" }
-                        }
+                        className="inline-flex items-center gap-1 text-10 font-semibold rounded-full px-2 py-1 shrink-0"
+                        style={statusStyle(row.status)}
                       >
+                        {row.status === "sent" && <Check size={10} strokeWidth={3} />}
                         {t(`delivery.status.${row.status}`)}
                       </span>
                     )
@@ -266,6 +312,14 @@ export default function NotificationDeliveryPage() {
           </ListCard>
         </div>
       )}
+
+      {/* The one thing a preference screen must not hide: where the message physically leaves. */}
+      <div className="px-4 pb-6 -mt-4 flex items-start gap-2">
+        <Info size={13} className="mt-0.5 shrink-0" style={{ color: "var(--text-tertiary)" }} />
+        <p className="text-10 leading-relaxed" style={{ color: "var(--text-tertiary)" }}>
+          {t("delivery.deviceNote")}
+        </p>
+      </div>
     </div>
   );
 }

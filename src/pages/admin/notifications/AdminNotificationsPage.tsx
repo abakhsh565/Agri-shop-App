@@ -20,7 +20,7 @@ import { useReturnTo } from "@/lib/useReturnTo";
 import {
   Bell, ShoppingCart, CreditCard, RotateCcw, Package,
   AlertTriangle, Users, Truck, Info, MessageSquare, Wallet, MapPin, UserPlus,
-  Send, ChevronRight,
+  Send, ChevronRight, Settings2,
 } from "lucide-react";
 
 /** Map notification kind + entity_id → the correct route in the active shell. */
@@ -205,47 +205,38 @@ export default function AdminNotificationsPage() {
       style={{ background: "var(--background)", color: "var(--text-primary)", direction: isUrdu ? "rtl" : "ltr" }}
     >
       <StatusBar />
-      {/* The other half of this screen: what was delivered, and how each kind goes out. It sits
-          here rather than in Settings because a notification's delivery is read where the
-          notification is read — and a preference nobody can see the effect of is a switch in
-          the dark. */}
-      <button
-        type="button"
-        onClick={() => navigate(`${base}/notifications/delivery`)}
-        className="mx-4 mt-1 mb-1 flex items-center justify-between gap-3 rounded-[var(--radius-card)] px-4 py-3 text-start ds-pressable"
-        style={{ background: "var(--tone-card)" }}
-        data-testid="notifications-delivery"
-      >
-        <span className="flex items-center gap-2.5 min-w-0">
-          <Send size={16} style={{ color: "var(--brand-dark)" }} />
-          <span className="min-w-0">
-            <span className="block text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
-              {t("delivery.title")}
-            </span>
-            <span className="block text-11 truncate" style={{ color: "var(--text-secondary)" }}>
-              {t("delivery.rowHint")}
-            </span>
-          </span>
-        </span>
-        <ChevronRight size={16} style={{ color: "var(--text-tertiary)" }} />
-      </button>
       <NavHeader
         title={t("notifications.title")}
         backTo={returnTo}
         right={
-          unreadShown.length > 0 ? (
+          // How notifications go out is a SETTING of this screen, not a card inside the list.
+          // It sits in the header on the same line as "mark all read", so the first thing the
+          // owner sees is the notifications themselves.
+          <div className="flex items-center gap-3">
             <button
-              // Marking read applies to what is ON SCREEN. With a branch selected that is
-              // that branch; on the all-branches tab it is everything, which is what it
-              // always did.
-              onClick={() => (isAllView ? markAllRead() : markManyRead(unreadShown.map((n) => n.id)))}
-              data-testid="notifications-mark-read"
-              className="text-xs font-semibold"
-              style={{ color: "var(--brand-dark)" }}
+              type="button"
+              onClick={() => navigate(`${base}/notifications/delivery`)}
+              aria-label={t("delivery.title")}
+              data-testid="notifications-delivery"
+              className="size-8 -me-1 flex items-center justify-center rounded-full ds-pressable"
+              style={{ color: "var(--text-primary)" }}
             >
-              {t("notifications.markAllRead")}
+              <Settings2 size={17} strokeWidth={1.8} />
             </button>
-          ) : null
+            {unreadShown.length > 0 && (
+              <button
+                // Marking read applies to what is ON SCREEN. With a branch selected that is
+                // that branch; on the all-branches tab it is everything, which is what it
+                // always did.
+                onClick={() => (isAllView ? markAllRead() : markManyRead(unreadShown.map((n) => n.id)))}
+                data-testid="notifications-mark-read"
+                className="text-xs font-semibold"
+                style={{ color: "var(--brand-dark)" }}
+              >
+                {t("notifications.markAllRead")}
+              </button>
+            )}
+          </div>
         }
       />
 
