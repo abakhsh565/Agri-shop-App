@@ -140,7 +140,7 @@ jobs:
           OTA_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          version=$(node -e "const p=require('./package.json');const [a,b]=String(p.version).split('.');process.stdout.write(a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER)")
+          version=$(node scripts/ota/next-version.mjs --env staging)
           echo "OTA_VERSION=$version" >> "$GITHUB_ENV"
           node scripts/ota/gate.mjs --env staging --version "$version" --activate \
             --manifest-url "$OTA_SUPABASE_URL/functions/v1/ota-manifest" \
