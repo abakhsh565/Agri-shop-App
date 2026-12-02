@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BarChart3, Building2, CalendarDays, ChevronRight, Download, FileText, History, Package, Share2, TrendingUp, Users } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, ChevronRight, Download, FileText, History, Package, Share, TrendingUp, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import BalanceDateSheet, { type BalancePeriod } from "@/components/ui/BalanceDateSheet";
@@ -299,7 +299,7 @@ export default function AdminReportsHubPage() {
         actions={[
           { id: "period", icon: CalendarDays, title: t("period.sheetTitle"), description: t("reports.chooseDatesHint"), onClick: () => { setMenuOpen(false); setPeriodOpen(true); } },
           { id: "export", icon: Download, title: t("data.export"), description: t("data.exportHint"), onClick: () => { void exportFigures(); } },
-          { id: "share", icon: Share2, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
+          { id: "share", icon: Share, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
         ]}
       />
 

@@ -158,11 +158,16 @@ describe('a screen that changes a supplier payable re-reads the suppliers', () =
  * moved (2026-10-28) and states no payable at all, so the second screen that labels a figure
  * “what we owe suppliers” is the supplier payable screen, which sits behind the same hub. The
  * rule is unchanged — two screens, one definition — only its second reader is the current one.
+ *
+ * 2026-11-29: the owner made Purchases a history list only, with no summary and no payable figure.
+ * So the second reader of the balance is now the reminder payment screen (Money to pay), and the
+ * purchases screen is asserted to state no payable at all — which is the stronger form of the same
+ * rule: there is no second, delivery-derived number left to disagree with.
  */
 function payableDefinitionProblems(sources: { purchases: string; payments: string }): string[] {
   const problems: string[] = [];
   const screens: Array<[string, string]> = [
-    ['AdminPurchasesPage', sources.purchases],
+    ['ReminderPaymentPage', sources.purchases],
     ['SupplierPayablePage', sources.payments],
   ];
 
@@ -187,9 +192,10 @@ function payableDefinitionProblems(sources: { purchases: string; payments: strin
 
 describe('both screens take “what we owe suppliers” from the one figure that means it', () => {
   const FILES = {
-    purchases: 'src/pages/admin/purchases/AdminPurchasesPage.tsx',
+    purchases: 'src/pages/admin/reminders/ReminderPaymentPage.tsx',
     payments: 'src/pages/admin/settings/SupplierPayablePage.tsx',
   } as const;
+  const PURCHASES_HISTORY = 'src/pages/admin/purchases/AdminPurchasesPage.tsx';
   const read = () => ({ purchases: source(FILES.purchases), payments: source(FILES.payments) });
 
   it('reads both screens as real files', () => {
@@ -202,10 +208,13 @@ describe('both screens take “what we owe suppliers” from the one figure that
     expect(payableDefinitionProblems(read())).toEqual([]);
   });
 
-  it('says which number a delivery row is showing', () => {
-    // The per-delivery residual is a real figure and stays; it must not read as the shop's balance.
-    expect(read().purchases).toContain('purchases.unpaidOnDelivery');
-    expect(source(FILES.purchases)).not.toContain('t("common.payable")');
+  it('keeps the purchase history free of a second payable figure', () => {
+    // The owner's 2026-11-29 redesign: Purchases lists purchases only. The payable lives on the
+    // reminder payment screen and the supplier payable screen, from `companies.outstanding_payable`.
+    const history = source(PURCHASES_HISTORY);
+    expect(history).not.toContain('outstandingPayable');
+    expect(history).not.toContain('purchases.unpaidOnDelivery');
+    expect(read().purchases).toContain('outstandingPayable');
   });
 
   it('is not vacuous: it catches the header summing the deliveries again', () => {

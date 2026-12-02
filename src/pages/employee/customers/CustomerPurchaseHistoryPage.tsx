@@ -6,6 +6,7 @@ import Photo from "@/components/ui/Photo";
 import DateField from "@/components/ui/DateField";
 import { PaymentBadge, CreditHealthBadge } from "@/components/ui/Badge";
 import ListCard from "@/components/ui/ListCard";
+import { groupSalesByDateSections } from "@/lib/salesGrouping";
 import ListRow from "@/components/ui/ListRow";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useSalesStore } from "@/stores/salesStore";
@@ -79,6 +80,26 @@ export default function CustomerPurchaseHistoryPage() {
   }
 
   const filtered = sales.filter(inFilter);
+  /*
+   * Ten bills, then a door to the rest. A customer's page is a summary, not a ledger: the twenty
+   * most recent rows buried the period filters and the totals, and the full book already exists as
+   * its own screen. The ten are grouped by when they happened, because "yesterday" answers the
+   * question quicker than a date does.
+   */
+  const PREVIEW_LIMIT = 10;
+  const [showAll, setShowAll] = useState(false);
+  const visibleSales = showAll ? filtered : filtered.slice(0, PREVIEW_LIMIT);
+  const sections = groupSalesByDateSections(visibleSales, new Date());
+  const sectionLabel = (label: string) =>
+    label === "Today"
+      ? t("sales.today")
+      : label === "Yesterday"
+        ? t("sales.yesterday")
+        : label === "This Week"
+          ? t("sales.thisWeek")
+          : label === "This Month"
+            ? t("sales.thisMonth")
+            : t("sales.earlier");
   const totalSalesAmount = filtered.reduce((s, x) => s + x.totalAmount, 0);
 
   return (
@@ -210,31 +231,67 @@ export default function CustomerPurchaseHistoryPage() {
           </p>
         </div>
       ) : (
-        <ListCard className="mx-4">
-          {filtered.map((sale) => (
-            <ListRow
-              key={sale.id}
-              onClick={() => navigate(`${base}/sales/${sale.id}`)}
-            >
-              <div className="flex justify-between items-start">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold" style={{ color: "var(--text-secondary)" }}>
-                    {formatDate(sale.createdAt)}
-                  </p>
-                  <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
-                    {sale.items.map((it) => it.productName).join(", ")}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1 ms-3">
-                  <span className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                    {formatCurrency(sale.totalAmount)}
-                  </span>
-                  <PaymentBadge type={sale.paymentType} outstandingBalance={sale.outstandingBalance} />
-                </div>
+        <div className="flex flex-col pb-8">
+          {sections.map((section) => (
+            <div key={section.label} className="mt-4">
+              <div className="px-4 mb-2">
+                <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
+                  {sectionLabel(section.label)}
+                </p>
               </div>
-            </ListRow>
+              <ListCard className="mx-4">
+                {section.sales.map((sale) => (
+                  <ListRow
+                    key={sale.id}
+                    onClick={() => navigate(`${base}/sales/${sale.id}`)}
+                    testId={`customer-sale-${sale.id}`}
+                  >
+                    {/* One line per bill: when it happened on the left, what it came to on the right,
+                        and the state of it in a badge under the amount — the same reading order as
+                        the sales list, so the two screens do not teach two different shapes. */}
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
+                        {formatDate(sale.createdAt)}
+                      </p>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="text-14 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                          {formatCurrency(sale.totalAmount)}
+                        </span>
+                        {sale.paymentType === "full" ? (
+                          <span
+                            className="text-10 font-semibold px-2 py-0.5 rounded-full"
+                            style={{ background: "rgba(132,204,22,0.15)", color: "var(--brand-dark)" }}
+                          >
+                            {t("common.paidTag")}
+                          </span>
+                        ) : (
+                          <span
+                            className="text-10 font-semibold px-2 py-0.5 rounded-full"
+                            style={{ background: "rgba(245,158,11,0.14)", color: "#e7982b" }}
+                          >
+                            {t("common.creditTag")} · {formatCurrency(sale.outstandingBalance)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </ListRow>
+                ))}
+              </ListCard>
+            </div>
           ))}
-        </ListCard>
+
+          {!showAll && filtered.length > PREVIEW_LIMIT && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              data-testid="customer-sales-view-all"
+              className="mx-4 mt-4 h-11 rounded-full text-13 font-semibold ds-pressable"
+              style={{ background: "transparent", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
+            >
+              {t("sales.viewAllCount", { count: String(filtered.length) })}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Building2, CalendarDays, ChevronRight, Download, Plus, Share2 } from "lucide-react";
+import { Bell, Building2, CalendarDays, ChevronRight, Download, Plus, Share } from "lucide-react";
 import BalanceDateSheet, { type BalancePeriod } from "@/components/ui/BalanceDateSheet";
 import PaymentReminderSheet, { type PaymentReminderDefaults } from "@/components/ui/PaymentReminderSheet";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
@@ -254,7 +254,7 @@ export default function SupplierPayablePage() {
           },
           {
             id: "share",
-            icon: Share2,
+            icon: Share,
             title: t("sales.shareReport"),
             description: t("sales.shareReportHint"),
             onClick: () => { void sharePayable(); },

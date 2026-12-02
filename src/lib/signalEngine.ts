@@ -21,7 +21,8 @@ export type SignalCategory =
   | "supplier_payable"     // S10: unpaid supplier payable
   | "out_of_stock"         // S7: stock = 0
   | "low_stock"            // S8: stock <= threshold
-  | "expiry_approaching";  // S9: within 30 days of expiry
+  | "expiry_approaching"   // S9: within 30 days of expiry
+  | "watched_condition";   // A watched-condition reminder's own result (no built-in engine signal)
 
 export type SignalAction = "review" | "approve_reject" | "view_entity";
 
@@ -30,7 +31,7 @@ export interface LiveSignal {
   category: SignalCategory;
   severity: SignalSeverity;
   priority: number;          // 0-100, higher = more urgent. Derived from business impact.
-  entity_type: "customer" | "product" | "company" | "variant";
+  entity_type: "customer" | "product" | "company" | "variant" | "period";
   entity_id: string;
   entity_name: string;
   title: string;
@@ -514,7 +515,7 @@ export function computeLiveSignals(input: SignalEngineInput): LiveSignal[] {
 
 
   // Sort within each severity by priority (highest first), then by category order
-  const sevOrder = { overdue_credit: 0, supplier_overdue: 0, out_of_stock: 0, credit_limit: 1, low_stock: 1, expiry_approaching: 1, supplier_payable: 1, no_due_date: 2, missing_info: 2 };
+  const sevOrder = { overdue_credit: 0, supplier_overdue: 0, out_of_stock: 0, credit_limit: 1, low_stock: 1, expiry_approaching: 1, supplier_payable: 1, no_due_date: 2, missing_info: 2, watched_condition: 3 };
   signals.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === "critical" ? -1 : a.severity === "warning" ? (b.severity === "info" ? -1 : 1) : 1;
     if (a.priority !== b.priority) return b.priority - a.priority;
@@ -551,6 +552,7 @@ export function summarizeByCategory(signals: LiveSignal[]): CategorySummary[] {
     out_of_stock: "Out of Stock",
     low_stock: "Low Stock",
     expiry_approaching: "Expiry",
+    watched_condition: "Watched",
   };
 
   return Array.from(map.entries())

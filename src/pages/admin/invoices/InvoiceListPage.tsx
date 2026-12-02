@@ -1,32 +1,22 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ReceiptText, Settings } from "lucide-react";
+import { MessageCircle, MoreVertical, Pencil, Plus, Printer, ReceiptText, Settings, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import Button from "@/components/ui/Button";
+import Sheet from "@/components/ui/Sheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import RollingNumber from "@/components/ui/RollingNumber";
-import {
-  invoiceStatusKey,
-  invoiceSummary,
-  isInvoiceOverdue,
-  listInvoices,
-  type Invoice,
-} from "@/lib/invoices";
+import { invoiceSummary, listInvoices, type Invoice } from "@/lib/invoices";
+import { whatsappShareUrl } from "@/lib/appInvite";
 
 type Filter = "all" | "unpaid" | "paid";
-
-const STATUS_TONE: Record<string, { bg: string; color: string }> = {
-  unpaid: { bg: "var(--warning-bg)", color: "var(--warning)" },
-  partial: { bg: "var(--warning-bg)", color: "var(--warning)" },
-  paid: { bg: "rgba(132,204,22,0.14)", color: "var(--brand-dark)" },
-};
 
 /**
  * The shop's invoice book.
@@ -43,6 +33,52 @@ export default function InvoiceListPage() {
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState<string | null>(null);
+  const [menuInvoice, setMenuInvoice] = useState<Invoice | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /**
+   * The bill as one message — the same lines the print screen shares, so a bill shared from the
+   * list says exactly what the one shared from its page says.
+   */
+  function invoiceMessage(inv: Invoice): string {
+    const due = Math.max(inv.total - inv.amount_paid, 0);
+    return [
+      inv.invoice_number,
+      inv.customer_name,
+      `${t("invoice.total")}: ${formatCurrency(inv.total)}`,
+      due > 0 ? `${t("invoice.balanceDue")}: ${formatCurrency(due)}` : t("invoice.alreadyCleared"),
+      inv.due_date ? `${t("invoice.dueDate")}: ${formatDate(inv.due_date)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  async function share(inv: Invoice) {
+    setMenuInvoice(null);
+    setNotice(null);
+    const text = invoiceMessage(inv);
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: inv.invoice_number, text });
+        return;
+      }
+      if (inv.customer_phone) {
+        window.open(whatsappShareUrl(inv.customer_phone, text), "_blank");
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setNotice(t("invoice.copied"));
+    } catch {
+      // A dismissed share sheet is not a failure; saying nothing is the honest report.
+    }
+  }
+
+  function sendReminder(inv: Invoice) {
+    setMenuInvoice(null);
+    if (inv.customer_phone) {
+      window.open(whatsappShareUrl(inv.customer_phone, invoiceMessage(inv)), "_blank");
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -168,9 +204,6 @@ export default function InvoiceListPage() {
               one list on the page that did not line up with anything. */}
           <ListCard className="mx-4">
             {visible.map((inv) => {
-              const overdue = isInvoiceOverdue(inv);
-              const due = Math.max(inv.total - inv.amount_paid, 0);
-              const tone = STATUS_TONE[inv.status] ?? STATUS_TONE.unpaid;
               return (
                 <ListRow
                   key={inv.id}
@@ -189,19 +222,35 @@ export default function InvoiceListPage() {
                       {formatDate(inv.issued_on)} · <RollingNumber text={formatCurrency(inv.total)} />
                     </>
                   }
+                  // Two controls per invoice: the one action worth a tap of its own (share), and
+                  // the rest behind the three dots. The eye that used to sit here repeated what
+                  // tapping the row already does, so it went.
                   trailing={
-                    <div className="flex flex-col items-end gap-1">
-                      <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-full text-10 font-bold whitespace-nowrap"
-                        style={{ background: tone.bg, color: tone.color }}
+                    <div
+                      className="flex items-center gap-0.5 shrink-0"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void share(inv)}
+                        aria-label={`${t("invoice.share")} ${inv.invoice_number}`}
+                        data-testid={`invoice-share-${inv.id}`}
+                        className="flex items-center justify-center size-9 rounded-full active:opacity-60 shrink-0"
+                        style={{ color: "var(--text-secondary)" }}
                       >
-                        {overdue ? t("invoice.overdue") : t(invoiceStatusKey(inv.status))}
-                      </span>
-                      {due > 0 && (
-                        <span className="text-11 tabular-nums" style={{ color: "var(--text-secondary)" }}>
-                          <RollingNumber text={formatCurrency(due)} />
-                        </span>
-                      )}
+                        <Share size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMenuInvoice(inv)}
+                        aria-label={t("common.more")}
+                        aria-haspopup="dialog"
+                        data-testid={`invoice-actions-${inv.id}`}
+                        className="flex items-center justify-center size-9 rounded-full active:opacity-60 shrink-0"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        <MoreVertical size={17} />
+                      </button>
                     </div>
                   }
                 />
@@ -210,6 +259,69 @@ export default function InvoiceListPage() {
           </ListCard>
         </div>
       )}
+
+      {notice && (
+        <p className="px-4 pt-3 text-12" style={{ color: "var(--text-secondary)" }} data-testid="invoice-share-notice">
+          {notice}
+        </p>
+      )}
+
+      {/* Everything an invoice can do, in one sheet — the row keeps only its two fastest actions. */}
+      <Sheet
+        open={menuInvoice !== null}
+        title={menuInvoice ? `${menuInvoice.invoice_number} · ${menuInvoice.customer_name}` : ""}
+        onClose={() => setMenuInvoice(null)}
+        closeButton={false}
+      >
+        {menuInvoice && (
+          <div className="px-4 pt-1">
+            <ListRow
+              icon={ReceiptText}
+              title={t("invoice.openInvoice")}
+              testId="invoice-action-open"
+              onClick={() => {
+                const id = menuInvoice.id;
+                setMenuInvoice(null);
+                navigate(`${base}/invoices/${id}`);
+              }}
+            />
+            <ListRow
+              icon={Share}
+              title={t("invoice.share")}
+              testId="invoice-action-share"
+              onClick={() => void share(menuInvoice)}
+            />
+            <ListRow
+              icon={Printer}
+              title={t("invoice.preview")}
+              testId="invoice-action-preview"
+              onClick={() => {
+                const id = menuInvoice.id;
+                setMenuInvoice(null);
+                navigate(`${base}/invoices/${id}/print`);
+              }}
+            />
+            <ListRow
+              icon={Pencil}
+              title={t("invoice.edit")}
+              testId="invoice-action-edit"
+              onClick={() => {
+                const id = menuInvoice.id;
+                setMenuInvoice(null);
+                navigate(`${base}/invoices/${id}/edit`);
+              }}
+            />
+            {menuInvoice.status !== "paid" && menuInvoice.customer_phone && (
+              <ListRow
+                icon={MessageCircle}
+                title={t("invoice.sendReminder")}
+                testId="invoice-action-remind"
+                onClick={() => sendReminder(menuInvoice)}
+              />
+            )}
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

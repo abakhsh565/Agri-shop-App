@@ -14,6 +14,7 @@ import ListRow from "@/components/ui/ListRow";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { formatCurrency } from "@/lib/formatters";
 import { pkToday } from "@/lib/pkDate";
+import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { loadBusinessProfile } from "@/lib/businessProfile";
@@ -23,6 +24,7 @@ import { useCustomersStore } from "@/stores/customersStore";
 import { useProductsStore } from "@/stores/productsStore";
 import { useCompaniesStore } from "@/stores/companiesStore";
 import { useEmployeesStore } from "@/stores/employeesStore";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import {
   createInvoice,
   getInvoice,
@@ -536,7 +538,16 @@ export default function InvoiceFormPage() {
         <div className="mt-3 flex flex-col gap-3">
           <Input label={t("invoice.name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("invoice.namePlaceholder")} />
           <div className="flex flex-col gap-3">
-            <Input label={t("invoice.phone")} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0301 2345678" />
+            <div className="flex items-end gap-2">
+              <div className="flex-1 min-w-0">
+                <Input label={t("invoice.phone")} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0301 2345678" />
+              </div>
+              <ContactPickButton
+                variant="icon"
+                testId="invoice-contact-pick"
+                onPick={(contact) => contact.phone && setPhone(digitsOnlyPhone(contact.phone))}
+              />
+            </div>
             <Input label={t("invoice.address")} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t("invoice.optional")} />
           </div>
         </div>

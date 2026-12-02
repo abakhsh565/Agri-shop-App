@@ -25,7 +25,7 @@ import { hasPermission } from "@/lib/tenantContext";
 import { useShellBase } from "@/lib/useShellBase";
 import { supabase } from "@/lib/supabase";
 import { summariseSale, refundedCogs, profitDisplay } from "@/lib/profit";
-import { ChevronRight, Share2, Wallet, RotateCcw, Trash2, Clock } from "lucide-react";
+import { ChevronRight, Share, Wallet, RotateCcw, Trash2, Clock } from "lucide-react";
 
 /**
  * One sale, every fact it holds, in the order a person reads them.
@@ -679,7 +679,7 @@ export default function SaleDetailView() {
           <div className="flex gap-2">
             <Button variant="outline" size="md" className="flex-1 px-3" testId="sale-share" onClick={handleShare}>
               <span className="inline-flex items-center gap-2">
-                <Share2 size={15} /> {t("saleDetail.share")}
+                <Share size={15} /> {t("saleDetail.share")}
               </span>
             </Button>
             {canReturn && (

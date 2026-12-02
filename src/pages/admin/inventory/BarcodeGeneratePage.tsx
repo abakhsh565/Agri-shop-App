@@ -5,7 +5,7 @@ import { useProductsStore } from "@/stores/productsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { barcodeToSvg, generateProductBarcode } from "@/lib/barcode";
 import { formatCurrency } from "@/lib/formatters";
-import { Download, Share2, Check, Package, Copy } from "lucide-react";
+import { Download, Share, Check, Package, Copy } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useAppBack } from "@/hooks/useAppBack";
 
@@ -229,7 +229,7 @@ export default function BarcodeGeneratePage() {
                     <Download size={14} style={{ color: "var(--text-primary)" }} />
                   </button>
                   <button onClick={() => shareBarcode(barcode, product.name)} className="p-2 rounded-full" style={{ background: "var(--surface)" }}>
-                    <Share2 size={14} style={{ color: "var(--text-primary)" }} />
+                    <Share size={14} style={{ color: "var(--text-primary)" }} />
                   </button>
                 </div>
               </div>

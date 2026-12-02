@@ -16,13 +16,14 @@ import { useT, tNow } from "@/lib/i18n";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { generateReminders, generateReminderMessage, calculatePaymentStatus, markOccurrenceSent, categorizeReminders } from "@/lib/reminderEngine";
+import { evaluateReminderRules, useReminderRuleEvents, useReminderRules } from "@/lib/reminderRules";
+import { buildRuleEventSignals, mergeRuleSignals } from "@/lib/reminderEventSignals";
 import type { GeneratedReminder } from "@/types";
 import { MessageCircle, Smartphone, X, ChevronDown, ChevronUp, Bell, CheckCircle2, Clock, AlertTriangle, AlertOctagon, Info, Plus, Users, Trash2, Eye, Send, XCircle } from "lucide-react";
 import GroupReminderSheet from "@/components/ui/GroupReminderSheet";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
-import PaymentReminderCard from "@/components/ui/PaymentReminderCard";
-import { sortReminders, usePaymentReminderBook } from "@/lib/paymentReminders";
+
 import { pkDateFromISO, pkToday } from "@/lib/pkDate";
 import { summariseSentToday } from "@/lib/quickAlerts";
 import {
@@ -358,19 +359,7 @@ export default function RemindersOverviewPage() {
   const sales = useSalesStore((s) => s.sales);
   const products = useProductsStore((s) => s.products);
   const companies = useCompaniesStore((s) => s.companies);
-  // A reminder written in the Finance book is the same customer fact this Action Center
-  // shows. Reading it here closes the "I added it but Follow-ups says zero" gap without
-  // making the private supplier/general notes visible to an employee.
-  const paymentBook = usePaymentReminderBook();
   const today = pkToday();
-  const savedPaymentReminders = useMemo(
-    () =>
-      sortReminders(
-        (paymentBook.rows ?? []).filter((reminder) => reminder.status === "upcoming"),
-        today,
-      ),
-    [paymentBook.rows, today],
-  );
 
   /* ── Data ── */
   const [allReminders, setAllReminders] = useState<any[]>([]);
@@ -461,11 +450,43 @@ export default function RemindersOverviewPage() {
       })),
   [creditRequests]);
 
-  /* ── Live Signals from Signal Engine + Credit Requests ── */
+  /* ── Watched-condition results ──
+   * A reminder is read on the same tables the engine already reads. Reading its results here (and
+   * evaluating once on open) means the Action Center and the reminders screen cannot disagree, and
+   * a paused reminder's rows (0352 closes them) leave both.
+   */
+  const ruleBook = useReminderRules();
+  const ruleEvents = useReminderRuleEvents(false);
+  useEffect(() => {
+    let live = true;
+    evaluateReminderRules()
+      .then(() => {
+        if (!live) return;
+        ruleBook.retry();
+        ruleEvents.retry();
+      })
+      .catch(() => {
+        // Not the owner, or an environment that has not caught up: the rest of the screen is
+        // unaffected.
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const reminderSignals = useMemo(
+    () => buildRuleEventSignals(ruleEvents.events ?? [], ruleBook.rules ?? []),
+    [ruleEvents.events, ruleBook.rules],
+  );
+
+  /* ── Live Signals from Signal Engine + Credit Requests + Reminder results ── */
   const liveSignals = useMemo(() => {
     const engineSignals = computeLiveSignals({ customers, products, companies, now });
-    return [...creditRequestSignals, ...engineSignals].sort((a, b) => b.priority - a.priority);
-  }, [customers, products, companies, creditRequestSignals]);
+    return mergeRuleSignals([...creditRequestSignals, ...engineSignals], reminderSignals).sort(
+      (a, b) => b.priority - a.priority,
+    );
+  }, [customers, products, companies, creditRequestSignals, reminderSignals]);
 
   /* ── Filter through suppression ── */
   const visibleSignals = useMemo(() =>
@@ -955,38 +976,13 @@ export default function RemindersOverviewPage() {
         )}
 
         {/* Tab content */}
-        {mainTab === "today" && subTab === "followup" && savedPaymentReminders.length > 0 && (
-          <section className="flex flex-col gap-2" data-testid="saved-payment-reminders">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-13 font-bold" style={{ color: "var(--text-primary)" }}>
-                {t("paymentBook.title")} · {savedPaymentReminders.length}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate("/admin/settings/hub/finance/reminders")}
-                className="text-11 font-semibold active:opacity-70"
-                style={{ color: "var(--brand-dark)" }}
-              >
-                {t("paymentBook.openBook")}
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              {savedPaymentReminders.map((reminder) => (
-                <PaymentReminderCard
-                  key={reminder.id}
-                  reminder={reminder}
-                  today={today}
-                  testId={`action-saved-reminder-${reminder.id}`}
-                  onOpenParty={
-                    reminder.customerId
-                      ? () => navigate(`/admin/customers/${reminder.customerId}`)
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        )}
+        {/*
+          The Action Center shows RESULTS, not schedules (owner, 2026-11-29). A reminder written
+          anywhere in the app does not appear here as a card of its own; what appears is the work
+          its condition produced — the customer who is due, the balance that went late, the
+          follow-up that needs sending. Those lists are the tabs below, so this screen has one
+          answer per question instead of a schedule list plus its output.
+        */}
         {renderTabContent()}
       </div>
 

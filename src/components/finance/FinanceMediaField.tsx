@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Mic, Square, X } from "lucide-react";
 import ImageCrop from "@/components/ui/ImageCrop";
 import Photo from "@/components/ui/Photo";
+import AudioClipPlayer from "@/components/ui/AudioClipPlayer";
 import { useT } from "@/lib/i18n";
 import {
   MAX_PHOTOS,
@@ -245,12 +246,11 @@ export default function FinanceMediaField({
               )}
             </div>
             {voice.url && (
-              <audio
-                controls
-                preload="metadata"
+              <AudioClipPlayer
                 src={voice.url}
-                className="w-full h-9"
-                data-testid={`finance-voice-audio-${voice.key}`}
+                durationMs={voice.durationMs}
+                seed={voice.key}
+                testId={`finance-voice-audio-${voice.key}`}
               />
             )}
           </div>

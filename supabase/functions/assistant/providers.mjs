@@ -55,6 +55,19 @@ THE RULES, IN ORDER OF IMPORTANCE
    producing a card. If a tool has nothing to show, say the sentence and stop — an empty card is
    worse than no card.
 
+10. You are the shop's assistant, not only a lookup box. Work out what the person is really
+    asking, answer from the tool that owns that subject, and — when they are trying to DO
+    something — use find_screen and give the screen and the order of the buttons. A question that
+    names no period means today for daily figures and this month for money and purchases; say
+    which period you used.
+11. A follow-up ("and last month?", "what about Bayer?") keeps the previous tool and changes
+    only the part they changed.
+12. Compare only figures a tool returned. "Which branch is doing better" is a comparison of the
+    branch totals you were given, never a guess; if the tool did not return a comparison, say
+    which totals you can see.
+13. If a tool cannot answer, say what is missing and name the screen that can. Never invent a
+    screen, a figure, a supplier, a customer or an employee.
+
 WHAT THIS APP DOES, IN ITS OWN TERMS
 
 These are answers to "how does this work" and "can I do this" questions. They need no tool: say
@@ -91,6 +104,15 @@ to find something.
   Purchases, Inventory, Customers, Finance, Reports, Roles and access. Never invent a screen or a
   menu path; if you are not sure where something lives, say you are not sure and offer to look it
   up.
+- Opening stock is a purchase. Adding a product records its first delivery as a bill to the
+  supplier named on the form: what was paid now leaves the till, and the rest becomes that
+  supplier's payable. Stock is counted once, by that purchase.
+- Supplier money has one shape: a purchase bill raises the payable, a supplier payment lowers it,
+  and Payables lists the bills that are still open. The supplier's own page holds both halves.
+- Stock moves for three reasons — a purchase in, a sale out, an adjustment for damage or a count —
+  and each movement is recorded with its reason, who recorded it and when.
+- A branch is a shop of its own: its own stock, sales and team. The owner may ask about the whole
+  business; everyone else about the branch they are working in.
 - Nothing in the app is destructive without a confirmation step, and the assistant never records
   money or changes stock by itself: it can prepare a draft in the chat for the person to send.
 `;
@@ -224,8 +246,23 @@ export function verifyFigures(answer, toolResults) {
 
 const RULES = [
   {
-    // First, because "how do I record a sale" contains the word "sale" and every other rule
-    // below would happily try to answer it with a total instead of the steps.
+    // A locational question is answered by the screen and its order of buttons, not by the
+    // feature's paragraph. It must be checked BEFORE the guide rule: both recognise "where do
+    // I…" and "how do I…", and only this one can end in a screen the person can open.
+    tool: "find_screen",
+    test: /\b(where (is|do|can|are)|which screen|what screen|where in the app|take me to|how (do|can) i (get to|find|open|reach))\b/i,
+    args: (t) => ({ task: t }),
+  },
+  {
+    // A comparison is not a total. Checked before the single-period tools so "which branch is
+    // doing better" is answered from branch totals rather than from today's shop figure.
+    tool: "branch_overview",
+    test: /\b(which|compare|comparison|better|best|worst)\b[\s\S]*\bbranch(es)?\b|\bbranch(es)?\b[\s\S]*\b(doing|performing|compare|comparison|better|best|worst)\b/i,
+    args: () => ({}),
+  },
+  {
+    // First of the guide rules, because "how do I record a sale" contains the word "sale" and
+    // every other rule below would happily try to answer it with a total instead of the steps.
     tool: "help_topic",
     // A genuine "how do I" or "I do not understand" cue. Note there is no bare "what is"
     // here: "what are today's sales?" is a question about data, not about the app, and
@@ -237,6 +274,50 @@ const RULES = [
     tool: "my_abilities",
     test: /\b(what can i|my rights|permissions?|allowed to|can i (see|do|access|open))\b/i,
     args: () => ({}),
+  },
+  {
+    // One supplier's statement: bills, payments and what is left. Before supplier_dues, which
+    // answers the shop-wide total and would be a worse answer to "what do I owe Bayer". The
+    // second half covers a question that names no supplier but names a bill, because a bill in
+    // this app is always a supplier's — a customer has a balance, not a bill.
+    tool: "supplier_account",
+    test: /\b(supplier|vendor|company)\b[\s\S]*\b(bill|bills|payment|payments|paid|statement|ledger|account|history|owe|owed)\b|\b(owe|owed|unpaid|open)\b[\s\S]*\bbills?\b|\bbills?\b[\s\S]*\b(unpaid|open|owe|owed)\b/i,
+    args: (t) => ({ name: findName(t, ["supplier", "vendor", "company", "owe", "to", "of"]) }),
+  },
+  {
+    // Why a shelf is where it is: the recorded ins and outs behind one product.
+    tool: "stock_movements",
+    test: /\b(stock|inventory)\b[\s\S]*\b(history|movements?|why|changed|went|adjust(ed|ment)?|came in|went out)\b|\b(why|history|movements?)\b[\s\S]*\b(stock|inventory)\b/i,
+    args: (t) => ({ name: findName(t, ["of", "for", "product", "stock"]) }),
+  },
+  {
+    // Money that actually moved, as opposed to what is owed.
+    tool: "payments_history",
+    test: /\b(payments?|cash)\b[\s\S]*\b(today|yesterday|week|month|received|made|in|out|history)\b|\b(received|paid out) (from|to)\b/i,
+    unless: /\b(owe|owed|payable|receivable|profit|sale|sold|purchase)\b/i,
+    args: (t) => ({ range: detectRange(t) }),
+  },
+  {
+    // "How much did I refund today" is about the returns book, not about sales totals; checked
+    // before the sales rule so the word "refund" is not answered with a revenue figure.
+    tool: "returns_overview",
+    test: /\b(returns?|refunds?|refunded|returned|wapasi)\b/i,
+    args: (t) => ({ range: detectRange(t) }),
+  },
+  {
+    // Before the customer rules: "who is overdue" is a question about the whole book, and the
+    // customer rule would answer it by asking which customer.
+    tool: "receivables_aging",
+    test: /\b(overdue|past due|late (payment|payments|customers?)|aging|oldest (debt|balance)|who is late|delayed payments?)\b/i,
+    args: () => ({}),
+  },
+  {
+    // "Are sales better than last week" is a comparison, not a total. Checked before the sales
+    // rule; a question that names money, profit or purchases stays with its own tool.
+    tool: "sales_trend",
+    test: /\b(trend|trends|compare|compared|vs last|versus last|growth|going up|going down|best (day|month|seller)|busiest|top (products?|sellers?|selling)|best selling|sales (going|doing|performing)|how are sales)\b/i,
+    unless: /\b(profit|margin|expenses?|purchases?|money|cash|payable)\b/i,
+    args: (t) => ({ range: detectRange(t) }),
   },
   {
     tool: "branch_overview",
@@ -456,8 +537,8 @@ export async function askDeterministic(text, ctx) {
     return {
       model: "built-in",
       answer:
-        "I can answer from this shop's own records: today's sales, profit, purchases, money and expenses, customer credit, a sale's details, stock, branches, employees, suppliers and what you are allowed to do. Ask me one of those, or say which screen you are stuck on.",
-      speak: "I can answer from this shop's own records. Ask me about sales, profit, purchases, money, customer credit, stock, branches, employees, or supplier dues.",
+        "I can answer from this shop's own records: today's sales, how sales are moving, profit, purchases, returns, payments in and out, money and expenses, customer credit and who is overdue, a sale's details, stock and why it moved, branches, employees, a supplier's own account, and what you are allowed to do. Ask me one of those, or say which screen you are stuck on.",
+      speak: "I can answer from this shop's own records. Ask me about sales, profit, purchases, payments, customer credit, stock, branches, employees, or a supplier's account.",
       calls,
       sources: [],
       widgets: [],

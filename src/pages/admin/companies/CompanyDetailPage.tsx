@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { fetchPurchases, fetchSupplierPayments, type SupplierPaymentEntry } from "@/lib/db";
 import { exportText } from "@/lib/exportData";
 import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import type { Purchase } from "@/types";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { unitWord } from "@/lib/inventoryView";
@@ -45,7 +46,7 @@ import {
   X,
   MoreVertical,
   Printer,
-  Share2,
+  Share,
   ChevronRight,
   Search,
   Bell,
@@ -399,7 +400,7 @@ export default function CompanyDetailPage() {
                     onClick={() => { setMenuOpen(false); printStatement(); }}
                   />
                   <MenuItem
-                    icon={Share2}
+                    icon={Share}
                     label={t("supplierDetail.share")}
                     onClick={() => { setMenuOpen(false); void shareStatement(); }}
                   />
@@ -634,24 +635,12 @@ export default function CompanyDetailPage() {
           )
         ) : tab === "reminders" ? (
           <div className="flex flex-col gap-2">
-            {/* One row, read in two places: this tab and the payment-reminders book. The link
-                makes the pair visible instead of leaving each screen looking like the only
-                place the note exists (owner's request, 2026-10-31). */}
-            <div className="flex items-center justify-between gap-3 px-1">
-              <p className="text-11" style={{ color: "var(--text-secondary)" }}>
-                {t("paymentBook.title")}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/settings/hub/finance/reminders`)}
-                data-testid="supplier-reminders-open-book"
-                className="flex items-center gap-1 text-11 font-semibold shrink-0 active:opacity-70"
-                style={{ color: "var(--brand-dark)" }}
-              >
-                {t("paymentBook.openBook")}
-                <ChevronRight size={12} />
-              </button>
-            </div>
+            {/* The notes live here, beside the bill they are about. The separate reminder
+                book was removed: its door left this screen for a second list of the same
+                rows, which only made the supplier page look incomplete. */}
+            <p className="px-1 text-11" style={{ color: "var(--text-secondary)" }}>
+              {t("paymentBook.title")}
+            </p>
 
             {/* A note to the owner about money this supplier is owed, written where the bill is. */}
             {isOwner && (
@@ -895,7 +884,15 @@ function EditSupplierSheet({
           </div>
 
           <div>
-            <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</p>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</p>
+              <ContactPickButton
+                testId="company-detail-contact-pick"
+                onPick={(contact) =>
+                  contact.phone && setEdit({ ...edit, phone: digitsOnlyPhone(contact.phone) })
+                }
+              />
+            </div>
             <input {...phoneFieldProps()} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: digitsOnlyPhone(e.target.value) })}
               placeholder="03001234567" className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none" style={fieldStyle} />
           </div>

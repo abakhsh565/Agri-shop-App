@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import { usePickedLocation } from "@/lib/usePickedLocation";
+import { requestLocation } from "@/lib/appPermissions";
 import {
   GeoError,
   MIN_SEARCH_LENGTH,
@@ -84,7 +85,7 @@ export default function LocationField({ value, onChange, label, hint, disabled, 
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PickedPlace[]>([]);
   /** `idle` is "nothing asked yet", which is not the same as a search that found nothing. */
-  const [state, setState] = useState<"idle" | "searching" | "empty" | "unreachable" | "locating" | "outside">("idle");
+  const [state, setState] = useState<"idle" | "searching" | "empty" | "unreachable" | "locating" | "outside" | "denied">("idle");
   const searchSeq = useRef(0);
 
   // A place the page picker handed back. The form this field belongs to applies it here, so the
@@ -138,6 +139,15 @@ export default function LocationField({ value, onChange, label, hint, disabled, 
       return;
     }
     setState("locating");
+    // Ask through the registry first. A refused permission used to arrive at the same
+    // "unreachable" line as a dead connection, sending the person to check their network for a
+    // setting only Android can change. The registry asks once, remembers the answer, and the
+    // state below says whose turn it is.
+    const access = await requestLocation();
+    if (access !== "granted") {
+      setState("denied");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
@@ -300,7 +310,7 @@ export default function LocationField({ value, onChange, label, hint, disabled, 
       {hint && value && <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{hint}</p>}
 
       {!pagePicker && (
-        <Sheet open={open} title={t("location.sheetTitle")} onClose={close} closeButton>
+        <Sheet open={open} title={t("location.sheetTitle")} onClose={close}>
           <div className="flex flex-col gap-3 p-4">
             {/* A search box, not a location box: what is typed here is a QUESTION, and the answer
                 is a row below that carries a point. Nothing in this field is ever stored. */}
@@ -338,6 +348,11 @@ export default function LocationField({ value, onChange, label, hint, disabled, 
             {state === "unreachable" && (
               <p className="text-xs" style={{ color: "var(--error)" }} data-testid="location-unreachable">
                 {t("location.unreachable")}
+              </p>
+            )}
+            {state === "denied" && (
+              <p className="text-xs" style={{ color: "var(--error)" }} data-testid="location-denied">
+                {t("location.permissionDenied")}
               </p>
             )}
 

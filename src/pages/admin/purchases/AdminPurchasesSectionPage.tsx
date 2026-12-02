@@ -9,7 +9,7 @@ import {
   PackagePlus,
   Plus,
   ReceiptText,
-  Share2,
+  Share,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -353,7 +353,7 @@ export default function AdminPurchasesSectionPage() {
     },
     {
       id: "share",
-      icon: Share2,
+      icon: Share,
       title: t("sales.shareReport"),
       description: t("sales.shareReportHint"),
       onClick: () => {
@@ -512,7 +512,18 @@ export default function AdminPurchasesSectionPage() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={t("settings.menu.purchases")}
-        actions={menuActions}
+        groups={[
+          {
+            id: "screen",
+            title: t("sheetActions.groupScreen"),
+            actions: menuActions.filter((action) => action.id !== "export" && action.id !== "share"),
+          },
+          {
+            id: "data",
+            title: t("sheetActions.groupData"),
+            actions: menuActions.filter((action) => action.id === "export" || action.id === "share"),
+          },
+        ]}
       />
 
       <div className="px-4 pt-3 flex flex-col gap-3">

@@ -151,6 +151,15 @@ interface EmployeesState {
     createdBy?: string | null;
   }) => Promise<User>;
   setActive: (id: string, active: boolean, byUserId?: string | null) => Promise<void>;
+  /**
+   * Remove an employee from this business for good.
+   *
+   * The membership and its access rows are deleted by `remove_employee_v1`, so the person leaves
+   * the directory and the count with it. `accountErased` is false when the database kept the
+   * account row because sales or stock history still names them — the account is closed in that
+   * case, which is a different outcome the caller reports rather than a failure.
+   */
+  removePermanently: (id: string) => Promise<{ accountErased: boolean }>;
   updateAccess: (employeeId: string, input: {
     roleId?: string | null;
     permissions?: string[];
@@ -382,6 +391,15 @@ export const useEmployeesStore = create<EmployeesState>((set, get) => ({
       .eq("user_id", employeeId);
     if (!data) return [];
     return data.map((r: any) => r.permissions?.code).filter(Boolean);
+  },
+
+  removePermanently: async (id) => {
+    const { data, error } = await supabase.rpc("remove_employee_v1", {
+      payload: { employeeId: id },
+    });
+    if (error) throw new Error(error.message);
+    await get().load();
+    return { accountErased: data?.accountErased === true };
   },
 
   setActive: async (id, active, byUserId) => {

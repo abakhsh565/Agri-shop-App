@@ -5,7 +5,7 @@ import {
   Download,
   Package,
   RefreshCw,
-  Share2,
+  Share,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -222,7 +222,7 @@ export default function StockMovementHistoryPage() {
           },
           {
             id: "share",
-            icon: Share2,
+            icon: Share,
             title: t("sales.shareReport"),
             description: t("moves.shareHint"),
             onClick: () => { void shareMovements(); },

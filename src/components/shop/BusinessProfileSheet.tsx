@@ -187,7 +187,7 @@ export default function BusinessProfileSheet({
   const verifying = pending !== null;
 
   return (
-    <Sheet open title={label} onClose={onClose} closeButton={!verifying}>
+    <Sheet open title={label} onClose={onClose}>
       <div className="px-5 flex flex-col gap-4" data-testid={`business-field-sheet-${field}`}>
         {!verifying ? (
           <>

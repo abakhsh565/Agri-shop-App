@@ -83,7 +83,7 @@ function groupByTime(items: AppNotification[], now: Date): TimeGroup[] {
 export default function EmployeeNotificationsPage() {
   const navigate = useNavigate();
   const t = useT();
-  const { items, loading, ready, load, subscribe, markAllRead } = useNotificationStore();
+  const { items, loading, ready, load, subscribe, markAllRead, markOneRead } = useNotificationStore();
   const now = useCurrentTime();
 
   useEffect(() => {
@@ -152,8 +152,10 @@ export default function EmployeeNotificationsPage() {
                       key={n.id}
                       onClick={() => {
                         const route = notificationRoute(n);
+                        // ONE row was opened, so ONE row is read. Clearing the whole badge made
+                        // the unread count lie about the notices nobody had looked at.
+                        markOneRead(n.id);
                         if (route) navigate(route);
-                        markAllRead();
                       }}
                       style={{ opacity: n.read ? 0.6 : 1 }}
                       tile={

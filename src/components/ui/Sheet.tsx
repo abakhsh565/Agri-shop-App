@@ -12,11 +12,10 @@ interface SheetProps {
   title: string;
   onClose: () => void;
   /**
-   * Whether to draw the leading close button. **Default true; turn it off for any sheet that
-   * resolves in one tap** — a picker where tapping a row is the answer does not need a second
-   * way to say the same thing, and the scrim, the Escape key and the Android back button all
-   * still dismiss it. Sheets that collect several values, or hold content with no other exit
-   * (a video, an explanation), keep it: there the cross is the only visible way out.
+   * Whether to draw the leading close button. **Default false (owner's instruction,
+   * 2026-11-29): no bottom sheet in the app shows a cross icon.** The grabber, the scrim, the
+   * Escape key and the Android back button all still dismiss it, so a sheet that collects
+   * values keeps a visible Cancel/action where one is genuinely needed.
    */
   closeButton?: boolean;
   /** Optional single trailing icon action, as on the reference board. */
@@ -25,6 +24,8 @@ interface SheetProps {
   onAction?: () => void;
   children: ReactNode;
   maxHeight?: string;
+  /** A centred popup instead of the bottom sheet, for a short confirmation of state. */
+  centered?: boolean;
 }
 
 /**
@@ -45,12 +46,16 @@ export default function Sheet({
   open,
   title,
   onClose,
-  closeButton = true,
+  closeButton = false,
   actionIcon: ActionIcon,
   actionLabel,
   onAction,
   children,
-  maxHeight = "85vh",
+  // A sheet never becomes the screen: this reserves a strip of the page above it even on a
+  // short phone, and the body scrolls inside the cap. 85vh covered almost the whole phone and
+  // left no backdrop to tap.
+  maxHeight = "min(76dvh, calc(100dvh - 92px))",
+  centered = false,
 }: SheetProps) {
   const t = useT();
   const { mounted, leaving, finishExit } = usePresence(open, SHEET_MS);
@@ -68,20 +73,22 @@ export default function Sheet({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col justify-end ds-backdrop ${
-        leaving ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
-      }`}
+      // A floating card, not a wall: on any screen the sheet keeps a margin from the edges and caps
+      // its own width, so a tablet or a wide preview does not stretch one sheet across the page.
+      className={`fixed inset-0 z-50 flex flex-col ds-backdrop ${
+        centered ? "items-center justify-center p-6" : "justify-end px-4 pb-4"
+      } ${leaving ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"}`}
       onClick={leaving ? undefined : onClose}
     >
       <div
-        className={`ds-sheet w-full max-w-[480px] mx-auto flex flex-col ${
+        className={`ds-sheet w-full mx-auto flex flex-col ${centered ? "max-w-[380px]" : "max-w-[520px]"} rounded-[24px] ${
           leaving ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
         style={{ maxHeight }}
         onAnimationEnd={finishExit}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="ds-grabber" />
+        {!centered && <div className="ds-grabber" />}
 
         <div className="relative flex items-center justify-center px-16 pt-3 pb-2">
           {closeButton && (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mediaMime } from "@/lib/financeMedia";
 import { VOICE_BITS_PER_SECOND } from "@/lib/audioCompression";
+import { requestMicrophone } from "@/lib/appPermissions";
 
 /**
  * Recording a voice note for a finance entry.
@@ -103,6 +104,19 @@ export function useVoiceRecorder(): {
     }
     if (typeof MediaRecorder === "undefined") {
       setError(ERR_UNSUPPORTED);
+      return false;
+    }
+
+    // Ask through the one permission registry first, so a refusal is reported as a refusal and
+    // an already-granted microphone is not asked about again. On the phone the OS remembers the
+    // answer; the recorder's own `getUserMedia` below then has nothing left to prompt for.
+    const allowed = await requestMicrophone();
+    if (allowed === "unsupported") {
+      setError(ERR_UNSUPPORTED);
+      return false;
+    }
+    if (allowed === "denied") {
+      setError(ERR_DENIED);
       return false;
     }
 

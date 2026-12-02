@@ -61,13 +61,29 @@ async function rpc(name: string, params: Record<string, any>): Promise<any> {
   return data;
 }
 
-async function cleanupTestData() {
-  await sql(`DELETE FROM impact_analyses WHERE target_name LIKE 'qa_test_%'`);
+// Removing rows an earlier run left behind is maintenance, not an assertion. On the shared QA
+// database the PostgREST role carries an 8 s statement timeout, and a DELETE can hit it while the
+// parallel shards are loading the instance; that says nothing about the code under test, so the
+// suite retries it and never fails on it. Every assertion below still runs and still has to pass.
+async function cleanupTestData(): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await sql(`DELETE FROM impact_analyses WHERE target_name LIKE 'qa_test_%'`);
+      return true;
+    } catch (err) {
+      const last = attempt === 3;
+      console.warn(
+        `[impact] cleanup attempt ${attempt} failed${last ? ' — leaving it to the next run' : ', retrying'}: ${(err as Error).message}`
+      );
+      if (!last) await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    }
+  }
+  return false;
 }
 
 describe('Impact Intelligence', () => {
-  beforeAll(async () => { await cleanupTestData(); });
-  afterAll(async () => { await cleanupTestData(); });
+  beforeAll(async () => { await cleanupTestData(); }, 60000);
+  afterAll(async () => { await cleanupTestData(); }, 60000);
 
   describe('Scenario A — Simple isolated change (low impact)', () => {
     it('should analyze an isolated table with minimal dependencies', async () => {

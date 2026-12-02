@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowDown,
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   CheckCheck,
   ChevronRight,
   Clock,
+  AlertCircle,
   ImagePlus,
   X,
   MapPin,
@@ -17,18 +18,23 @@ import {
   Wallet,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
+import FarmerCustomerBanner from "@/components/people/FarmerCustomerBanner";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
-import SelectSheet from "@/components/ui/SelectSheet";
+import DateField from "@/components/ui/DateField";
+import TimeField from "@/components/ui/TimeField";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import LogoTile from "@/components/ui/LogoTile";
 import { useT, tNow, type TranslateFn } from "@/lib/i18n";
+import { pkToday } from "@/lib/pkDate";
 import { useChatViewport } from "@/hooks/useChatViewport";
 import { useShellBase } from "@/lib/useShellBase";
 import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/formatters";
 import { whatsappShareUrl } from "@/lib/appInvite";
+import { checkFarmerRegistration, fetchFarmerCustomerLink } from "@/lib/customerFarmer";
+import { playChatSendSound } from "@/lib/chatSound";
 import { PhotoMessage, VoiceNote } from "@/components/chat/MessageMedia";
 import { prepareChatImage } from "@/lib/chatMedia";
 import { VoiceRecorder } from "@/components/chat/VoiceRecorder";
@@ -72,6 +78,19 @@ export default function FarmerThreadPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const askParam = params.get("ask");
+  const location = useLocation();
+  /**
+   * What the officer screen hands back: the person it chose, plus the answers that were typed in
+   * the sheet before stepping out to choose. Read once — it belongs to the visit this thread was
+   * returned to, not to every sheet opened afterwards.
+   */
+  const returnDraftRef = useRef(
+    (
+      location.state as
+        | { visitDraft?: { officerId: string; day: string; clock: string; note: string } }
+        | null
+    )?.visitDraft ?? null,
+  );
 
   const thread = useFarmerMessagesStore((s) => s.thread);
   const loading = useFarmerMessagesStore((s) => s.threadLoading);
@@ -89,6 +108,27 @@ export default function FarmerThreadPage() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // A send waits on the farmer registry; saying so is better than looking frozen or shouting an
+  // error before the answer exists.
+  const [undeliveredIds, setUndeliveredIds] = useState<Set<string>>(() => new Set());
+  // On screen before the server answers: a chat that waits looks broken.
+  const [ghost, setGhost] = useState<{ id: string; body: string; at: string; failed: boolean } | null>(null);
+  // The customer record this farmer is linked to, so the header name leads to the one person screen.
+  const [linkedCustomerId, setLinkedCustomerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchFarmerCustomerLink(farmerId)
+      .then((link) => {
+        if (active) setLinkedCustomerId(link.customer?.id ?? null);
+      })
+      .catch(() => {
+        if (active) setLinkedCustomerId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [farmerId]);
   // Voice: pressing the mic mounts the recorder pill, which owns the microphone, the wave, the
   // timer and the clip preview. The screen only decides when it lives and where the clip goes.
   // The bar takes the composer over while a note is being recorded; the field steps aside.
@@ -106,11 +146,14 @@ export default function FarmerThreadPage() {
   const [offerTotal, setOfferTotal] = useState("");
   const [offerDue, setOfferDue] = useState("");
   const [offerNote, setOfferNote] = useState("");
-  const [visitAt, setVisitAt] = useState("");
+  // The day and the clock are two answers, so the sheet asks them as two fields: the app's own
+  // calendar for the day, and a time beside it. A native `datetime-local` showed the raw
+  // "mm/dd/yyyy --:--" of the platform, in the platform's language, inside a designed sheet.
+  const [visitDay, setVisitDay] = useState("");
+  const [visitClock, setVisitClock] = useState("");
   const [visitNote, setVisitNote] = useState("");
   const [officerId, setOfficerId] = useState("");
   const [officers, setOfficers] = useState<AssignableOfficer[]>([]);
-  const [officerPickerOpen, setOfficerPickerOpen] = useState(false);
   const [editingVisit, setEditingVisit] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -153,9 +196,21 @@ export default function FarmerThreadPage() {
     } else {
       const visit = current.visits.find((v) => v.id === openAsk.id);
       if (!visit) return;
-      setOfficerId(visit.assigned_to ?? "");
-      setVisitAt(visit.scheduled_for ? visit.scheduled_for.slice(0, 16) : "");
-      setVisitNote(visit.owner_note ?? "");
+      const draft = returnDraftRef.current;
+      if (draft) {
+        // Coming back from the officer screen: its choice and the answers that were already typed
+        // win over the saved record, so the sheet resumes exactly where the owner left it.
+        setOfficerId(draft.officerId);
+        setVisitDay(draft.day);
+        setVisitClock(draft.clock);
+        setVisitNote(draft.note);
+        returnDraftRef.current = null;
+      } else {
+        setOfficerId(visit.assigned_to ?? "");
+        setVisitDay(visit.scheduled_for ? visit.scheduled_for.slice(0, 10) : "");
+        setVisitClock(visit.scheduled_for ? visit.scheduled_for.slice(11, 16) : "");
+        setVisitNote(visit.owner_note ?? "");
+      }
     }
     setEditingVisit(false);
     // Keyed on the farmer's id, not the thread object: a live refresh replaces that object every
@@ -169,11 +224,31 @@ export default function FarmerThreadPage() {
       .catch(() => setOfficers([]));
   }, [openAsk, officers.length, listOfficers]);
 
-  // A conversation is live. While this screen is open and visible, re-read the thread so a farmer
-  // answering from his app arrives without the owner pulling to refresh — the other half of
-  // "seamless" is that the shop does not have to ask. Twelve seconds keeps polling cheap on a
-  // rural connection, and the same call advances the read watermark, so an open chat never
-  // accumulates unread.
+  // A conversation is live. The database broadcasts a message, a credit move and a visit move to
+  // this branch's channel in the same transaction that writes it (0339), so a farmer answering
+  // from his app appears in well under a second instead of on the next refresh. The poll below is
+  // now only the fallback for a channel that could not be opened — a rural connection that drops
+  // its socket still converges without the owner doing anything.
+  const shopId = current?.shop?.id ?? "";
+  useEffect(() => {
+    if (!shopId) return;
+    let stop: (() => Promise<void>) | null = null;
+    void useFarmerMessagesStore
+      .getState()
+      .subscribeShop(shopId, () => {
+        void loadThread(farmerId, { markRead: document.visibilityState === "visible" }).catch(
+          () => undefined,
+        );
+      })
+      .then((close) => {
+        stop = close;
+      });
+    return () => {
+      // Leave the channel with the screen; a closed conversation has nothing to listen to.
+      void stop?.();
+    };
+  }, [shopId, farmerId, loadThread]);
+
   useEffect(() => {
     if (!farmerId) return;
     const id = window.setInterval(() => {
@@ -221,6 +296,9 @@ export default function FarmerThreadPage() {
   function closeAsk() {
     setOpenAsk(null);
     setEditingVisit(false);
+    // A refusal belongs to the sheet that showed it. Opened again, a fresh sheet must not greet
+    // the owner with the previous attempt's error.
+    setError("");
     if (askParam) setParams({}, { replace: true });
   }
 
@@ -297,20 +375,35 @@ export default function FarmerThreadPage() {
   async function submitMessage() {
     const text = draft.trim();
     if (!text || busy || !current) return;
+    const farmer = current.farmer;
     setBusy(true);
     setError("");
+    setDraft("");
+    // Shown at once, with one tick; the farmer registry answers a moment later.
+    setGhost({ id: `pending-${Date.now()}`, body: text, at: new Date().toISOString(), failed: false });
+    playChatSendSound();
+    atBottomRef.current = true;
     try {
-      if (current.farmer.app_ready) {
-        await send(farmerId, text, "app");
-      } else {
-        // Opened synchronously, before the await: a window opened afterwards is popup-blocked.
-        window.open(whatsappShareUrl(current.farmer.phone, text), "_blank", "noopener");
-        await send(farmerId, text, "whatsapp");
+      /*
+       * This chat is a Farmer App channel: a number the app does not know cannot receive anything,
+       * and the send never falls back to opening WhatsApp. The answer is retried, because one empty
+       * reply is not proof, and a "no" turns the bubble already on screen into the error.
+       */
+      let check = await checkFarmerRegistration(farmer.phone);
+      for (let attempt = 1; attempt < 3 && !(check.registered && check.app_ready); attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        check = await checkFarmerRegistration(farmer.phone);
       }
-      setDraft("");
-      atBottomRef.current = true;
+      if (!check.registered || !check.app_ready) {
+        setGhost((g) => (g ? { ...g, failed: true } : g));
+        setError(t("chat.notDeliveredReason", { name: farmer.name }));
+        return;
+      }
+      await send(farmerId, text, "app");
       await loadThread(farmerId);
+      setGhost(null);
     } catch {
+      setGhost((g) => (g ? { ...g, failed: true } : g));
       setError(t("messages.actionFailed"));
     } finally {
       setBusy(false);
@@ -367,7 +460,8 @@ export default function FarmerThreadPage() {
 
   async function submitVisit() {
     if (!openVisit) return;
-    if (!officerId || !visitAt) {
+    const when = visitDay && visitClock ? `${visitDay}T${visitClock}` : "";
+    if (!officerId || !when) {
       setError(t("messages.officerAndTimeRequired"));
       return;
     }
@@ -377,7 +471,7 @@ export default function FarmerThreadPage() {
       await scheduleVisit({
         visitId: openVisit.id,
         employeeId: officerId,
-        scheduledFor: new Date(visitAt).toISOString(),
+        scheduledFor: new Date(when).toISOString(),
         note: visitNote || null,
       });
       await loadThread(farmerId);
@@ -479,13 +573,15 @@ export default function FarmerThreadPage() {
         </button>
         <button
           type="button"
-          onClick={() =>
-            navigate(`${base}/messages/${farmerId}/profile`, {
-              // The profile's arrow comes back here, not to the list: a conversation and its
-              // contact card are one visit, and the list is behind both of them.
-              state: { from: `${base}/messages/${farmerId}` },
-            })
-          }
+          onClick={() => {
+            // One person, one screen: a linked farmer opens the customer record. Before that, the
+            // short contact page is all there is — who he is, and the action that connects him.
+            navigate(
+              linkedCustomerId
+                ? `${base}/customers/${linkedCustomerId}`
+                : `${base}/messages/${farmerId}/profile`,
+            );
+          }}
           aria-label={t("messages.openProfileAria", { name: farmer.name })}
           className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
           data-testid="farmer-open-profile"
@@ -518,6 +614,14 @@ export default function FarmerThreadPage() {
           <Phone size={18} strokeWidth={1.5} />
         </button>
       </div>
+
+      {/* A farmer who is not in the customer book yet: the conversation itself offers to add
+          him, which is where the owner meets him first. */}
+      <FarmerCustomerBanner
+        farmerId={farmerId}
+        farmerName={farmer.name}
+        farmerPhone={farmer.phone}
+      />
 
       {/* The conversation. The quiet dotted ground is the messenger convention; the bubbles are
           the app's own tones, so it belongs to this product rather than imitating another. */}
@@ -561,6 +665,7 @@ export default function FarmerThreadPage() {
                     key={entry.message.id}
                     message={entry.message}
                     file={media[entry.message.id]}
+                    undelivered={undeliveredIds.has(entry.message.id)}
                   />
                 );
               if (entry.kind === "credit") {
@@ -582,6 +687,19 @@ export default function FarmerThreadPage() {
             })}
           </div>
         ))}
+        {ghost && (
+          <MessageBubble
+            message={{
+              id: ghost.id,
+              body: ghost.body,
+              created_at: ghost.at,
+              direction: "owner",
+              channel: "app",
+              delivered_to_app_at: null,
+            } as unknown as FarmerMessage}
+            undelivered={ghost.failed}
+          />
+        )}
       </div>
 
         {/* Reading back through the history: one tap returns to the newest message. */}
@@ -657,11 +775,11 @@ export default function FarmerThreadPage() {
             </span>
           </button>
         )}
-        {error && (
+        {error ? (
           <p className="text-11 pb-1" style={{ color: "var(--error)" }}>
             {error}
           </p>
-        )}
+        ) : null}
         <div className="flex items-end gap-2">
           {!voiceActive && (
             <>
@@ -739,9 +857,7 @@ export default function FarmerThreadPage() {
           )}
         </div>
         
-        <p className="text-10 mt-1.5 text-center" style={{ color: "var(--text-tertiary)" }}>
-          {farmer.app_ready ? t("messages.sendHintApp") : t("messages.sendHintWhatsapp")}
-        </p>
+
       </div>
 
       <Sheet
@@ -759,6 +875,23 @@ export default function FarmerThreadPage() {
                 {formatCurrency(openCredit.requested_amount ?? 0)}
               </span>
               {openCredit.requested_note && <span className="text-12">{openCredit.requested_note}</span>}
+              {openCredit.request_lines && openCredit.request_lines.length > 0 && (
+                <span className="flex flex-col gap-0.5 pt-1">
+                  {openCredit.request_lines.map((line, index) => (
+                    <span key={index} className="flex items-center justify-between gap-3 text-12">
+                      <span className="truncate">
+                        {line.name ?? t("messages.creditRequest")}
+                        {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
+                      </span>
+                      {line.price != null && (
+                        <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                          {formatCurrency(line.price)}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
               <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
                 {formatDateTime(openCredit.created_at)}
               </span>
@@ -805,42 +938,118 @@ export default function FarmerThreadPage() {
 
         {openVisit && (
           <div className="px-4 pb-6 flex flex-col gap-3">
-            <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-1" style={{ background: "var(--tone-sunken)" }}>
-              <span className="text-14 font-semibold">{openVisit.purpose}</span>
-              {openVisit.preferred_window && (
-                <span className="inline-flex items-center gap-1.5 text-12" style={{ color: "var(--text-secondary)" }}>
-                  <Clock size={13} strokeWidth={1.5} />
-                  {openVisit.preferred_window}
-                </span>
-              )}
-              <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
-                {formatDateTime(openVisit.created_at)}
-              </span>
+            {/* The ask, as one card: whose visit this is, what it is for, and the window the
+                farmer asked for. Everything the owner needs to decide sits above the fields. */}
+            <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={{ background: "var(--tone-sunken)" }}>
+              <div className="flex items-center gap-2.5">
+                <LogoTile name={farmer.name} size={34} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-13 font-semibold truncate">{farmer.name}</p>
+                  <p className="text-11 truncate" style={{ color: "var(--text-secondary)" }}>
+                    {[farmer.village, farmer.phone].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <StatusPill status={openVisit.status} />
+              </div>
+              <p className="text-15 font-semibold">{openVisit.purpose}</p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-11" style={{ color: "var(--text-secondary)" }}>
+                {openVisit.preferred_window && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock size={12} strokeWidth={1.5} />
+                    {openVisit.preferred_window}
+                  </span>
+                )}
+                <span style={{ color: "var(--text-tertiary)" }}>{formatDateTime(openVisit.created_at)}</span>
+              </div>
             </div>
 
             {visitNeedsAssignment(openVisit, editingVisit) ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setOfficerPickerOpen(true)}
-                  className="ds-field text-start px-4 h-12 text-13"
-                  style={{
-                    background: "var(--field-bg)",
-                    border: "1px solid var(--field-border)",
-                    borderRadius: "var(--radius-field)",
-                    color: officerId ? "var(--text-primary)" : "var(--text-tertiary)",
-                  }}
-                  data-testid="request-pick-officer"
-                >
-                  {officers.find((o) => o.user_id === officerId)?.name ?? t("messages.pickOfficer")}
-                </button>
-                <Input
-                  label={t("messages.visitTime")}
-                  type="datetime-local"
-                  value={visitAt}
-                  onChange={(e) => setVisitAt(e.target.value)}
-                />
+                {/* Who goes. A labelled field like the two under it, with a chevron: the old
+                    unlabelled pill read as a disabled input, so nobody knew it could be tapped. */}
+                <div className="flex flex-col gap-2">
+                  <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                    {t("messages.assignOfficer")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`${base}/messages/${farmerId}/visit-officer/${openVisit.id}`, {
+                        state: {
+                          returnTo: `${base}/messages/${farmerId}?ask=visit:${openVisit.id}`,
+                          draft: { officerId, day: visitDay, clock: visitClock, note: visitNote },
+                        },
+                      })
+                    }
+                    className="w-full h-12 rounded-[var(--radius-field)] border px-3 flex items-center gap-2.5 text-start active:opacity-70"
+                    style={{
+                      background: "var(--field-bg)",
+                      borderColor: "var(--field-border)",
+                      color: officerId ? "var(--text-primary)" : "var(--text-tertiary)",
+                    }}
+                    data-testid="request-pick-officer"
+                  >
+                    <span
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+                    >
+                      <UserRound size={14} strokeWidth={1.5} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-13">
+                      {officers.find((o) => o.user_id === officerId)?.name ?? t("messages.pickOfficer")}
+                    </span>
+                    <ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-tertiary)" }} />
+                  </button>
+                  <p className="text-10 inline-flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
+                    <MapPin size={11} strokeWidth={1.5} />
+                    {t("messages.officerGetsAddress")}
+                  </p>
+                </div>
+
+                {/* When. Day on the app's calendar, time in the field beside it. */}
+                <div className="flex items-end gap-2">
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                      {t("messages.visitDay")}
+                    </span>
+                    <DateField
+                      value={visitDay}
+                      min={pkToday()}
+                      onChange={(next) => {
+                        setVisitDay(next);
+                        setError("");
+                      }}
+                      title={t("messages.visitDay")}
+                      ariaLabel={t("messages.visitDay")}
+                      testId="request-visit-day"
+                      className="w-full h-12 rounded-[var(--radius-field)] border border-[var(--field-border)] px-3 flex items-center justify-between gap-2 text-13 text-start active:opacity-70"
+                    />
+                  </div>
+                  <div className="w-[122px] shrink-0 flex flex-col gap-2">
+                    <span className="text-11 font-semibold tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                      {t("messages.visitClock")}
+                    </span>
+                    <TimeField
+                      value={visitClock}
+                      onChange={(next) => {
+                        setVisitClock(next);
+                        setError("");
+                      }}
+                      title={t("messages.visitClock")}
+                      ariaLabel={t("messages.visitClock")}
+                      testId="request-visit-time"
+                      className="w-full h-12 rounded-[var(--radius-field)] border border-[var(--field-border)] px-3 flex items-center justify-between gap-2 text-13 text-start active:opacity-70"
+                    />
+                  </div>
+                </div>
+
                 <Input label={t("messages.note")} value={visitNote} onChange={(e) => setVisitNote(e.target.value)} />
+
+                {error && (
+                  <p className="text-11" style={{ color: "var(--error)" }} data-testid="visit-error">
+                    {error}
+                  </p>
+                )}
                 <Button fullWidth loading={busy} onClick={() => void submitVisit()} testId="request-schedule-visit">
                   {t("messages.scheduleVisit")}
                 </Button>
@@ -852,16 +1061,40 @@ export default function FarmerThreadPage() {
               </>
             ) : (
               <>
-                <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-2" style={{ background: "var(--tone-card)" }}>
-                  <span className="inline-flex items-center gap-1.5 text-13">
-                    <UserRound size={14} strokeWidth={1.5} />
-                    {openVisit.assigned_name ?? t("messages.notAssigned")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-13">
-                    <CalendarClock size={14} strokeWidth={1.5} />
-                    {openVisit.scheduled_for ? formatDateTime(openVisit.scheduled_for) : t("messages.notScheduled")}
-                  </span>
-                  {openVisit.owner_note && <span className="text-12">{openVisit.owner_note}</span>}
+                {/* Once scheduled, the sheet states the plan as a settled card: who and when, at
+                    a glance, before any action that moves it forward. */}
+                <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={{ background: "var(--tone-card)" }}>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
+                    >
+                      <UserRound size={15} strokeWidth={1.5} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-10" style={{ color: "var(--text-tertiary)" }}>{t("messages.pickOfficer")}</p>
+                      <p className="text-13 font-semibold truncate">{openVisit.assigned_name ?? t("messages.notAssigned")}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
+                    >
+                      <CalendarClock size={15} strokeWidth={1.5} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-10" style={{ color: "var(--text-tertiary)" }}>{t("messages.visitTime")}</p>
+                      <p className="text-13 font-semibold">
+                        {openVisit.scheduled_for ? formatDateTime(openVisit.scheduled_for) : t("messages.notScheduled")}
+                      </p>
+                    </div>
+                  </div>
+                  {openVisit.owner_note && (
+                    <p className="text-12 pt-3" style={{ borderTop: "1px solid var(--divider)" }}>
+                      {openVisit.owner_note}
+                    </p>
+                  )}
                 </div>
 
                 {openVisit.status === "scheduled" && (
@@ -892,37 +1125,40 @@ export default function FarmerThreadPage() {
               </>
             )}
 
+            {/* History as a rail: one dot per event, coloured by what happened, so the state of
+                the visit is read down the line rather than from a row of identical ticks. The
+                line stops at the newest event — a request is not a finished checklist. */}
             {openVisit.timeline.length > 0 && (
-              <div className="flex flex-col gap-2 pt-2" style={{ borderTop: "1px solid var(--hairline)" }}>
+              <div className="flex flex-col gap-3 pt-3" style={{ borderTop: "1px solid var(--hairline)" }}>
                 <span className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("messages.timeline")}
                 </span>
-                {openVisit.timeline.map((event, i) => (
-                  <div key={`${event.created_at}-${i}`} className="flex items-start gap-2">
-                    <span
-                      className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full"
-                      style={{ background: "var(--muted)", color: "var(--text-secondary)" }}
-                    >
-                      <Check size={10} strokeWidth={2} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-12">
-                        {t(`messages.actor_${event.actor}`)} · {t(`messages.statusKey_${event.status}`)}
-                      </span>
-                      {event.note && <span className="block text-11">{event.note}</span>}
-                      <span className="block text-10" style={{ color: "var(--text-tertiary)" }}>
-                        {formatDateTime(event.created_at)}
-                      </span>
-                    </span>
-                  </div>
-                ))}
+                <ol className="flex flex-col" data-testid="visit-timeline">
+                  {openVisit.timeline.map((event, i) => {
+                    const last = i === openVisit.timeline.length - 1;
+                    return (
+                      <li key={`${event.created_at}-${i}`} className="flex gap-2.5">
+                        <span className="flex flex-col items-center pt-[5px]" aria-hidden="true">
+                          <span className="size-2 rounded-full shrink-0" style={{ background: visitStatusDot(event.status) }} />
+                          {!last && <span className="w-px flex-1 my-1" style={{ background: "var(--divider)" }} />}
+                        </span>
+                        <div className={`min-w-0 flex-1 ${last ? "" : "pb-3"}`}>
+                          <p className="text-12">
+                            <span className="font-semibold">{t(`messages.actor_${event.actor}`)}</span>
+                            {" · "}
+                            {t(`messages.statusKey_${event.status}`)}
+                          </p>
+                          {event.note && <p className="text-11 mt-0.5">{event.note}</p>}
+                          <p className="text-10 mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                            {formatDateTime(event.created_at)}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             )}
-
-            <p className="text-10 inline-flex items-center gap-1" style={{ color: "var(--text-tertiary)" }}>
-              <MapPin size={11} strokeWidth={1.5} />
-              {t("messages.officerGetsAddress")}
-            </p>
           </div>
         )}
 
@@ -958,19 +1194,6 @@ export default function FarmerThreadPage() {
           )}
         </Sheet>
 
-        <SelectSheet
-          open={officerPickerOpen}
-          title={t("messages.pickOfficer")}
-          options={officers.map((o) => ({ value: o.user_id, label: o.name, sub: o.role }))}
-          selected={officerId}
-          searchable
-          emptyLabel={t("messages.noOfficers")}
-          onSelect={(value) => {
-            setOfficerId(value);
-            setOfficerPickerOpen(false);
-          }}
-          onClose={() => setOfficerPickerOpen(false)}
-        />
       </Sheet>
     </div>
   );
@@ -980,9 +1203,12 @@ export default function FarmerThreadPage() {
 function MessageBubble({
   message,
   file,
+  undelivered = false,
 }: {
   message: FarmerMessage;
   file?: { kind: "voice" | "image"; duration_ms: number | null };
+  /** The registry said this number has no Farmer App account: the tick becomes the error. */
+  undelivered?: boolean;
 }) {
   const t = useT();
   const mine = message.direction === "owner";
@@ -991,29 +1217,13 @@ function MessageBubble({
       <div
         className="relative max-w-[82%] px-3 py-2"
         style={{
-          background: mine ? "var(--brand-tint)" : "var(--tone-card)",
+          background: mine ? "var(--chat-mine)" : "var(--tone-card)",
           color: "var(--text-primary)",
+          // The reference shape: one fully rounded body. The tail is drawn behind it, below the
+          // corner, so the outline stays a single continuous shape instead of a patch on the side.
           borderRadius: 16,
-          borderStartStartRadius: mine ? 16 : 4,
-          borderStartEndRadius: mine ? 4 : 16,
         }}
       >
-        {/* The tail: a rotated square sitting on the sender's own corner, clipped by the row. */}
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            top: 0,
-            insetInlineStart: mine ? undefined : -3,
-            insetInlineEnd: mine ? -3 : undefined,
-            width: 10,
-            height: 10,
-            background: mine ? "var(--brand-tint)" : "var(--tone-card)",
-            transform: "rotate(45deg)",
-            borderStartStartRadius: 2,
-            pointerEvents: "none",
-          }}
-        />
         {file?.kind === "voice" ? (
           <VoiceNote messageId={message.id} durationMs={file.duration_ms} mine={mine} />
         ) : file?.kind === "image" ? (
@@ -1026,7 +1236,12 @@ function MessageBubble({
           {mine && message.channel === "whatsapp" && <span>{t("messages.viaWhatsapp")}</span>}
           <span>{formatTime(message.created_at)}</span>
           {mine &&
-            (message.delivered_to_app_at ? (
+            (undelivered ? (
+              <>
+                <span style={{ color: "var(--error)" }}>{t("chat.notOnApp")}</span>
+                <AlertCircle size={12} style={{ color: "var(--error)" }} />
+              </>
+            ) : message.delivered_to_app_at ? (
               <CheckCheck size={12} style={{ color: "var(--brand-dark)" }} />
             ) : (
               <Check size={12} />
@@ -1064,6 +1279,28 @@ function CreditCard({ request, onOpen }: { request: CreditRequest; onOpen: () =>
           <StatusPill status={request.status} />
         </span>
         <span className="text-20 font-semibold tabular-nums">{formatCurrency(amount)}</span>
+        {request.request_lines && request.request_lines.length > 0 && (
+          <span className="flex flex-col gap-0.5">
+            {request.request_lines.slice(0, 3).map((line, index) => (
+              <span key={index} className="flex items-center justify-between gap-3 text-12">
+                <span className="truncate">
+                  {line.name ?? t("messages.creditRequest")}
+                  {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
+                </span>
+                {line.price != null && (
+                  <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                    {formatCurrency(line.price)}
+                  </span>
+                )}
+              </span>
+            ))}
+            {request.request_lines.length > 3 && (
+              <span className="text-11" style={{ color: "var(--text-tertiary)" }}>
+                +{request.request_lines.length - 3} {t("messages.moreProducts")}
+              </span>
+            )}
+          </span>
+        )}
         {request.requested_note && <span className="text-12">{request.requested_note}</span>}
         {request.offer_total != null && request.requested_amount != null && (
           <span className="text-11" style={{ color: "var(--text-secondary)" }}>
@@ -1155,6 +1392,15 @@ function StatusPill({ status }: { status: string }) {
 
 function visitNeedsAssignment(visit: VisitRequest, editing: boolean): boolean {
   return visit.status === "requested" || (visit.status === "scheduled" && editing);
+}
+
+/** The colour of one point on the visit's rail: what happened, not just that something did. */
+function visitStatusDot(status: string): string {
+  if (status === "requested") return "var(--warning-border)";
+  if (status === "scheduled") return "var(--brand-dark)";
+  if (status === "in_progress") return "var(--brand)";
+  if (status === "completed") return "var(--success)";
+  return "var(--text-tertiary)";
 }
 
 function dayKey(iso: string): string {

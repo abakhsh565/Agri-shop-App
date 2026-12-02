@@ -24,7 +24,7 @@ import { useT } from "@/lib/i18n";
 import { branchContextLabel } from "@/lib/branchContext";
 import { canSeeDashboard } from "@/lib/tenantContext";
 import { branchIdentity } from "@/lib/branchKind";
-import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, MessageCircle, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { useCartStore } from "@/stores/cartStore";
@@ -33,6 +33,7 @@ import ListRow from "@/components/ui/ListRow";
 import QuickAlertsPanel, { type QuickAlertItem } from "@/components/dashboard/QuickAlertsPanel";
 import MoreWithHisabPay from "@/components/dashboard/MoreWithHisabPay";
 import { getCreditRequestsDB, type LocalCreditRequest } from "@/lib/localGroupRegistry";
+import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
 import { latestRedCreditOverride, nextHarvestWindow, pkDayStartISO } from "@/lib/quickAlerts";
 
 /** Map admin notification kind + entity_id → the specific detail page, not a list */
@@ -47,6 +48,16 @@ function adminNotifRoute(n: AppNotification): string | null {
       case "low_stock": return "/admin/products/" + n.entity_id; // low-stock product detail
       case "stock_adjust": return "/admin/products";
       case "payment": return "/admin/payments"; // no individual payment detail
+      // A farmer's ask is answered in the conversation it came from. The bell used to have no
+      // route for these at all, so tapping one closed the panel and left the owner on Home with
+      // no idea which conversation had asked.
+      case "farmer_message":
+      case "farmer_credit":
+      case "farmer_visit":
+      case "farmer_accepted":
+      case "farmer_declined":
+      case "farmer_joined":
+        return "/admin/messages/" + n.entity_id;
       default: return null;
     }
   }
@@ -58,6 +69,12 @@ function adminNotifRoute(n: AppNotification): string | null {
     case "purchase": return "/admin/purchases";
     case "low_stock": case "stock_adjust": return "/admin/products";
     case "employee": return "/admin/employees";
+    // Alerts are about a book rather than one record; each opens the screen that acts on it.
+    case "payment_reminder": return "/admin/alerts/reminders";
+    case "credit_request": return "/admin/customers/credit-requests";
+    case "farmer_message": case "farmer_credit": case "farmer_visit":
+    case "farmer_accepted": case "farmer_declined": case "farmer_joined":
+      return "/admin/messages";
     default: return null;
   }
 }
@@ -94,6 +111,12 @@ export default function AdminDashboardPage() {
   // opens a screen; both sides are reachable from Home now, not just the customer one.
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const { items: allNotifications, load, subscribe, markAllRead, markManyRead, markOneRead, ready: notificationsReady } = useNotificationStore();
+  // A farmer writing or asking for credit is a message, not a business event, so it belongs on
+  // the message icon's badge. The list is loaded here as well as on Messages so the number on
+  // Home is the number the owner would see after tapping it.
+  const farmerThreads = useFarmerMessagesStore((s) => s.threads);
+  const loadFarmerThreads = useFarmerMessagesStore((s) => s.loadThreads);
+  const unreadMessages = farmerThreads.reduce((sum, row) => sum + (row.unread_count ?? 0), 0);
   const mockSales = useSalesStore((s) => s.sales);
   const mockProducts = useProductsStore((s) => s.products);
   const mockCompanies = useCompaniesStore((s) => s.companies);
@@ -169,6 +192,14 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (!branchesLoaded) void loadBranches();
   }, [branchesLoaded, loadBranches]);
+
+  // Badge counts, not the inbox itself: the thread list is read once here and re-read by the
+  // Messages screen when it opens.
+  const activeShopIdForMessages = useShopStore((s) => s.activeShopId);
+  useEffect(() => {
+    if (!activeShopIdForMessages) return;
+    void loadFarmerThreads("").catch(() => undefined);
+  }, [activeShopIdForMessages, loadFarmerThreads]);
 
   /**
    * Home reads ONE branch.
@@ -640,6 +671,26 @@ export default function AdminDashboardPage() {
               </span>
             )}
           </button>
+                    {/* Messages sit beside the bell: the bell is what the app did, the message icon is what
+              the people on the other side said. Opened from here instead of through More, because
+              an unread message is the one thing an owner should not have to go looking for. */}
+          <button
+            onClick={() => navigate("/admin/messages")}
+            aria-label={t("admin.messages")}
+            data-testid="home-messages"
+            className="flex items-center justify-center rounded-full size-9 relative transition-colors active:opacity-60"
+            style={{ background: "var(--surface-2)" }}
+          >
+            <MessageCircle size={16} style={{ color: "var(--text-primary)" }} />
+            {unreadMessages > 0 && (
+              <span
+                className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]"
+                data-testid="home-messages-badge"
+              >
+                {unreadMessages > 99 ? "99+" : unreadMessages}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setShowNotifs((v) => !v)}
             aria-label={t("common.notifications")}
@@ -704,15 +755,18 @@ export default function AdminDashboardPage() {
 
             {/* Scrollable list */}
             <div className="overflow-y-auto flex-1" style={{ maxHeight: "310px" }}>
-              {notificationsReady && notifications.filter(n => !n.read).length === 0 ? (
+              {notificationsReady && notifications.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-13" style={{ color: "var(--text-secondary)" }}>{t("dashboard.noNotifications") || "No notifications yet"}</p>
                 </div>
               ) : (
                 (() => {
-                  /* Show only unread notifications, grouped by time, max 5 */
-                  const unreadNotifs = notifications.filter(n => !n.read).slice(0, 5);
-                  if (unreadNotifs.length === 0) return null;
+                  /* Every recent notification, not only the unread ones. Showing just the unread
+                     rows made a notification vanish the moment it was read, so an owner who
+                     tapped one and came back found the list shorter instead of the row marked as
+                     seen. Read rows stay, dimmed, and the full screen keeps the whole history. */
+                  const recentNotifs = notifications.slice(0, 6);
+                  if (recentNotifs.length === 0) return null;
                   const now = new Date();
                   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                   const yesterdayStart = new Date(todayStart); yesterdayStart.setDate(yesterdayStart.getDate() - 1);
@@ -725,7 +779,7 @@ export default function AdminDashboardPage() {
                     { heading: t("notifications.groupEarlier"), items: [] },
                   ];
 
-                  for (const n of unreadNotifs) {
+                  for (const n of recentNotifs) {
                     const d = new Date(n.created_at);
                     if (d >= todayStart) groups[0].items.push(n);
                     else if (d >= yesterdayStart) groups[1].items.push(n);
@@ -748,7 +802,7 @@ export default function AdminDashboardPage() {
                             key={n.id}
                             onClick={() => { markOneRead(n.id); if (route) { navigate(route); } setShowNotifs(false); }}
                             className="w-full text-start px-4 py-3 active:bg-black/5 transition-colors"
-                            style={{ borderBottom: "1px solid var(--divider)" }}
+                            style={{ borderBottom: "1px solid var(--divider)", opacity: n.read ? 0.72 : 1 }}
                           >
                             <div className="flex items-start gap-2">
                               {!n.read && (

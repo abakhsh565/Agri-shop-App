@@ -8,6 +8,8 @@ import { getCurrentTenantId, isCurrentUserOwner } from "@/lib/tenantContext";
 import { coOwnerErrorCode, coOwnerEnabled } from "@/lib/experience";
 import { useT } from "@/lib/i18n";
 import { navigateBack } from "@/lib/navContext";
+import ContactPickButton from "@/components/ui/ContactPickButton";
+import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { useShellBase } from "@/lib/useShellBase";
 import {
   useCoOwnersStore,
@@ -473,9 +475,23 @@ export default function CoOwnerWizardPage() {
           <>
             {step === "identity" && (
               <div className="rounded-[var(--radius-tile)] p-4 flex flex-col gap-3" style={cardStyle}>
-                <label className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
-                  {t("coOwners.phone")}
+                <div className="flex flex-col">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="co-owner-phone" className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
+                      {t("coOwners.phone")}
+                    </label>
+                    {!editing && (
+                      <ContactPickButton
+                        testId="co-owner-contact-pick"
+                        onPick={(contact) => {
+                          if (contact.name) setName(contact.name);
+                          if (contact.phone) setPhone(digitsOnlyPhone(contact.phone));
+                        }}
+                      />
+                    )}
+                  </div>
                   <input
+                    id="co-owner-phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
                     disabled={editing}
@@ -491,7 +507,7 @@ export default function CoOwnerWizardPage() {
                   <span className="block text-11 font-normal mt-1" style={{ color: "var(--text-tertiary)" }}>
                     {t("coOwners.phoneHint")}
                   </span>
-                </label>
+                </div>
                 <label className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {t("coOwners.name")}
                   <input

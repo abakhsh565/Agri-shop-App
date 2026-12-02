@@ -6,6 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { isCurrentUserOwner } from "@/lib/tenantContext";
+import ContactPickButton from "@/components/ui/ContactPickButton";
+import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { coOwnerEnabled, coOwnerErrorCode } from "@/lib/experience";
 import { useCoOwnersStore } from "@/stores/coOwnersStore";
 
@@ -324,11 +326,23 @@ export default function OwnerOwnershipTransferPage() {
                   data-testid="transfer-recipient-name"
                 />
               </label>
-              <label className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
-                {t("coOwners.phone")}
+              <div className="flex flex-col">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="transfer-recipient-phone" className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
+                    {t("coOwners.phone")}
+                  </label>
+                  <ContactPickButton
+                    testId="transfer-contact-pick"
+                    onPick={(contact) => {
+                      if (contact.name) setName(contact.name);
+                      if (contact.phone) setPhone(digitsOnlyPhone(contact.phone));
+                    }}
+                  />
+                </div>
                 <input
+                  id="transfer-recipient-phone"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(digitsOnlyPhone(e.target.value))}
                   className="mt-1.5 w-full h-12 rounded-[var(--radius-input)] px-3 text-14 outline-none"
                   style={field}
                   inputMode="tel"
@@ -336,7 +350,7 @@ export default function OwnerOwnershipTransferPage() {
                   placeholder="03xx xxxxxxx"
                   data-testid="transfer-recipient-phone"
                 />
-              </label>
+              </div>
               <p className="text-11" style={{ color: "var(--text-tertiary)" }}>
                 {t("coOwners.transferRecipientHint")}
               </p>

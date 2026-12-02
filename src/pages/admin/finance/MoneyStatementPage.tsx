@@ -8,7 +8,7 @@ import {
   Pencil,
   Plus,
   Repeat,
-  Share2,
+  Share,
   X,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
@@ -21,6 +21,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import FinanceEntrySheet from "@/components/finance/FinanceEntrySheet";
+import StatementMovementSheet from "@/components/finance/StatementMovementSheet";
 import { useT, type I18nKey } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useThemeStore } from "@/stores/themeStore";
@@ -111,6 +112,7 @@ export default function MoneyStatementPage() {
   const [search, setSearch] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
   const [openEntryId, setOpenEntryId] = useState<string | null>(null);
+  const [detailRow, setDetailRow] = useState<MoneyMovement | null>(null);
   const [stopping, setStopping] = useState<FinanceRecurrence | null>(null);
   const [stoppingBusy, setStoppingBusy] = useState(false);
 
@@ -349,9 +351,15 @@ export default function MoneyStatementPage() {
         open={actionsOpen}
         onClose={() => setActionsOpen(false)}
         title={t("money.title")}
-        actions={[
-          { id: "export", icon: Download, title: t("money.export"), onClick: () => { void download(); } },
-          { id: "share", icon: Share2, title: t("money.share"), onClick: () => { void share(); } },
+        groups={[
+          {
+            id: "data",
+            title: t("sheetActions.groupData"),
+            actions: [
+              { id: "export", icon: Download, title: t("money.export"), onClick: () => { void download(); } },
+              { id: "share", icon: Share, title: t("money.share"), onClick: () => { void share(); } },
+            ],
+          },
         ]}
       />
 
@@ -399,14 +407,17 @@ export default function MoneyStatementPage() {
 
           {isOwner && (
             <div className="px-4 pt-2">
+              {/* The owner's correction (2026-11-29): the primary write on this screen is a dark
+                  plate with brand-green text, in both themes. The old bare green text read as a
+                  link beside the totals, not as the action the screen exists for. */}
               <button
                 type="button"
                 onClick={() => navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } })}
                 data-testid="money-record"
-                className="min-h-11 flex items-center gap-1.5 text-13 font-semibold active:opacity-60"
-                style={{ color: "var(--brand-dark)" }}
+                className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-13 font-semibold active:opacity-80"
+                style={{ background: "#2c2c2a", color: "var(--brand)" }}
               >
-                <Plus size={15} />
+                <Plus size={16} />
                 {t("money.recordAction")}
               </button>
             </div>
@@ -566,20 +577,19 @@ export default function MoneyStatementPage() {
                           style: { borderTop: index === 0 ? "none" : "1px solid var(--divider)" },
                           "data-testid": `money-movement-${row.id}`,
                         } as const;
-                        return recorded ? (
+                        // Every movement opens: the detail carries the facts and the three
+                        // actions (share, download, print), and a recorded row also offers its
+                        // correction from there. The list row is the door, not the editor.
+                        return (
                           <button
                             key={row.id}
                             type="button"
-                            onClick={() => setOpenEntryId(row.refId)}
-                            aria-label={t("finance.detail.edit")}
+                            onClick={() => setDetailRow(row)}
+                            aria-label={t("statementDetail.title")}
                             {...shared}
                           >
                             {content}
                           </button>
-                        ) : (
-                          <div key={row.id} {...shared}>
-                            {content}
-                          </div>
                         );
                       })}
                     </div>
@@ -604,6 +614,27 @@ export default function MoneyStatementPage() {
           setCustom({ from, to });
         }}
         testIdPrefix="money-statement-period-sheet"
+      />
+
+      <StatementMovementSheet
+        open={detailRow !== null}
+        row={detailRow}
+        sourceLabel={sourceLabel}
+        referenceLabel={(row) =>
+          row.source.startsWith("finance_")
+            ? codeLabel(row.reference, CATEGORY_KEY)
+            : row.reference ?? ""
+        }
+        methodLabel={methodLabel}
+        onEdit={
+          detailRow && detailRow.source.startsWith("finance_")
+            ? () => {
+                setOpenEntryId(detailRow.refId);
+                setDetailRow(null);
+              }
+            : undefined
+        }
+        onClose={() => setDetailRow(null)}
       />
 
       <FinanceEntrySheet

@@ -49,3 +49,6 @@ logs/
 /keystore/
 /freebuff-sites-build/
 .freebuff/sr.key
+
+# local scratch logs and dumps (never committed)
+.tmp/

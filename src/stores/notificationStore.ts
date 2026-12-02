@@ -80,6 +80,10 @@ export function visibleToCurrentUser(
 
   if (RETIRED_KINDS.has(row.kind)) return false;
 
+  // Addressed to one person (0367): the database already answered this — the row reached the
+  // device because RLS allowed it. Belt-and-braces for an older row object without the field.
+  if (row.user_id) return row.user_id === userId;
+
   if (!isOwnerHere) {
     if (!EMPLOYEE_KINDS.has(row.kind)) return false;
     // A shop-wide alert is everyone's business; a personal event is not.
@@ -103,6 +107,11 @@ export interface AppNotification {
   kind: string;
   title: string;
   body: string | null;
+  /**
+   * The one person this row is for (0367). `null` is a business-wide row — the kind every member
+   * of the shop may read, or history written before the recipient existed.
+   */
+  user_id?: string | null;
   /** Which business this happened in. Stamped by the database, not the caller. */
   shop_id: string | null;
   /**

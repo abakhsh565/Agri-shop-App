@@ -14,11 +14,12 @@ import { useSalesStore } from "@/stores/salesStore";
 import { fetchCustomerPayments, rpcArchiveCustomer } from "@/lib/db";
 import DateField from "@/components/ui/DateField";
 import type { CustomerPayment } from "@/types";
-import { formatCurrency, calculateCreditHealth, getCreditHealthStatusColor } from "@/lib/formatters";
+import { formatCurrency, formatDate, calculateCreditHealth, getCreditHealthStatusColor, formatDateTime } from "@/lib/formatters";
+import { whatsappShareUrl } from "@/lib/appInvite";
 import { useThemeStore } from "@/stores/themeStore";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
-import { History, Wallet, Bell, Pencil, Trash2, Receipt, Plus, Package, Clock } from "lucide-react";
+import { History, Wallet, Bell, Pencil, Trash2, Receipt, Plus, Package, Clock, Phone, MessageCircle, MessageSquare, MapPin, Sprout, CalendarDays, Smartphone, CalendarClock, ArrowRight } from "lucide-react";
 import { getRecommendationsForCustomer, KNOWN_CROPS, type CustomerCropRecord, type RecommendationReason } from "@/lib/recommendationEngine";
 import { loadReminderConfigs, saveReminderConfig as saveReminderConfigToDb, loadCustomerCrops, loadCustomerCropRows, saveCustomerCrops as saveCustomerCropsToDb, loadBusinessSettings, calculatePaymentStatus, getPaymentStatusLabel, getPaymentStatusColor, isDuplicateReminder } from "@/lib/reminderEngine";
 import RecommendationReasonLine from "@/components/recommendations/RecommendationReason";
@@ -26,6 +27,19 @@ import { useProductsStore } from "@/stores/productsStore";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import CreditLimitSheet from "@/components/customers/CreditLimitSheet";
+import PersonProfileScreen from "@/components/people/PersonProfileScreen";
+import PersonMoneyCard from "@/components/people/PersonMoneyCard";
+import PersonKhata, { buildKhataEntries } from "@/components/people/PersonKhata";
+import PersonActivity, { type ActivityItem } from "@/components/people/PersonActivity";
+import PersonRequestsCard, { type RequestItem } from "@/components/people/PersonRequestsCard";
+import PersonTransactions from "@/components/people/PersonTransactions";
+import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import {
+  PersonConnectionSheets,
+  usePersonConnection,
+} from "@/components/people/PersonConnection";
+import SegmentedTabs from "@/components/ui/SegmentedTabs";
+import { Link2 } from "lucide-react";
 import { hasPermission } from "@/lib/tenantContext";
 import type { LocalCreditRequest } from "@/lib/localGroupRegistry";
 import ReminderConfigSheet from "@/components/ui/ReminderConfigSheet";
@@ -40,8 +54,9 @@ function initBgColor(name: string | null | undefined) {
   return colors[hash % colors.length];
 }
 
-export default function CustomerProfilePage() {
-  const { customerId } = useParams();
+export default function CustomerProfilePage({ customerId: explicitId }: { customerId?: string } = {}) {
+  const params = useParams();
+  const customerId = explicitId ?? params.customerId;
   const navigate = useNavigate();
   const base = useShellBase();
   const t = useT();
@@ -50,6 +65,23 @@ export default function CustomerProfilePage() {
   const customer = useCustomersStore((s) => s.customers.find((c) => c.id === customerId));
   const allCustomers = useCustomersStore((s) => s.customers);
   const updateCustomerImage = useCustomersStore((s) => s.updateCustomerImage);
+  // Whether this customer is also a farmer app profile. Connected, the screen shows both halves;
+  // disconnected, it shows only the customer, because that is what this record is.
+  const conn = usePersonConnection({ mode: "customer", customerId });
+
+  // Disconnecting leaves this record as the customer alone — so the screen steps back to the
+  // farmer's short page, the one that asks the question, instead of sitting on a record that no
+  // longer shows the other half.
+  useEffect(() => {
+    const onChanged = (event: Event) => {
+      const farmerId = (event as CustomEvent<{ farmerId: string | null }>).detail?.farmerId;
+      if (farmerId) navigate(`${base}/messages/${farmerId}/profile`);
+    };
+    window.addEventListener("person-connection-changed", onChanged);
+    return () => window.removeEventListener("person-connection-changed", onChanged);
+  }, [base, navigate]);
+  const farmerHalf = conn.farmer;
+  const [tab, setTab] = useState<"overview" | "khata" | "activity">("overview");
 
   useEffect(() => {
     async function loadBiz() {
@@ -272,6 +304,17 @@ export default function CustomerProfilePage() {
     }
   }
 
+  /**
+   * Message this person. One tap, straight into the chat screen — no sheet, no question, and no
+   * farmer identity invented on the way: this screen only opens conversations that already exist.
+   *
+   * When the Farmer App knows the number, that is this person's thread. When it does not, there is
+   * no thread to open, so the tap lands on Messages and the owner starts one there if they want to.
+   */
+  function openChat() {
+    navigate(conn.other ? `${base}/messages/${conn.other.id}` : `${base}/messages`);
+  }
+
   async function handleDelete() {
     if (!customerId) return;
     setDeleting(true);
@@ -313,6 +356,9 @@ export default function CustomerProfilePage() {
 
   const lastPaymentAt = payments.length > 0 ? payments[0].createdAt : null;
   const customerSales = sales.filter((s) => s.customerId === customerId);
+  // The farmer's own asks live on the conversation; the second pane reads them from there.
+  const thread = useFarmerMessagesStore((s) => s.thread);
+  const loadThread = useFarmerMessagesStore((s) => s.loadThread);
   const salesCount = customerSales.length;
   // `customer.totalPaid` is the whole of what this person has paid: money taken at the
   // counter on a sale is part of it since migration 0155, so adding the value of every
@@ -333,6 +379,66 @@ export default function CustomerProfilePage() {
   // Credit bar color
   const utilColor = usagePct >= 80 ? "#ef4444" : usagePct >= 50 ? "#f59e0b" : "#639922";
 
+  // The farmer app half, when the two records are one: his open work is a decision waiting on
+  // the shop, so it sits with the money rather than being read out of the conversation.
+  const requestItems: RequestItem[] = [];
+  if (farmerHalf) {
+    if ((farmerHalf.open_asks ?? 0) > 0) {
+      requestItems.push({
+        id: "credit",
+        icon: Wallet,
+        label: t("messages.creditRequest"),
+        text: t("requests.count", { count: String(farmerHalf.open_asks) }),
+        meta: t("requests.fromFarmerApp"),
+        open: true,
+      });
+    }
+    if ((farmerHalf.open_visits ?? 0) > 0) {
+      requestItems.push({
+        id: "visit",
+        icon: CalendarClock,
+        label: t("messages.visitRequest"),
+        text: t("requests.count", { count: String(farmerHalf.open_visits) }),
+        meta: t("requests.fromFarmerApp"),
+        open: true,
+      });
+    }
+  }
+  const khataEntries = buildKhataEntries(customerSales, payments, t);
+
+  const linkedFarmerId = conn.other?.id ?? null;
+  useEffect(() => {
+    if (linkedFarmerId) void loadThread(linkedFarmerId, { markRead: false });
+  }, [linkedFarmerId, loadThread]);
+
+  /*
+   * The second pane is the FARMER APP SIDE of this person, not the money again: every credit ask
+   * and every visit he sent, with where it stands. Khata already owns purchases and payments, so
+   * repeating them here made two tabs say one thing.
+   */
+  const threadRequests = thread && farmerHalf && thread.farmer.id === farmerHalf.id ? thread.requests : [];
+  const threadVisits = thread && farmerHalf && thread.farmer.id === farmerHalf.id ? thread.visits : [];
+  const activityItems: ActivityItem[] = [
+    ...threadRequests.map((row) => ({
+      id: `c-${row.id}`,
+      icon: Wallet,
+      title: t("messages.creditRequest"),
+      meta: `${t(`requests.status.${row.status}`)} · ${formatDate(row.created_at)}`,
+      // The ask is the farmer's own action, so the record names him rather than leaving the
+      // line to be read as something the shop did.
+      actor: customer.name,
+      amount: row.requested_amount ? formatCurrency(row.requested_amount) : undefined,
+    })),
+    ...threadVisits.map((row) => ({
+      id: `v-${row.id}`,
+      icon: CalendarClock,
+      title: t("messages.visitRequest"),
+      meta: `${t(`requests.status.${row.status}`)} · ${row.purpose || formatDate(row.created_at)}`,
+      // A scheduled visit is the officer's action; before that it is still the farmer's ask.
+      actor: row.assigned_name ?? customer.name,
+    })),
+  ].sort((a, b) => b.meta.localeCompare(a.meta));
+
 
 
   return (
@@ -340,9 +446,7 @@ export default function CustomerProfilePage() {
       className="flex flex-col w-full min-h-full"
       style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
     >
-      <StatusBar />
-      <NavHeader
-        title={t("customerProfile.title")}
+      <PersonProfileScreen
         historyBack
         right={
           <OverflowMenu
@@ -399,113 +503,102 @@ export default function CustomerProfilePage() {
             ]}
           />
         }
-      />
-
-      <div className="flex flex-col gap-3.5 px-4 pt-3 pb-8">
-
-        {/* ═══════════════════════════════════════════
-            1. HERO CARD — Avatar, Name, Phone · Town · Crop, Status pill
-
-            Four facts, in the order they are read out loud: who this is, how to reach
-            them, where they farm and what they grow, then how they are paying. The name
-            leads and is the only bold thing here, so the card answers "whose page am I on"
-            before anything else. The crops used to sit under the phone as a row of chips of
-            their own, which made three lines of what is one sentence — a phone, a place and
-            a crop are the same kind of fact about the same person, so they share a line and
-            are separated by the same dot.
-           ═══════════════════════════════════════════ */}
-        <div className="ds-card flex items-center gap-3.5">
-          <div className="shrink-0">
-            <Photo
-              src={customer.imageUrl}
-              alt={customer.name}
-              className="size-[60px] rounded-full object-cover"
-              fallback={
-                <div
-                  className="size-[60px] rounded-full flex items-center justify-center text-22 font-bold"
-                  style={{ background: initBg, color: "#fff" }}
-                >
-                  {customer.name.charAt(0).toUpperCase()}
-                </div>
+        hero={{
+          name: customer.name,
+          phone: customer.phone,
+          secondary: customer.address ?? null,
+          tags: customerCrops,
+          imageUrl: customer.imageUrl,
+          accent: initBg,
+          // The pill states the one fact this page is about: whether the two records of this
+          // person are one. The credit state lives on the money card, next to the amount.
+          badge: conn.connected
+            ? {
+                label: t("link.connected"),
+                bg: "var(--brand-light)",
+                fg: "var(--brand-dark)",
+                dot: "var(--brand-dark)",
               }
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-20 font-bold truncate" style={{ color: "var(--text-primary)" }}>{customer.name}</p>
-            {/* `filter(Boolean)` and then `join` — so a customer with no address yet reads
-                "0300… · Cotton" rather than "0300… ·  · Cotton" with a gap where the missing
-                fact would have been. */}
-            <p className="text-13 mt-1 truncate" style={{ color: "var(--text-secondary)" }}>
-              {[customer.phone, customer.address, customerCrops.join(", ")].filter(Boolean).join(" \u00b7 ")}
-            </p>
-            <div
-              className="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-full"
-              style={{ background: riskBg }}
-            >
-              <div className="size-1.5 rounded-full" style={{ background: riskDot }} />
-              <span className="text-13 font-medium" style={{ color: riskTextColor }}>
-                {riskLabel}
-              </span>
-            </div>
-          </div>
+            : { label: t("link.notConnected"), bg: "var(--muted)", fg: "var(--text-secondary)" },
+          note:
+            conn.connected && farmerHalf?.since
+              ? t("connect.linkedNote", { date: formatDate(farmerHalf.since) })
+              : undefined,
+          // The card itself is not a door: the Message action below is, and it is the only one, so a
+          // tap on the name or the avatar never moves the owner off the person he is reading about.
+        }}
+        quick={[
+          {
+            icon: MessageSquare,
+            label: t("messages.profileMessage"),
+            onClick: () => void openChat(),
+            testId: "customer-message",
+          },
+          {
+            icon: Phone,
+            label: t("messages.profileCall"),
+            onClick: () => {
+              window.location.href = `tel:${customer.phone}`;
+            },
+            testId: "customer-call",
+          },
+          {
+            icon: MessageCircle,
+            label: t("messages.profileWhatsapp"),
+            onClick: () => window.open(whatsappShareUrl(customer.phone, ""), "_blank", "noopener"),
+            testId: "customer-whatsapp",
+          },
+          {
+            icon: Link2,
+            label: conn.connected ? t("link.manageConnection") : t("connect.short"),
+            onClick: conn.connected ? conn.openManage : conn.openConnect,
+            testId: "customer-connect",
+            emphasis: true,
+          },
+        ]}
+      >
+        <div className="px-4">
+          <PersonMoneyCard
+            outstanding={customer.outstandingBalance}
+            statusLabel={riskLabel}
+            statusColor={riskTextColor}
+            statusBg={riskBg}
+            purchases={customer.totalPurchases || customerSales.reduce((a, sale) => a + sale.totalAmount, 0)}
+            received={customer.totalPaid || 0}
+            canRecord={canRecordPayments}
+            onRecord={() => navigate(base + "/customers/" + customerId + "/record-payment")}
+          />
         </div>
 
-        {/* The two actions that are used on every visit, directly under the customer's card
-            (owner, 2026-11-18), on the app's quiet plate: `--cta` is dark grey in the dark theme and
-            the pale surface in the light one, so neither theme ever shows a dark button on a white
-            page. `--cta-fg` is the label for that plate in the theme it is being read in. */}
-        <div className="flex gap-2">
-          {canRecordPayments && (
-            <button
-              type="button"
-              onClick={() => navigate(base + "/customers/" + customerId + "/record-payment")}
-              data-testid="customer-action-record-payment-inline"
-              className="flex-1 h-11 rounded-full flex items-center justify-center gap-1.5 text-13 font-bold active:scale-[0.99] transition-transform"
-              style={{ background: "var(--cta)", color: "var(--text-primary)" }}
-            >
-              <Receipt size={16} /> {t("customerProfile.recordPayment")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => navigate(base + "/customers/" + customerId + "/payments")}
-            data-testid="customer-action-payments-inline"
-            className="flex-1 h-11 rounded-full flex items-center justify-center gap-1.5 text-13 font-bold active:scale-[0.99] transition-transform"
-            style={{ background: "var(--cta)", color: "var(--text-primary)" }}
-          >
-            <Wallet size={16} /> {t("customerProfile.paymentHistory")}
-          </button>
+        {/* The customer's page does not sell the farmer link. A customer is a customer whether or
+            not he has a Farmer App account, and the "No Farmer App account" card was a call to
+            action the owner did not want here (2026-12-01). The farmer's own page still offers it. */}
+
+        <div className="px-4">
+          <SegmentedTabs
+            items={[
+              // Order is the reading order of the person: who they are, what they asked for, then
+              // the money that follows from it. The ledger's own name is Activity here.
+              { key: "overview", label: t("tabs.overview") },
+              { key: "activity", label: t("tabs.requests") },
+              { key: "khata", label: t("tabs.activity") },
+            ]}
+            value={tab}
+            onChange={setTab}
+            semantics="tab"
+            testId="person-tabs"
+          />
         </div>
 
-        {/* ═══════════════════════════════════════════
-            2. QUICK STATS — Purchases | Paid | Outstanding
-           ═══════════════════════════════════════════ */}          <div
-          className="flex overflow-hidden rounded-[var(--radius-card)]"
-          style={{ background: "var(--tone-card)" }}
-        >
-          <div className="flex-1 text-center py-3.5" style={{ borderRight: "1px solid var(--divider)" }}>
-            <p className="ds-stat-label">{t("customerProfile.purchases")}</p>
-            <p className="text-15 font-bold mt-1" style={{ color: "var(--text-primary)" }}>
-              {formatCurrency(customer.totalPurchases || customerSales.reduce((a, s) => a + s.totalAmount, 0))}
-            </p>
-          </div>
-          <div className="flex-1 text-center py-3.5" style={{ borderRight: "1px solid var(--divider)" }}>
-            <p className="ds-stat-label">{t("customerProfile.paid")}</p>              <p className="text-15 font-bold mt-1" style={{ color: "var(--text-primary)" }}>
-              {formatCurrency(customer.totalPaid || 0)}
-            </p>
-          </div>
-          <div className="flex-1 text-center py-3.5">
-            <p className="ds-stat-label">{t("customerProfile.outstanding")}</p>
-            <p className="text-15 font-bold mt-1" style={{ color: "#D97706" }}>
-              {formatCurrency(customer.outstandingBalance)}
-            </p>
-          </div>
-        </div>
+        {tab === "overview" && (
+          <>
 
+
+        <div className="px-4 flex flex-col gap-4">
         {/* ═══════════════════════════════════════════
             3. CREDIT CARD — Limit, bar, utilization
            ═══════════════════════════════════════════ */}
-        <div className="ds-card">
+        <div className="ds-card p-[18px]">
           {/* Credit Limit — horizontal alignment */}
           {/* The limit and the way to change it sit together, because they are one thought:
               the number is on the right, and the action names what it will do to *this*
@@ -513,14 +606,14 @@ export default function CustomerProfilePage() {
           <div className="flex items-center justify-between gap-3">
             <span className="ds-section-label">{t("customerProfile.creditLimit")}</span>
             <div className="flex items-center gap-2">
-              <span className="text-15 font-bold" style={{ color: "var(--text-primary)" }}>
+              <span className="text-18 font-bold tabular-nums tracking-[-0.01em]" style={{ color: "var(--text-primary)" }}>
                 {customer.creditLimit > 0 ? formatCurrency(customer.creditLimit) : "\u2014"}
               </span>
               {canSetCreditLimit ? (
                 <button
                   onClick={() => setLimitMode("set")}
                   className="text-12 font-semibold px-3 py-1.5 rounded-full"
-                  style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
+                  style={{ background: "transparent", color: "var(--brand-dark)" }}
                   data-testid="credit-limit-action"
                 >
                   {customer.creditLimit > 0 ? t("customers.changeLimit") : t("customers.setLimit")}
@@ -534,7 +627,7 @@ export default function CustomerProfilePage() {
                   <button
                     onClick={() => setLimitMode("request")}
                     className="text-12 font-semibold px-3 py-1.5 rounded-full"
-                    style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
+                    style={{ background: "transparent", color: "var(--brand-dark)" }}
                     data-testid="credit-limit-request-action"
                   >
                     {t("creditLimit.requestShort")}
@@ -584,17 +677,18 @@ export default function CustomerProfilePage() {
           {/* Progress bar */}
           {customer.creditLimit > 0 && (
             <>
-              <div className="h-[6px] rounded-full mt-3 overflow-hidden" style={{ background: "var(--divider)" }}>
+              <div className="flex items-end justify-between gap-3 mt-4">
+                {/* The balance itself is the money card's headline; here the limit is what this
+                    row explains, so it says how much of the LIMIT is used, not the debt again. */}
+                <span className="text-11" style={{ color: "var(--text-secondary)" }}>
+                  {usagePct}% {t("customerProfile.of")} {formatCurrency(customer.creditLimit)} {t("customerProfile.used")}
+                </span>
+              </div>
+              <div className="h-2 rounded-full mt-2 overflow-hidden" style={{ background: "var(--divider)" }}>
                 <div
                   className="h-full rounded-full"
-                  style={{ width: usagePct + "%", background: utilColor }}
+                  style={{ width: usagePct + "%", background: utilColor, transition: "width 400ms var(--ease-out)" }}
                 />
-              </div>
-              <div className="flex justify-between mt-1.5">
-                <span className="text-11" style={{ color: "var(--text-secondary)" }}>
-                  {formatCurrency(customer.outstandingBalance)} {t("customerProfile.of")} {formatCurrency(customer.creditLimit)} {t("customerProfile.used")}
-                </span>
-                <span className="text-11 font-bold" style={{ color: "var(--brand-dark)" }}>{usagePct}%</span>
               </div>
               {/* A customer can sit past their limit: a limit lowered under an existing debt
                   is allowed (0154), and that is a state the shop has to be able to see. */}
@@ -607,7 +701,7 @@ export default function CustomerProfilePage() {
           )}
 
           {/* Due Date */}
-          <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--hairline)" }}>
+          <div className="mt-4 rounded-[14px] px-3 py-3" style={{ background: "var(--tone-sunken)" }}>
             <div className="flex justify-between items-center">
               <div>
                 <p className="ds-section-label">{t("customerProfile.dueDate")}</p>
@@ -623,7 +717,7 @@ export default function CustomerProfilePage() {
                   control, and on the dark theme it is barely there at all. An outline in the
                   theme's own text colour says "available" in both themes. */}
               {canEditCustomers && (
-                <button onClick={() => { setEditDueDate(customer.dueDate || ""); setShowEditDueDate(true); }} className="text-12 font-semibold px-3 py-1.5 rounded-full ds-pressable" style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}>
+                <button onClick={() => { setEditDueDate(customer.dueDate || ""); setShowEditDueDate(true); }} className="text-12 font-semibold px-3 py-1.5 rounded-full ds-pressable" style={{ background: "transparent", color: "var(--brand-dark)" }}>
                   {customer.dueDate ? t("customerProfile.edit") : t("common.save")}
                 </button>
               )}
@@ -635,7 +729,7 @@ export default function CustomerProfilePage() {
               <p className="ds-section-label">{t("customerProfile.reminders")}</p>
               {/* The one action in this card that adds something, so it carries the app's quiet
                   action plate (`--cta`): dark in both themes, never grey-on-grey. */}
-              <button onClick={() => { setEditingConfig(null); setShowReminderConfig(true); }} className="text-12 font-semibold px-3 py-1.5 rounded-full ds-pressable" style={{ background: "var(--cta)", color: "var(--cta-fg)" }}>{t("customerProfile.add")}</button>
+              <button onClick={() => { setEditingConfig(null); setShowReminderConfig(true); }} className="text-12 font-semibold px-1 py-1.5 ds-pressable" style={{ background: "transparent", color: "var(--brand-dark)" }}>{t("customerProfile.add")}</button>
             </div>
             {reminderConfigs.length === 0 ? (
               <p className="text-12 py-1" style={{ color: "var(--text-secondary)" }}>{t("common.noRemindersConfigured")}</p>
@@ -665,9 +759,86 @@ export default function CustomerProfilePage() {
         {/* ═══════════════════════════════════════════
             4. RECOMMENDED PRODUCTS
            ═══════════════════════════════════════════ */}
+        {/* Farmer App facts belong to the link: disconnect and they leave with it, leaving the
+            customer's own record exactly as it was. */}
+        {/* Farmer App: one card that states the link at a glance — a status pill and two facts —
+            instead of three list rows that each repeat their own label. */}
+        {conn.connected && farmerHalf && (
+            <div className="ds-card p-4 flex flex-col gap-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="ds-section-label">{t("link.farmerAppSection")}</span>
+                <span
+                  className="inline-flex items-center gap-1.5 text-10 font-semibold px-2.5 py-1 rounded-full"
+                  style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
+                >
+                  <span className="size-1.5 rounded-full" style={{ background: "var(--brand-dark)" }} />
+                  {farmerHalf.app_ready ? t("messages.profileAppOn") : t("messages.profileAppOff")}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-10" style={{ color: "var(--text-tertiary)" }}>
+                    {t("messages.profileWhatsappOptIn")}
+                  </p>
+                  <p className="text-14 font-semibold mt-1" style={{ color: "var(--text-primary)" }}>
+                    {farmerHalf.whatsapp_opted_in ? t("common.yes") : t("common.no")}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-10" style={{ color: "var(--text-tertiary)" }}>
+                    {t("messages.profileLastMessage")}
+                  </p>
+                  <p className="text-14 font-semibold mt-1 truncate" style={{ color: "var(--text-primary)" }}>
+                    {farmerHalf.last_message_at
+                      ? formatDateTime(farmerHalf.last_message_at)
+                      : t("messages.profileNoActivity")}
+                  </p>
+                </div>
+              </div>
+            </div>
+        )}
+
+
         <RecommendedSection customerId={customerId} onAddCrops={startEdit} />
 
       </div>
+
+
+          </>
+        )}
+
+        {tab === "khata" && (
+          <div className="px-4 flex flex-col gap-5">
+            {/* The ledger as one chain: every purchase and payment on a single rail, newest first,
+                with the full books one tap away. The balance itself stays on the card above — the
+                ledger explains it instead of repeating it. */}
+            <PersonTransactions entries={khataEntries} limit={khataEntries.length} />
+          </div>
+        )}
+
+        {tab === "activity" && (
+          <div className="px-4">
+            {/* One surface per question: what is waiting for an answer, then the record of it.
+                The card answers "what do I owe a reply to"; the chain underneath is the history,
+                with each ask's state, so the two never list the same ask the same way. */}
+            <div className="flex flex-col gap-5">
+              {conn.connected && requestItems.length > 0 && (
+                <PersonRequestsCard
+                  items={requestItems}
+                  onOpen={() => farmerHalf && navigate(`${base}/messages/${farmerHalf.id}`)}
+                />
+              )}
+              <PersonActivity
+                items={activityItems}
+                title={t("requests.historyTitle")}
+                subtitle={t("activity.subtitle")}
+              />
+            </div>
+          </div>
+        )}
+
+        <PersonConnectionSheets conn={conn} self={{ name: customer.name, phone: customer.phone }} />
+      </PersonProfileScreen>
 
       {/* ═══════════════════════════════════════════
           MODALS / SHEETS

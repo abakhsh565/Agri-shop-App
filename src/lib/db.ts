@@ -58,8 +58,16 @@ export async function rpcCreateSale(payload: {
   paymentMethod: PaymentMethod;
   amountPaid: number;
   note?: string;
+  /**
+   * Money off the whole bill, in rupees. Each line carries its own reduction in `items`. Both
+   * are amounts, never percentages: 0322 makes the database apply the same caps, so a client
+   * that sends the wrong arithmetic cannot create a negative sale.
+   */
+  discount?: number;
+  /** When the unpaid part is due. Written by `create_sale` atomically with the sale. */
+  dueDate?: string;
   items: SaleLineInput[];
-}): Promise<{ id: string; saleNumber: string; totalAmount: number; amountPaid: number; outstandingBalance: number }> {
+}): Promise<{ id: string; saleNumber: string; totalAmount: number; discount?: number; amountPaid: number; outstandingBalance: number }> {
   const userId = useAuthStore.getState().user?.id ?? null;
   const { data, error } = await scopedRpc("create_sale", { payload: { ...payload, userId } });
   if (error) throw new Error(friendly(error.message));
@@ -164,6 +172,47 @@ export async function rpcCreateProduct(payload: {
 }): Promise<{ id: string; name: string; barcode: string; marketplace_listed?: boolean }> {
   const actorId = useAuthStore.getState().user?.id;
   const { data, error } = await supabase.rpc("create_product_with_classification", { payload: { ...payload, actorId, userId: actorId } });
+  if (error) throw new Error(friendly(error.message));
+  return data as any;
+}
+
+/** The money half of adding a product: what the opening stock cost and what was paid. */
+export interface OpeningPurchaseBill {
+  /** How much of the bill was handed over now. The rest becomes the supplier's payable. */
+  amountPaid: number;
+  method: PaymentMethod;
+  note?: string;
+  /** One key per product being added, so a retry can never book the delivery twice. */
+  idempotencyKey: string;
+}
+
+/**
+ * Adding a product whose opening stock is bought from the supplier named on the form.
+ *
+ * One transaction on the server: `create_product` writes the catalogue, `create_purchase`
+ * receives the stock and records the bill. Doing it in two calls from here was rejected on
+ * purpose — a failure between them leaves a product whose shelf has stock the supplier ledger
+ * has never heard of, which is exactly the gap this replaces.
+ *
+ * A bill is only recorded when one is sent. Sending none keeps the old behaviour: opening stock
+ * is a movement with a cost and no debt is invented.
+ */
+export async function rpcCreateProductWithOpeningPurchase(
+  payload: Parameters<typeof rpcCreateProduct>[0] & { bill?: OpeningPurchaseBill },
+): Promise<{
+  id: string;
+  name: string;
+  barcode: string;
+  purchase?: { id: string; purchaseNumber: string; totalAmount: number; outstandingPayable: number } | null;
+  billTotal?: number;
+  amountPaid?: number;
+  outstandingPayable?: number;
+  idempotent?: boolean;
+}> {
+  const actorId = useAuthStore.getState().user?.id;
+  const { data, error } = await supabase.rpc("create_product_with_opening_purchase", {
+    payload: { ...payload, actorId, userId: actorId },
+  });
   if (error) throw new Error(friendly(error.message));
   return data as any;
 }

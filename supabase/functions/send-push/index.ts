@@ -27,6 +27,18 @@
 // calling FCM and without marking anything. This is how the pipeline is tested before a real
 // Firebase key exists.
 //
+// ONE ENVIRONMENT, ONE AUDIENCE. Targeting is per recipient and always has been: the queue names
+// one user (or one farmer), and this function reads exactly that recipient's live devices. There
+// is no FCM topic, so nothing here can ever fan out to "everyone in staging".
+//
+// But a STAGING backend still points at the same Firebase project as production, so a token
+// registered by a real phone on a test account is a real phone. That is how QA runs rang the
+// owner's own phone. So a backend that is not production SUPPRESSES delivery: rows are stamped
+// `skipped_at` with the reason and never retried, instead of being sent or falsely marked sent.
+// The rule keys on the project the function runs against, not on a secret someone can forget.
+// `PUSH_ALLOW_NON_PRODUCTION=true` is the deliberate override, for testing the push pipeline
+// itself against a staging build; it must stay unset in normal QA.
+//
 // DEPLOY. `supabase functions deploy send-push --no-verify-jwt`, then schedule it (pg_cron or
 // the dashboard) to run every minute. It is idempotent: rows already stamped `sent_at` are
 // skipped, and a device rejected by FCM is revoked instead of retried forever.
@@ -40,6 +52,9 @@ const CORS = {
 };
 
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+
+/** The Firebase/Google project that real shops and farmers are served from. */
+const PRODUCTION_PROJECT_REF = "gkswcfljxlutkfdvvqng";
 
 interface Delivery {
   id: string;
@@ -144,8 +159,19 @@ function androidNotification(body: string | null) {
     // silently, and a cut-off sentence is worse than a short one.
     ...(body ? { body } : {}),
     icon: "ic_stat_agrishop",
-    color: "#1F7A4D",
+    // The brand green of `resources/Brand logo.svg`, which the drawable is built from.
+    color: "#70B20B",
   };
+}
+
+/** True only when this deployment serves production. */
+function backendIsProduction(): boolean {
+  return (Deno.env.get("SUPABASE_URL") ?? "").includes(PRODUCTION_PROJECT_REF);
+}
+
+/** The deliberate override for testing push on a staging build. Unset by default. */
+function allowNonProductionPush(): boolean {
+  return (Deno.env.get("PUSH_ALLOW_NON_PRODUCTION") ?? "").toLowerCase() === "true";
 }
 
 serve(async (req: Request) => {
@@ -175,6 +201,7 @@ serve(async (req: Request) => {
       .from("push_deliveries")
       .select("id,user_id,farmer_id,kind,title,body,data,attempts")
       .is("sent_at", null)
+      .is("skipped_at", null)
       .lt("attempts", 5)
       .order("created_at", { ascending: true })
       .limit(50);
@@ -207,6 +234,8 @@ serve(async (req: Request) => {
     if (dryRun) {
       return json({
         dryRun: true,
+        backend: backendIsProduction() ? "production" : "non-production",
+        willDeliver: backendIsProduction() || allowNonProductionPush(),
         queued: rows.length,
         preview: plans.slice(0, 20).map((plan) => ({
           id: plan.delivery.id,
@@ -216,6 +245,26 @@ serve(async (req: Request) => {
           body: plan.delivery.body,
           devices: plan.devices.length,
         })),
+      });
+    }
+
+    // A test backend does not ring a real phone. This is decided before any FCM key is read, so
+    // staging cannot send even if every key is configured. The rows stay as evidence: settled,
+    // with the reason, never retried.
+    if (!backendIsProduction() && !allowNonProductionPush()) {
+      const { error: suppressError } = await supabase
+        .from("push_deliveries")
+        .update({
+          skipped_at: new Date().toISOString(),
+          skip_reason: "not sent: this backend is not production",
+        })
+        .in("id", rows.map((row) => row.id));
+      if (suppressError) throw new Error(`suppression write failed: ${suppressError.message}`);
+      return json({
+        queued: rows.length,
+        sent: 0,
+        skipped: rows.length,
+        suppression: "non-production backend",
       });
     }
 
