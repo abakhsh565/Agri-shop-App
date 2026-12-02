@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Store,
+  Trash2,
   UserCheck,
   UserX,
   Users,
@@ -74,6 +75,7 @@ export default function EmployeeDetailPage() {
   const getEmployeeAccess = useEmployeesStore((s) => s.getEmployeeAccess);
   const getEmployeePerformance = useEmployeesStore((s) => s.getEmployeePerformance);
   const setActiveAction = useEmployeesStore((s) => s.setActive);
+  const removeAction = useEmployeesStore((s) => s.removePermanently);
   const roles = useRolesStore((s) => s.roles);
   const loadRoles = useRolesStore((s) => s.load);
   const branches = useShopStore((s) => s.branches);
@@ -84,7 +86,7 @@ export default function EmployeeDetailPage() {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [branchesOpen, setBranchesOpen] = useState(false);
   const [period, setPeriod] = useState<"all" | "today">("all");
-  const [confirmAction, setConfirmAction] = useState<null | "deactivate" | "cancelInvite" | "reactivate">(null);
+  const [confirmAction, setConfirmAction] = useState<null | "deactivate" | "cancelInvite" | "reactivate" | "remove">(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const statusBusyRef = useRef(false);
 
@@ -285,8 +287,19 @@ export default function EmployeeDetailPage() {
     statusBusyRef.current = true;
     setStatusBusy(true);
     try {
+      if (confirmAction === "remove") {
+        // Permanent: the membership is gone, so this screen has no subject left. Leave for the
+        // directory rather than render a person the store no longer holds.
+        await removeAction(emp!.id);
+        addToast(t("empDetail.deletePermanentlyDone", { name: emp!.name }), "success");
+        setConfirmAction(null);
+        navigate(employeesParent);
+        return;
+      }
       await updateStatus(confirmAction === "reactivate");
       setConfirmAction(null);
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : t("common.error"), "error");
     } finally {
       statusBusyRef.current = false;
       setStatusBusy(false);
@@ -654,6 +667,17 @@ export default function EmployeeDetailPage() {
           )}
           {canEditAccess && (
             <ListRow
+              icon={Trash2}
+              danger
+              title={t("empDetail.deletePermanently")}
+              onClick={() => {
+                setActionsOpen(false);
+                setConfirmAction("remove");
+              }}
+            />
+          )}
+          {canEditAccess && (
+            <ListRow
               icon={UserCheck}
               title={t("empDetail.customize")}
               onClick={() => closeAndGo(`${base}/employees/${emp.id}/role?customize=1`)}
@@ -665,25 +689,31 @@ export default function EmployeeDetailPage() {
       <ConfirmDialog
         open={confirmAction !== null}
         title={
-          confirmAction === "cancelInvite"
-            ? t("empDetail.cancelInviteQ", { name: emp.name })
-            : confirmAction === "reactivate"
-              ? t("empDetail.reactivateQ", { name: emp.name })
-              : t("empDetail.deactivateQ", { name: emp.name })
+          confirmAction === "remove"
+            ? t("empDetail.deletePermanentlyQ", { name: emp.name })
+            : confirmAction === "cancelInvite"
+              ? t("empDetail.cancelInviteQ", { name: emp.name })
+              : confirmAction === "reactivate"
+                ? t("empDetail.reactivateQ", { name: emp.name })
+                : t("empDetail.deactivateQ", { name: emp.name })
         }
         message={
-          confirmAction === "cancelInvite"
-            ? t("empDetail.cancelInviteHint")
-            : confirmAction === "reactivate"
-              ? t("empDetail.reactivateHint")
-              : t("empDetail.deactivateHint")
+          confirmAction === "remove"
+            ? t("empDetail.deletePermanentlyHint")
+            : confirmAction === "cancelInvite"
+              ? t("empDetail.cancelInviteHint")
+              : confirmAction === "reactivate"
+                ? t("empDetail.reactivateHint")
+                : t("empDetail.deactivateHint")
         }
         confirmLabel={
-          confirmAction === "cancelInvite"
-            ? t("empDetail.cancelInvite")
-            : confirmAction === "reactivate"
-              ? t("empDetail.reactivate")
-              : t("empDetail.deactivate")
+          confirmAction === "remove"
+            ? t("empDetail.deletePermanently")
+            : confirmAction === "cancelInvite"
+              ? t("empDetail.cancelInvite")
+              : confirmAction === "reactivate"
+                ? t("empDetail.reactivate")
+                : t("empDetail.deactivate")
         }
         cancelLabel={t("common.cancel")}
         destructive={confirmAction !== "reactivate"}

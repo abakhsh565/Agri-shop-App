@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "@/lib/i18n";
 import { useShopStore } from "@/stores/shopStore";
+import { useEmployeesStore } from "@/stores/employeesStore";
+import { useAuthStore } from "@/stores/authStore";
 import { hasPermission } from "@/lib/tenantContext";
 import { useShellBase } from "@/lib/useShellBase";
 
@@ -70,6 +72,11 @@ export default function ShopOverviewCard() {
   const activeShopId = useShopStore((s) => s.activeShopId);
   const activeBranchId = useShopStore((s) => s.activeBranchId);
 
+  const employees = useEmployeesStore((s) => s.employees);
+  const employeesReady = useEmployeesStore((s) => s.ready);
+  const employeesLoading = useEmployeesStore((s) => s.loading);
+  const currentUserId = useAuthStore((s) => s.user?.id);
+
   const branches = useShopStore((s) => s.branches);
   const branchesLoaded = useShopStore((s) => s.branchesLoaded);
   const loadBranches = useShopStore((s) => s.loadBranches);
@@ -88,6 +95,20 @@ export default function ShopOverviewCard() {
     const state = useShopStore.getState();
     if (!state.branchesLoaded && !state.branchesLoading) void state.loadBranches();
   }, [branchesLoaded, loadBranches, activeShopId]);
+
+  // The employee figure is the same population the People › Employees screen counts, read from
+  // the one store both surfaces use. The branch row's own `employee_count` counts signed-in
+  // members only, so a business with pending invitations read "0 employees" on this card while
+  // the directory listed them — the mismatch the owner reported on 2026-11-25. Reading one
+  // source is what makes the two numbers agree; the branch figure stays only as the placeholder
+  // while that store is still empty.
+  useEffect(() => {
+    const state = useEmployeesStore.getState();
+    if (!state.ready && !state.loading) void state.load();
+  }, [employeesReady, employeesLoading, activeShopId]);
+
+  const team = employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner);
+  const employeeCount = employeesReady ? team.length : activeBranch?.employeeCount ?? null;
 
   const inventoryValue = branchesLoaded ? activeBranch?.inventoryValue ?? null : null;
   const inventoryIncomplete = branchesLoaded && activeBranch?.inventoryCostIncomplete === true;
@@ -138,9 +159,7 @@ export default function ShopOverviewCard() {
             </div>
             <div className="min-w-0 text-center">
               <p className="text-14 font-bold leading-tight" style={{ color: "var(--text-primary)" }} data-testid="shop-overview-employees">
-                {activeBranch?.employeeCount != null
-                  ? activeBranch.employeeCount.toLocaleString("en-PK")
-                  : "—"}
+                {employeeCount != null ? employeeCount.toLocaleString("en-PK") : "—"}
               </p>
               <p className="text-12 mt-1 leading-tight" style={{ color: "var(--text-secondary)" }}>{t("admin.employees")}</p>
             </div>
