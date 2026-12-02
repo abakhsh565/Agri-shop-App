@@ -424,6 +424,9 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
       icon: Wallet,
       title: t("messages.creditRequest"),
       meta: `${t(`requests.status.${row.status}`)} · ${formatDate(row.created_at)}`,
+      // The ask is the farmer's own action, so the record names him rather than leaving the
+      // line to be read as something the shop did.
+      actor: customer.name,
       amount: row.requested_amount ? formatCurrency(row.requested_amount) : undefined,
     })),
     ...threadVisits.map((row) => ({
@@ -431,6 +434,8 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
       icon: CalendarClock,
       title: t("messages.visitRequest"),
       meta: `${t(`requests.status.${row.status}`)} · ${row.purpose || formatDate(row.created_at)}`,
+      // A scheduled visit is the officer's action; before that it is still the farmer's ask.
+      actor: row.assigned_name ?? customer.name,
     })),
   ].sort((a, b) => b.meta.localeCompare(a.meta));
 

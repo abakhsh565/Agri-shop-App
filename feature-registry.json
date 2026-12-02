@@ -1917,7 +1917,6 @@
       "screens": [
         "reminders",
         "reminders/:kind",
-        "settings/hub/finance/reminders",
         "payments/daily-cash",
         "settings/overview/customers",
         "settings/overview/suppliers",

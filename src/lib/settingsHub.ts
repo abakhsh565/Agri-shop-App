@@ -130,10 +130,6 @@ export const HUB_SECTIONS: HubSection[] = [
       { id: "money", labelKey: "money.row", hintKey: "money.rowHint", to: "/settings/hub/finance/money" },
       { id: "receivables", labelKey: "hub.finance.receivables", to: "/settings/overview/customers" },
       { id: "payables", labelKey: "hub.finance.payables", to: "/settings/overview/suppliers" },
-      // The owner's own payment diary (0257): customer, supplier and general notes in one book.
-      // It is a different job from the chasing reminders under Customers — those message a
-      // customer, these remind the owner.
-      { id: "reminders", labelKey: "hub.finance.reminders", hintKey: "hub.finance.remindersHint", to: "/settings/hub/finance/reminders" },
     ],
   },
   {

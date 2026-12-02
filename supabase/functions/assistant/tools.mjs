@@ -391,6 +391,145 @@ export function routeFor(shell, route) {
   return `${shell === "employee" ? "/employee" : "/admin"}${route}`;
 }
 
+/**
+ * Where each job is done, in the app's own words.
+ *
+ * The guide corpus describes features; this describes *the door*. A shopkeeper who asks
+ * "where do I add a product" needs a screen they can open, steps in the order the screen asks
+ * them, and nothing else — so this is a small, hand-checked map of the app's real routes, each
+ * carrying the permission its screen requires. It is filtered by the caller's permissions
+ * before it is searched, so a guide can never walk somebody into a locked door.
+ */
+const SCREENS = [
+  {
+    title: "Add a product",
+    body: "Create the product, its packs, prices and opening stock, and record the first bill to the supplier.",
+    stepKeys: [
+      "Open Inventory, then Add product.",
+      "Write the name and choose the supplier and shelf.",
+      "Add a pack: its size, cost, selling price and how many are on the shelf.",
+      "In Purchase and payment, say how much was paid now; the rest goes into the supplier's account.",
+      "Save. The product and its first bill are written together.",
+    ],
+    requires: "products.create",
+    route: "/inventory/new",
+  },
+  {
+    title: "Record a purchase",
+    body: "Stock arriving from a supplier, at the cost paid for it.",
+    stepKeys: [
+      "Open Purchases, then Record purchase.",
+      "Choose the supplier and the product, then the quantity and cost.",
+      "Write how much was paid now and how it was paid.",
+      "Save. Stock rises and any balance becomes the supplier's payable.",
+    ],
+    requires: "purchases.create",
+    route: "/purchases/new",
+  },
+  {
+    title: "See what the shop owes suppliers",
+    body: "Every supplier's balance and the bills still open.",
+    stepKeys: [
+      "Open Purchases, then Payables.",
+      "Each line is a supplier with what is still owed.",
+      "Open a supplier to see the open bills and record a payment.",
+    ],
+    requires: "purchases.view",
+    route: "/purchases/payables",
+  },
+  {
+    title: "Record a supplier payment",
+    body: "Money leaving the shop to a supplier, against their running balance or one bill.",
+    stepKeys: [
+      "Open the supplier from Suppliers or Purchases, then Payables.",
+      "Tap Pay and write the amount that was handed over.",
+      "Choose cash or bank transfer, then save.",
+    ],
+    requires: "payments.create",
+    route: "/payments",
+  },
+  {
+    title: "Make a sale",
+    body: "The counter: goods out, cash or credit in.",
+    stepKeys: [
+      "Open New sale.",
+      "Choose the customer, or leave it as a walk-in cash sale.",
+      "Add the items and check the quantity and price.",
+      "Choose cash or credit and save.",
+    ],
+    requires: "sales.create",
+    route: "/sales/new",
+  },
+  {
+    title: "Collect money a customer owes",
+    body: "A payment against a customer's account, not a sale.",
+    stepKeys: [
+      "Open the customer's account.",
+      "Tap Record payment and write what was received.",
+      "Save. The balance drops at once.",
+    ],
+    requires: "customers.view",
+    route: "/customers",
+  },
+  {
+    title: "See profit and reports",
+    body: "Sales, cost of goods, profit and credit for the period you pick.",
+    stepKeys: [
+      "Open Reports.",
+      "Pick the period first — it decides everything below.",
+      "Profit is revenue minus the cost recorded on each sold line.",
+    ],
+    requires: "reports.view",
+    route: "/reports",
+  },
+  {
+    title: "See the day's money",
+    body: "Money in and out, expenses, drawings and the net position.",
+    stepKeys: [
+      "Open Money (Finance).",
+      "The period at the top decides the figures.",
+      "Record income, an expense or a drawing from the same screen.",
+    ],
+    requires: "payments.view",
+    route: (ctx) => FINANCE_ROUTE(ctx),
+  },
+  {
+    title: "Check stock and reorder",
+    body: "What is on the shelf, what is low and what to buy next.",
+    stepKeys: [
+      "Open Inventory for the branch's stock list.",
+      "Low stock marks the packs at or below their warning level.",
+      "Reorder suggestions turns that into a shopping list.",
+    ],
+    requires: "inventory.view",
+    route: "/inventory/reorder",
+  },
+  {
+    title: "Add or change staff and access",
+    body: "Who works here and what each role may open.",
+    stepKeys: [
+      "Open Employees to add a person or change their role.",
+      "Open Roles and access to decide what a role may do.",
+      "A change applies the next time that person's screens load.",
+    ],
+    requires: "employees.view",
+    route: "/employees",
+  },
+  {
+    title: "See the branches",
+    body: "The shops or stores this business runs, and which one you are working in.",
+    stepKeys: [
+      "Open Settings, then Branches.",
+      "Each branch has its own stock, sales and team.",
+      "The active branch is the one the app is showing.",
+    ],
+    requires: null,
+    route: () => BRANCH_ROUTE_NAME,
+  },
+];
+
+const BRANCH_ROUTE_NAME = "/settings/hub/branches";
+
 export const TOOLS = [
   {
     name: "sales_summary",
@@ -1862,6 +2001,298 @@ export const TOOLS = [
           })),
         },
         sources: [{ label: "Returns", route: routeFor(ctx.shell, "/history/returns") }],
+      };
+    },
+  },
+
+  {
+    name: "find_screen",
+    title: "Where to do something",
+    description:
+      "Where in the app a task is done, with the steps on that screen, filtered to the screens this account may open. Use for 'where do I add a product', 'how do I record a payment', 'which screen shows profit', 'guide me through a purchase'.",
+    permission: null,
+    parameters: {
+      type: "object",
+      properties: {
+        task: { type: "string", description: "What the person wants to do, in their own words." },
+      },
+      required: ["task"],
+    },
+    async run(ctx, args) {
+      const task = String(args?.task ?? "").trim();
+      const words = expand(tokenise(task));
+      const offered = SCREENS.filter((s) => !s.requires || ctx.permissions.includes(s.requires));
+      const scored = offered
+        .map((screen) => ({
+          screen,
+          score: scoreTopic({ title: screen.title, body: screen.body, steps: screen.stepKeys }, words),
+        }))
+        .filter((row) => row.score >= 3)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+      if (!scored.length) {
+        return {
+          title: "Not sure where",
+          spoken: `I could not match "${task}" to a screen this account can open. Name the job in a few words — a sale, a purchase, a payment, stock or a report — and I will tell you where it lives.`,
+          facts: { query: task, screensMatched: 0 },
+          sources: [{ label: "App guide", route: routeFor(ctx.shell, "/guide") }],
+        };
+      }
+
+      const best = scored[0].screen;
+      const path = typeof best.route === "function" ? best.route(ctx) : best.route;
+      const spoken = `${best.title}. ${best.body} ${best.stepKeys.slice(0, 4).join(" ")}`;
+      return {
+        title: best.title,
+        spoken,
+        facts: {
+          task,
+          screen: best.title,
+          explanation: best.body,
+          steps: best.stepKeys,
+          related: scored.slice(1).map((row) => ({
+            title: row.screen.title,
+            explanation: row.screen.body,
+          })),
+        },
+        sources: [{ label: best.title, route: routeFor(ctx.shell, path) }],
+      };
+    },
+  },
+
+  {
+    name: "supplier_account",
+    title: "One supplier's account",
+    description:
+      "One supplier's whole account: what is still owed, the bills that are open, and the payments already made to them. Use for 'what do I owe Bayer', 'which bills are open with Ali Traders', 'how much have I paid this supplier', 'supplier statement'.",
+    permission: "companies.view",
+    parameters: {
+      type: "object",
+      properties: { name: { type: "string", description: "Supplier name, or part of it." } },
+      required: ["name"],
+    },
+    async run(ctx, args) {
+      const term = String(args?.name ?? "").trim();
+      if (!term) throw new DataError("Which supplier?", 400);
+      const safe = term.replace(/[(),*%]/g, "").slice(0, 60);
+      const rows = await ctx.client.select(
+        "companies",
+        `select=id,name,contact_person,phone,outstanding_payable,is_active&name=ilike.*${encodeURIComponent(safe)}*&order=name&limit=5`,
+      );
+      const found = [];
+      for (const company of rows ?? []) {
+        if (await recordVisibleInBranch(ctx, "company", company.id)) found.push(company);
+      }
+      if (!found.length) {
+        return {
+          title: "No such supplier",
+          spoken: `I could not find a supplier matching "${term}" in this branch.`,
+          facts: { query: term, matches: 0 },
+          sources: [{ label: "Suppliers", route: routeFor(ctx.shell, "/companies") }],
+        };
+      }
+
+      const company = found[0];
+      // The same rule the payables screen uses: a branch account reads this branch's balance,
+      // never the whole company's.
+      let owed = Number(company.outstanding_payable) || 0;
+      if (!seesAllBranches(ctx)) {
+        const balances = (await ctx.client.rpc("get_branch_company_balances")) ?? [];
+        owed = Number(balances.find((b) => b.company_id === company.id)?.outstanding_payable) || 0;
+      }
+      const scope = seesAllBranches(ctx) ? "" : branchFilter(ctx);
+      const bills = await ctx.client.select(
+        "purchases",
+        `select=purchase_number,total_amount,amount_paid,amount_due,status,created_at${scope}&company_id=eq.${company.id}&amount_due=gt.0&status=neq.cancelled&order=created_at.desc&limit=10`,
+      );
+      const payments = await ctx.client.select(
+        "supplier_payments",
+        `select=amount,method,created_at,purchase_id${scope}&company_id=eq.${company.id}&order=created_at.desc&limit=10`,
+      );
+      const openBills = (bills ?? []).map((b) => ({
+        number: b.purchase_number,
+        total: nf.format(Number(b.total_amount) || 0),
+        paid: nf.format(Number(b.amount_paid) || 0),
+        owed: nf.format(Number(b.amount_due) || 0),
+        at: shopTime(b.created_at),
+      }));
+      const paidRows = (payments ?? []).map((p) => ({
+        amount: nf.format(Number(p.amount) || 0),
+        method: p.method ?? null,
+        at: shopTime(p.created_at),
+        againstBill: !!p.purchase_id,
+      }));
+      const spoken = owed > 0
+        ? `${company.name}: ${spokenMoney(owed)} is still owed, across ${openBills.length} open bill${openBills.length === 1 ? "" : "s"}. ${paidRows.length ? `The last payment was ${spokenMoney(paidRows[0].amount)} on ${paidRows[0].at}.` : "No payment has been recorded to them yet."}`
+        : `${company.name} is fully settled with this branch.${paidRows.length ? ` The last payment was ${spokenMoney(paidRows[0].amount)} on ${paidRows[0].at}.` : ""}`;
+      return {
+        title: company.name,
+        spoken,
+        facts: {
+          supplier: company.name,
+          phone: company.phone ?? null,
+          owed: nf.format(owed),
+          openBills,
+          payments: paidRows,
+        },
+        sources: [
+          { label: `${company.name} account`, route: routeFor(ctx.shell, `/companies/${company.id}`) },
+          { label: "Payables", route: routeFor(ctx.shell, "/purchases/payables") },
+        ],
+      };
+    },
+  },
+
+  {
+    name: "stock_movements",
+    title: "Why stock changed",
+    description:
+      "The recorded ins and outs behind a product's stock: purchases, sales and adjustments, newest first. Use for 'why is this stock low', 'stock history', 'what moved this product', 'where did the stock go'.",
+    permission: "products.view",
+    parameters: {
+      type: "object",
+      properties: { name: { type: "string", description: "Product name, or part of it." } },
+      required: ["name"],
+    },
+    async run(ctx, args) {
+      const term = String(args?.name ?? "").trim();
+      if (!term) throw new DataError("Which product?", 400);
+      const safe = term.replace(/[(),*%]/g, "").slice(0, 60);
+      const products = await ctx.client.select(
+        "products",
+        `select=id,name&name=ilike.*${encodeURIComponent(safe)}*&order=name&limit=10`,
+      );
+      const visibleIds = await branchProductIds(ctx);
+      const rows = (products ?? []).filter((p) => !visibleIds || visibleIds.has(p.id));
+      if (!rows.length) {
+        return {
+          title: "No such product",
+          spoken: `I could not find a product matching "${term}" in this branch.`,
+          facts: { query: term, matches: 0 },
+          sources: [{ label: "Products", route: routeFor(ctx.shell, "/products") }],
+        };
+      }
+
+      const product = rows[0];
+      const allowCost = await ctx.client.hasPermission("reports.view");
+      const moves = await ctx.client.select(
+        "inventory_movements",
+        `select=movement_type,qty_change,qty_after,reference_type,notes,created_at${allowCost ? ",unit_cost" : ""}&product_id=eq.${product.id}&order=created_at.desc&limit=30`,
+      );
+      const shaped = (moves ?? []).map((m) => ({
+        kind: m.movement_type,
+        qty: Number(m.qty_change) || 0,
+        after: Number(m.qty_after) || 0,
+        reference: m.reference_type ?? null,
+        note: m.notes ?? null,
+        at: shopTime(m.created_at),
+        ...(allowCost ? { unitCost: m.unit_cost == null ? null : nf.format(Number(m.unit_cost)) } : {}),
+      }));
+      const inQty = shaped.reduce((sum, m) => sum + (m.qty > 0 ? m.qty : 0), 0);
+      const outQty = shaped.reduce((sum, m) => sum + (m.qty < 0 ? -m.qty : 0), 0);
+      const spoken = shaped.length
+        ? `${product.name} has ${shaped.length} recorded movement${shaped.length === 1 ? "" : "s"} in the recent history: ${inQty} in and ${outQty} out. The latest was ${shaped[0].kind} of ${Math.abs(shaped[0].qty)} on ${shaped[0].at}.`
+        : `No movement has been recorded for ${product.name} yet, so its stock has no history behind it.`;
+      return {
+        title: `${product.name} — stock history`,
+        spoken,
+        facts: {
+          product: product.name,
+          count: shaped.length,
+          inQty,
+          outQty,
+          movements: shaped,
+        },
+        notes: allowCost ? [] : ["Cost values are not shown to this account."],
+        sources: [{ label: product.name, route: routeFor(ctx.shell, `/products/${product.id}`) }],
+      };
+    },
+  },
+
+  {
+    name: "payments_history",
+    title: "Payments in and out",
+    description:
+      "Money actually received from customers and paid to suppliers in a period, with a count and the recorded rows. Use for 'payments today', 'how much cash came in', 'what did I pay suppliers this week', 'customer payments this month'.",
+    permission: "payments.view",
+    parameters: {
+      type: "object",
+      properties: {
+        range: { type: "string", enum: ["today", "yesterday", "week", "month", "all"], description: "The period. Default today." },
+        from: { type: "string", description: "Start date YYYY-MM-DD for a custom period." },
+        to: { type: "string", description: "End date YYYY-MM-DD, inclusive." },
+        scope: { type: "string", enum: ["current", "all"], description: "Owner only: current branch or the whole business. Default all." },
+      },
+    },
+    async run(ctx, args) {
+      const range = resolveRange(args ?? {});
+      const all = seesAllBranches(ctx) && args?.scope !== "current";
+      const filter = branchScopedFilter(ctx, all);
+      const [received, paid] = await Promise.all([
+        ctx.client.select(
+          "customer_payments",
+          `select=amount,method,created_at,customer_id${filter}&created_at=gte.${range.fromIso}&created_at=lt.${range.toIso}&order=created_at.desc&limit=500`,
+        ),
+        ctx.client.select(
+          "supplier_payments",
+          `select=amount,method,created_at,company_id${filter}&created_at=gte.${range.fromIso}&created_at=lt.${range.toIso}&order=created_at.desc&limit=500`,
+        ),
+      ]);
+      const customersIn = received ?? [];
+      const suppliersOut = paid ?? [];
+      const inTotal = customersIn.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+      const outTotal = suppliersOut.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+
+      // Names are read only for the rows being shown, and only for an account that may see the
+      // directory the name comes from.
+      const customerNames = new Map();
+      const companyNames = new Map();
+      if (ctx.permissions.includes("customers.view")) {
+        const ids = [...new Set(customersIn.map((r) => r.customer_id).filter(Boolean))].slice(0, 100);
+        if (ids.length) {
+          const list = await ctx.client.select("customers", `select=id,name&id=in.(${ids.join(",")})`);
+          for (const c of list ?? []) customerNames.set(c.id, c.name);
+        }
+      }
+      if (ctx.permissions.includes("companies.view")) {
+        const ids = [...new Set(suppliersOut.map((r) => r.company_id).filter(Boolean))].slice(0, 100);
+        if (ids.length) {
+          const list = await ctx.client.select("companies", `select=id,name&id=in.(${ids.join(",")})`);
+          for (const c of list ?? []) companyNames.set(c.id, c.name);
+        }
+      }
+      const rows = [
+        ...customersIn.map((r) => ({
+          direction: "in",
+          amount: nf.format(Number(r.amount) || 0),
+          method: r.method ?? null,
+          party: customerNames.get(r.customer_id) ?? null,
+          at: shopTime(r.created_at),
+        })),
+        ...suppliersOut.map((r) => ({
+          direction: "out",
+          amount: nf.format(Number(r.amount) || 0),
+          method: r.method ?? null,
+          party: companyNames.get(r.company_id) ?? null,
+          at: shopTime(r.created_at),
+        })),
+      ].sort((a, b) => (a.at < b.at ? 1 : -1));
+
+      const spoken = `For ${range.label}: ${spokenMoney(inTotal)} was received from customers in ${customersIn.length} payment${customersIn.length === 1 ? "" : "s"}, and ${spokenMoney(outTotal)} was paid to suppliers in ${suppliersOut.length} payment${suppliersOut.length === 1 ? "" : "s"}.`;
+      return {
+        title: `Payments ${range.label}`,
+        spoken,
+        facts: {
+          period: range.label,
+          scope: all ? "all branches" : "current branch",
+          received: nf.format(inTotal),
+          paidOut: nf.format(outTotal),
+          receivedCount: customersIn.length,
+          paidCount: suppliersOut.length,
+          payments: rows.slice(0, 30),
+        },
+        sources: [{ label: "Payments", route: routeFor(ctx.shell, "/payments") }],
       };
     },
   },

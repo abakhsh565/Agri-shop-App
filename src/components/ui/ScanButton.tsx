@@ -3,7 +3,7 @@ import { useDelayedDismiss } from "@/hooks/usePresence";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
-import { scanFromCamera } from "@/lib/barcode";
+import { CameraPermissionError, scanFromCamera } from "@/lib/barcode";
 import { useUIStore } from "@/stores/uiStore";
 import { useT, tNow } from "@/lib/i18n";
 import { Scan, X, Keyboard } from "lucide-react";
@@ -46,7 +46,13 @@ export default function ScanButton({ onScan, label, size = "md" }: ScanButtonPro
         setShowManual(true);
       }
     } catch (err) {
-      addToast(tNow("copy.cameraFailed"), "error");
+      // A refused camera is a permission answer, not a broken scanner. The registry already
+      // asked once (and skipped a dialog Android would suppress); this says what to do next.
+      if (err instanceof CameraPermissionError) {
+        addToast(tNow("scan.cameraPermission"), "warning");
+      } else {
+        addToast(tNow("copy.cameraFailed"), "error");
+      }
       setShowManual(true);
     } finally {
       setScanning(false);

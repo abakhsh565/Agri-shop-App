@@ -869,7 +869,121 @@ function helpTopic(f: any, { t }: WidgetHelpers): Card {
   return { meta: t("assistant.s.fromGuide"), body };
 }
 
+/**
+ * One supplier's statement: what is left, the bills that make it up, and what has been paid.
+ *
+ * The same two halves the supplier's own page shows, so "why is this balance what it is" can be
+ * answered without leaving the conversation.
+ */
+function supplierAccount(f: any, { t }: WidgetHelpers): Card {
+  const bills = f.openBills ?? [];
+  const payments = f.payments ?? [];
+  const body: React.ReactNode[] = [
+    <Stats key="stats" items={[<Stat key="o" label={t("assistant.l.totalOwed")} value={money(f.owed)} />]} />,
+  ];
+  if (bills.length) {
+    body.push(<div key="bills-head" className="ds-section px-4 pt-3 pb-1">{t("assistant.l.openBills")}</div>);
+    for (const bill of bills.slice(0, 8)) {
+      body.push(
+        <ListRow key={`bill-${bill.number}`} icon={Receipt} title={bill.number} meta={bill.at} value={money(bill.owed)} />,
+      );
+    }
+  }
+  for (const payment of payments.slice(0, 6)) {
+    body.push(
+      <ListRow
+        key={`paid-${payment.at}-${payment.amount}`}
+        icon={ArrowUpRight}
+        title={money(payment.amount)}
+        meta={[payment.at, payment.method, payment.againstBill ? t("assistant.l.payment") : null].filter(Boolean).join(" · ")}
+      />,
+    );
+  }
+  if (!bills.length && !payments.length) {
+    body.push(<EmptyState key="e" icon={Truck} title={t("assistant.empty.dues")} />);
+  }
+  return { meta: f.supplier ?? null, body };
+}
+
+/** The ins and outs behind one product's stock, newest first. */
+function stockMovements(f: any, { t }: WidgetHelpers): Card {
+  const moves = f.movements ?? [];
+  if (!moves.length) {
+    return { meta: f.product ?? null, body: [<EmptyState key="e" icon={Boxes} title={t("assistant.empty.movements")} />] };
+  }
+  return {
+    meta: f.product ?? null,
+    body: [
+      <Stats
+        key="stats"
+        items={[
+          <Stat key="in" label={t("assistant.l.inQty")} value={String(f.inQty ?? 0)} />,
+          <Stat key="out" label={t("assistant.l.outQty")} value={String(f.outQty ?? 0)} />,
+          <Stat key="n" label={t("assistant.l.changes")} value={String(f.count ?? moves.length)} />,
+        ]}
+      />,
+      ...moves.slice(0, 12).map((move: any) => (
+        <ListRow
+          key={`${move.at}-${move.kind}-${move.qty}`}
+          icon={move.qty >= 0 ? ArrowDownLeft : ArrowUpRight}
+          title={titleCase(move.kind)}
+          qualifier={move.note ?? move.reference ?? undefined}
+          meta={move.at}
+          value={`${move.qty > 0 ? "+" : ""}${move.qty}`}
+        />
+      )),
+    ],
+  };
+}
+
+/** Money that actually moved: customer receipts and supplier payments, together. */
+function paymentsHistory(f: any, { t }: WidgetHelpers): Card {
+  const rows = f.payments ?? [];
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="in" label={t("assistant.l.received")} value={money(f.received)} />,
+        <Stat key="out" label={t("assistant.l.paidOut")} value={money(f.paidOut)} />,
+      ]}
+    />,
+  ];
+  if (!rows.length) {
+    body.push(<EmptyState key="e" icon={Wallet} title={t("assistant.empty.payments")} />);
+  } else {
+    for (const row of rows.slice(0, 15)) {
+      body.push(
+        <ListRow
+          key={`${row.direction}-${row.at}-${row.amount}`}
+          icon={row.direction === "in" ? ArrowDownLeft : ArrowUpRight}
+          title={row.party ?? (row.direction === "in" ? t("assistant.l.customers") : t("assistant.l.payables"))}
+          meta={[row.at, row.method].filter(Boolean).join(" · ")}
+          value={money(row.amount)}
+        />,
+      );
+    }
+  }
+  return { meta: f.period ?? null, body };
+}
+
+/** Where a job is done, and the order of the buttons on that screen. */
+function findScreen(f: any, { t }: WidgetHelpers): Card {
+  const steps = f.steps ?? [];
+  if (!steps.length) return null;
+  const body: React.ReactNode[] = steps.map((step: string, index: number) => (
+    <ListRow key={`step-${index}`} icon={List} title={step} />
+  ));
+  for (const related of f.related ?? []) {
+    body.push(<ListRow key={`rel-${related.title}`} icon={BookOpen} title={related.title} description={related.explanation ?? undefined} />);
+  }
+  return { meta: f.screen ?? null, body };
+}
+
 const RENDERERS: Record<string, (f: any, helpers: WidgetHelpers) => Card> = {
+  supplier_account: supplierAccount,
+  stock_movements: stockMovements,
+  payments_history: paymentsHistory,
+  find_screen: findScreen,
   sales_summary: salesSummary,
   profit_summary: profitSummary,
   customer_account: customerAccount,

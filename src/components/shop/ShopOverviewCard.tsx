@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "@/lib/i18n";
 import { useShopStore } from "@/stores/shopStore";
@@ -79,7 +79,6 @@ export default function ShopOverviewCard() {
 
   const branches = useShopStore((s) => s.branches);
   const branchesLoaded = useShopStore((s) => s.branchesLoaded);
-  const loadBranches = useShopStore((s) => s.loadBranches);
 
   // The branch this card speaks for comes from the one store that owns that fact. The tenant
   // check matters between a shop switch and its reload: the previous business's rows are still
@@ -88,13 +87,17 @@ export default function ShopOverviewCard() {
   const shopBranches = branches.filter((branch) => branch.tenantId === activeShopId);
   const activeBranch = shopBranches.find((branch) => branch.id === activeBranchId) ?? null;
 
-  // This screen is reached without the dashboard's preload, so it asks for the branch list it
-  // reads. The live store flags are checked rather than the render's copies: the Branches block
-  // may be mounting in the same commit and may have just started the same call.
+  // The figures are branch totals the server computes, and this screen can be the first place
+  // someone looks after stock changed — an add, a purchase, a sale. Reading the cached list
+  // here is what made the card show a figure from before the delivery; so ask for it again
+  // every time the card appears, once per business, without looping when the flag flips.
+  const refreshedFor = useRef<string | null>(null);
   useEffect(() => {
+    if (!activeShopId || refreshedFor.current === activeShopId) return;
+    refreshedFor.current = activeShopId;
     const state = useShopStore.getState();
-    if (!state.branchesLoaded && !state.branchesLoading) void state.loadBranches();
-  }, [branchesLoaded, loadBranches, activeShopId]);
+    if (!state.branchesLoading) void state.loadBranches();
+  }, [activeShopId]);
 
   // The employee figure is the same population the People › Employees screen counts, read from
   // the one store both surfaces use. The branch row's own `employee_count` counts signed-in

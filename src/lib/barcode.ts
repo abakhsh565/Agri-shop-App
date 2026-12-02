@@ -132,6 +132,18 @@ interface ScannerLabels {
 }
 
 /**
+ * The camera was refused. A typed failure, not `null`, because `null` already means "the reader
+ * backed out": the screen has to say the difference and point at Settings instead of pretending
+ * the phone has no camera.
+ */
+export class CameraPermissionError extends Error {
+  constructor() {
+    super("CAMERA_PERMISSION_DENIED");
+    this.name = "CameraPermissionError";
+  }
+}
+
+/**
  * The camera overlay is built as raw DOM, so it cannot call `useT()` itself. The two
  * strings it draws are therefore passed in by the caller, which is a component and
  * does have the translator — otherwise the scanner was the one surface left in
@@ -149,6 +161,10 @@ export async function scanFromCamera(labels: ScannerLabels): Promise<ScanResult 
       // Settings screen owns the "open Android settings" story.
       const { requestCamera } = await import("@/lib/appPermissions");
       const permission = await requestCamera();
+      // Refused is an answer, not a reason to try a second camera implementation: the WebView
+      // fallback would ask again (Android suppresses the dialog) and end at the same dead end
+      // with a generic "camera unavailable". The caller shows the permission message instead.
+      if (permission === "denied") throw new CameraPermissionError();
       if (permission === "granted") {
         // Race scan against 10s timeout — if MLKit hangs, fall through to web scanner
         const scanPromise = BarcodeScanner.scan({
@@ -168,7 +184,10 @@ export async function scanFromCamera(labels: ScannerLabels): Promise<ScanResult 
         return null;
       }
     }
-  } catch {
+  } catch (error) {
+    // A refused camera must leave this function as itself; only plugin/timeout failures are
+    // allowed to fall through to the web scanner below.
+    if (error instanceof CameraPermissionError) throw error;
     // MLKit not available or timed out — fall through to web scanner
   }
 
@@ -197,7 +216,7 @@ export async function scanFromCamera(labels: ScannerLabels): Promise<ScanResult 
     `;
     document.body.appendChild(overlay);
 
-    return new Promise<ScanResult | null>((resolve) => {
+    return new Promise<ScanResult | null>((resolve, reject) => {
       let resolved = false;
       const cleanup = () => {
         if (resolved) return;
@@ -240,6 +259,13 @@ export async function scanFromCamera(labels: ScannerLabels): Promise<ScanResult 
       ).catch((err) => {
         if (import.meta.env.DEV) console.warn("html5-qrcode start failed:", err);
         cleanup();
+        // The browser's own refusal is the same dead end as the native one: say so, rather than
+        // reporting a cancelled scan and leaving the reader with manual entry as the only clue.
+        const name = (err as { name?: string } | undefined)?.name;
+        if (name === "NotAllowedError" || name === "SecurityError") {
+          reject(new CameraPermissionError());
+          return;
+        }
         resolve(null);
       });
 

@@ -50,6 +50,8 @@ export interface CreditRequest {
   status: "submitted" | "offer_sent" | "accepted" | "declined" | "cancelled";
   requested_amount: number | null;
   requested_note: string | null;
+  /** The products the farmer picked in the app; one or more, same shape as offer_lines. */
+  request_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
   offer_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
   offer_total: number | null;
   offer_due_on: string | null;

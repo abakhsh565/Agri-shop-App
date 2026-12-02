@@ -51,7 +51,10 @@ export default function Sheet({
   actionLabel,
   onAction,
   children,
-  maxHeight = "85vh",
+  // A sheet never becomes the screen: this reserves a strip of the page above it even on a
+  // short phone, and the body scrolls inside the cap. 85vh covered almost the whole phone and
+  // left no backdrop to tap.
+  maxHeight = "min(76dvh, calc(100dvh - 92px))",
   centered = false,
 }: SheetProps) {
   const t = useT();
