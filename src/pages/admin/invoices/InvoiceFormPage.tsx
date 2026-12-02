@@ -14,6 +14,7 @@ import ListRow from "@/components/ui/ListRow";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { formatCurrency } from "@/lib/formatters";
 import { pkToday } from "@/lib/pkDate";
+import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { loadBusinessProfile } from "@/lib/businessProfile";
@@ -544,7 +545,7 @@ export default function InvoiceFormPage() {
               <ContactPickButton
                 variant="icon"
                 testId="invoice-contact-pick"
-                onPick={(contact) => contact.phone && setPhone(contact.phone)}
+                onPick={(contact) => contact.phone && setPhone(digitsOnlyPhone(contact.phone))}
               />
             </div>
             <Input label={t("invoice.address")} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t("invoice.optional")} />

@@ -18,6 +18,7 @@ import Button from "@/components/ui/Button";
  */
 const LocationMap = lazy(() => import("@/components/ui/LocationMap"));
 import { useT } from "@/lib/i18n";
+import { requestLocation } from "@/lib/appPermissions";
 import { useThemeStore } from "@/stores/themeStore";
 import {
   GeoError,
@@ -77,7 +78,7 @@ export default function LocationPickerPage() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PickedPlace[]>([]);
   /** `idle` is "nothing asked yet", which is not the same as a search that found nothing. */
-  const [searchState, setSearchState] = useState<"idle" | "searching" | "empty" | "unreachable" | "locating" | "outside">("idle");
+  const [searchState, setSearchState] = useState<"idle" | "searching" | "empty" | "unreachable" | "locating" | "outside" | "denied">("idle");
   /**
    * The place the pin is sitting on right now — from a drag, a tap, or a search row.
    *
@@ -134,6 +135,13 @@ export default function LocationPickerPage() {
       return;
     }
     setSearchState("locating");
+    // The same rule as the sheet version: ask the registry, and if the answer is no, say so —
+    // "the map could not be reached" is the wrong sentence for a refused permission.
+    const access = await requestLocation();
+    if (access !== "granted") {
+      setSearchState("denied");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
@@ -247,6 +255,11 @@ export default function LocationPickerPage() {
         {searchState === "unreachable" && (
           <p className="text-xs" style={{ color: "var(--error)" }} data-testid="location-unreachable">
             {t("location.unreachable")}
+          </p>
+        )}
+        {searchState === "denied" && (
+          <p className="text-xs" style={{ color: "var(--error)" }} data-testid="location-denied">
+            {t("location.permissionDenied")}
           </p>
         )}
 

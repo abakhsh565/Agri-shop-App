@@ -160,6 +160,54 @@ describe("cross-module assistant tools", () => {
     expect(calls).toEqual([]);
   });
 
+  it("compares a period with the one before it and names the best day", async () => {
+    const today = new Date();
+    const iso = (daysAgo: number) => new Date(today.getTime() - daysAgo * 86_400_000).toISOString();
+    const { ctx } = setup({
+      permissions: ["sales.view"],
+      tables: {
+        sales: [
+          { id: "s1", sale_number: "SALE-1", total_amount: 4000, amount_paid: 4000, amount_due: 0, created_at: iso(0), employee_name: "Ali" },
+          { id: "s2", sale_number: "SALE-2", total_amount: 1000, amount_paid: 0, amount_due: 1000, created_at: iso(8), employee_name: "Ali" },
+        ],
+        sale_items: [{ sale_id: "s1", product_name: "Lambda", variant_name: "1kg", qty: 2, line_total: 4000 }],
+      },
+    });
+    const result = await runTool("sales_trend", ctx, { range: "week" });
+    expect(result.facts.total).toBe("5,000");
+    // The mock client returns the same rows for every query, so the direction is compared
+    // against itself here; the shape and the figures are what this test pins.
+    expect(["up", "down", "flat"]).toContain(result.facts.direction);
+    expect(result.facts.best?.total).toBe("4,000");
+    expect(result.facts.topProducts[0]).toMatchObject({ name: "Lambda 1kg", qty: 2 });
+  });
+
+  it("puts overdue credit in its own bucket, by the shop's own date", async () => {
+    const { ctx } = setup({
+      permissions: ["customers.view"],
+      seeAllBranches: true,
+      experience: "owner",
+      branchScope: null,
+      tables: {
+        customers: [
+          { id: "c1", name: "Yaqoob", phone: "03001234567", credit_limit: 5000, outstanding_balance: 6000, due_date: "2026-11-01" },
+          { id: "c2", name: "Ahmed", phone: "03007654321", credit_limit: 5000, outstanding_balance: 2000, due_date: null },
+        ],
+      },
+    });
+    const result = await runTool("receivables_aging", ctx, {});
+    expect(result.facts.count).toBe(2);
+    expect(result.facts.buckets.overdue).toEqual({ count: 1, amount: "6,000" });
+    expect(result.facts.buckets.noDueDate).toEqual({ count: 1, amount: "2,000" });
+  });
+
+  it("scopes returns to the active branch for a restricted account", async () => {
+    const { ctx, calls } = setup({ permissions: ["sales.view"] });
+    await runTool("returns_overview", ctx, { range: "month" });
+    const query = calls.find((c) => c.kind === "select" && c.table === "returns")?.query;
+    expect(query).toContain("branch_id=eq.branch-a");
+  });
+
   it("does not offer purchase or finance tools to a sales-only employee", () => {
     const names = toolsFor(["sales.view", "inventory.view"]).map((tool: { name: string }) => tool.name);
     expect(names).not.toContain("purchases_overview");

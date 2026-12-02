@@ -694,6 +694,134 @@ function employeeActivity(f: any, { t }: WidgetHelpers): Card {
   return { meta: f.period ?? null, body };
 }
 
+function salesTrend(f: any, { t }: WidgetHelpers): Card {
+  const series = f.series ?? [];
+  const products = f.topProducts ?? [];
+  if (!series.length && !products.length) {
+    return { meta: f.period ?? null, body: [<EmptyState key="e" icon={Receipt} title={t("assistant.empty.trend")} />] };
+  }
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="t" label={t("assistant.l.total")} value={money(f.total)} />,
+        <Stat key="p" label={t("assistant.l.previous")} value={f.previousTotal == null ? "—" : money(f.previousTotal)} />,
+        <Stat
+          key="c"
+          label={t("assistant.l.change")}
+          value={f.changePercent == null ? "—" : `${f.changePercent > 0 ? "+" : ""}${f.changePercent}%`}
+        />,
+        <Stat
+          key="b"
+          label={f.unit === "month" ? t("assistant.l.bestMonth") : t("assistant.l.bestDay")}
+          value={f.best ? money(f.best.total) : "—"}
+        />,
+      ]}
+    />,
+  ];
+  for (const point of series.slice(-8)) {
+    body.push(<ListRow key={`d-${point.day}`} icon={Receipt} title={String(point.day)} value={money(point.total)} />);
+  }
+  for (const product of products) {
+    body.push(
+      <ListRow
+        key={`p-${product.name}`}
+        icon={Package}
+        title={product.name}
+        meta={t("assistant.s.soldCount", { count: product.qty })}
+        value={money(product.total)}
+      />,
+    );
+  }
+  return { meta: f.period ?? null, body };
+}
+
+function receivablesAging(f: any, { t }: WidgetHelpers): Card {
+  if (!f.count) {
+    return { meta: f.scope ?? null, body: [<EmptyState key="e" icon={Users} title={t("assistant.empty.customers")} />] };
+  }
+  const buckets = f.buckets ?? {};
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="t" label={t("assistant.l.totalOwed")} value={money(f.totalOwed)} />,
+        <Stat key="o" label={t("assistant.l.overdue")} value={money(buckets.overdue?.amount)} />,
+        <Stat key="c" label={t("assistant.l.customers")} value={String(f.count)} />,
+        <Stat key="n" label={t("assistant.l.overdue")} value={String(buckets.overdue?.count ?? 0)} />,
+      ]}
+    />,
+  ];
+  const order: [string, string][] = [
+    ["overdue", "assistant.l.overdue"],
+    ["dueToday", "assistant.l.dueToday"],
+    ["upcoming", "assistant.l.upcoming"],
+    ["noDueDate", "assistant.l.noDueDate"],
+  ];
+  for (const [key, labelKey] of order) {
+    const bucket = buckets[key];
+    if (!bucket?.count) continue;
+    body.push(
+      <ListRow
+        key={`bucket-${key}`}
+        icon={key === "overdue" ? AlertTriangle : List}
+        title={t(labelKey)}
+        meta={t("assistant.l.customers") + ": " + bucket.count}
+        value={money(bucket.amount)}
+      />,
+    );
+  }
+  for (const customer of f.customers ?? []) {
+    const detail =
+      customer.daysLate != null && customer.daysLate > 0
+        ? `${t("assistant.s.daysLate", { count: customer.daysLate })} · ${customer.dueDate}`
+        : customer.dueDate ?? t("assistant.l.noDueDate");
+    body.push(
+      <ListRow
+        key={customer.name + (customer.phone ?? "")}
+        icon={User}
+        title={customer.name}
+        qualifier={customer.phone ?? undefined}
+        meta={detail}
+        value={money(customer.owed)}
+      />,
+    );
+  }
+  return { meta: f.scope ?? null, body };
+}
+
+function returnsOverview(f: any, { t }: WidgetHelpers): Card {
+  if (!f.count) {
+    return { meta: f.period ?? null, body: [<EmptyState key="e" icon={ArrowUpRight} title={t("assistant.empty.returns")} />] };
+  }
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="c" label={t("assistant.l.returns")} value={String(f.count)} />,
+        <Stat key="r" label={t("assistant.l.refunded")} value={money(f.refunded)} />,
+      ]}
+    />,
+  ];
+  for (const reason of f.reasons ?? []) {
+    body.push(
+      <ListRow key={`reason-${reason.reason}`} icon={List} title={reason.reason} meta={t("assistant.l.reason")} value={String(reason.count)} />,
+    );
+  }
+  for (const row of f.returns ?? []) {
+    body.push(
+      <ListRow
+        key={`${row.number}-${row.at}`}
+        icon={ArrowUpRight}
+        title={row.number ?? t("assistant.l.returns")}
+        meta={[row.customer, row.at, row.resolution].filter(Boolean).join(" · ")}
+        value={money(row.amount)}
+      />,
+    );
+  }
+  return { meta: f.period ?? null, body };
+}
+
 function myAbilities(f: any, { t }: WidgetHelpers): Card {
   const granted = f.granted ?? [];
   const body: React.ReactNode[] = granted.map((item: any) => (
@@ -757,6 +885,9 @@ const RENDERERS: Record<string, (f: any, helpers: WidgetHelpers) => Card> = {
   inventory_overview: inventoryOverview,
   customer_directory: customerDirectory,
   product_catalogue: productCatalogue,
+  sales_trend: salesTrend,
+  receivables_aging: receivablesAging,
+  returns_overview: returnsOverview,
   employee_activity: employeeActivity,
   my_abilities: myAbilities,
   help_topic: helpTopic,

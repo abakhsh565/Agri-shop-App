@@ -40,6 +40,9 @@ const TOOL_TITLE_KEYS: Record<string, string> = {
   inventory_overview: "assistant.tool.inventory",
   customer_directory: "assistant.tool.customers",
   product_catalogue: "assistant.tool.catalogue",
+  sales_trend: "assistant.tool.trend",
+  receivables_aging: "assistant.tool.aging",
+  returns_overview: "assistant.tool.returns",
   my_abilities: "assistant.tool.abilities",
   help_topic: "assistant.tool.help",
 };

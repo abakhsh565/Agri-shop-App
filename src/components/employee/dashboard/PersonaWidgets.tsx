@@ -263,7 +263,13 @@ export default function EmployeePersonaWidgets({
     supplier_payables: canSeeDashboard("supplier_payables") && canPurchases,
     team_performance: canSeeDashboard("team_performance") && canTeam,
     money_movements: canSeeDashboard("money_movements") && canPayments,
-    quick_alerts: canSeeDashboard("quick_alerts") && canAlerts,
+    // Alerts are drawn only when the role can see at least one of the three record types an
+    // alert can point at. Without this, a role holding `alerts.view` but none of the data
+    // grants was shown a permanent "All clear" — a statement about records it cannot read.
+    quick_alerts:
+      canSeeDashboard("quick_alerts") &&
+      canAlerts &&
+      (canCustomers || canInventory || canPurchases),
   };
 
   const wantsExpenses = allowed.expense_analysis;
@@ -758,8 +764,11 @@ export default function EmployeePersonaWidgets({
       <Section
         key="quick_alerts"
         title={t("dashboard.quickAlertsTitle")}
-        actionLabel={t("dashboard.viewReports")}
-        onAction={() => navigate("/employee/reports")}
+        // The shortcut follows the permission it lands on: a role that may not read reports
+        // gets no "View reports" link into a screen its route guard will bounce.
+        {...(canReports
+          ? { actionLabel: t("dashboard.viewReports"), onAction: () => navigate("/employee/reports") }
+          : {})}
       >
         {unreadAlerts === 0 ? (
           <div className="flex items-center gap-2 py-1">

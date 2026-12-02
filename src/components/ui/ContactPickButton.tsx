@@ -1,18 +1,24 @@
 import { ContactRound } from "lucide-react";
-import { canPickContact, pickContact, type PickedContact } from "@/lib/contacts";
+import {
+  canPickContact,
+  pickContact,
+  ContactPickError,
+  type PickedContact,
+} from "@/lib/contacts";
 import { useT } from "@/lib/i18n";
+import { useUIStore } from "@/stores/uiStore";
 
 /**
  * The phone's own address book, as one control.
  *
- * WHY ONE COMPONENT. The Contact Picker API is not on every device: Android Chrome and the app's
- * WebView have it, desktop browsers and iOS do not. Every screen that entered a phone number used to
- * either draw a button that could only fail, or quietly not offer the phone's contacts at all. This
- * checks the capability first and renders NOTHING where the picker does not exist — a control that
- * can only fail is worse than no control.
+ * WHY ONE COMPONENT. Every screen that enters a phone number used to either draw a button that
+ * could only fail, or quietly not offer the phone's contacts at all. This checks the capability
+ * first and renders NOTHING where no picker exists — a control that can only fail is worse than no
+ * control.
  *
- * A refused permission is the reader's choice, not an error: `pickContact` answers null and this
- * control stays quiet. The caller decides what a picked contact fills (name, phone, or both).
+ * A refused permission is the reader's choice, not an error, but silence is not an answer: the
+ * button says what happened, and when Android has stopped asking it says where the permission can
+ * be changed. A cancelled picker stays quiet.
  */
 export default function ContactPickButton({
   onPick,
@@ -27,14 +33,22 @@ export default function ContactPickButton({
   disabled?: boolean;
 }) {
   const t = useT();
+  const addToast = useUIStore((s) => s.addToast);
   if (!canPickContact()) return null;
 
   async function choose() {
     try {
       const contact = await pickContact();
       if (contact) onPick(contact);
-    } catch {
-      // Permission refused or the picker was cancelled: nothing to report.
+    } catch (error) {
+      const code = error instanceof ContactPickError ? error.code : "failed";
+      if (code === "blocked") {
+        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
+      } else if (code === "unsupported") {
+        addToast(t("contacts.notSupported"), "error");
+      } else {
+        addToast(t("contacts.failed"), "error");
+      }
     }
   }
 

@@ -1617,6 +1617,256 @@ export const TOOLS = [
   },
 
   {
+    name: "sales_trend",
+    title: "How sales are moving",
+    description:
+      "Compares a period with the one before it and shows the day-by-day or month-by-month sales and the best-selling products. Use for 'how are sales going', 'is business better than last week', 'compare this month with last month', 'what was the best day', 'top products', 'best sellers'.",
+    permission: "sales.view",
+    parameters: {
+      type: "object",
+      properties: {
+        range: { type: "string", enum: ["today", "yesterday", "week", "month", "all"], description: "The period to compare. Default week." },
+        from: { type: "string", description: "Start date YYYY-MM-DD for a custom period." },
+        to: { type: "string", description: "End date YYYY-MM-DD, inclusive." },
+      },
+    },
+    async run(ctx, args) {
+      const range = resolveRange({ range: "week", ...(args ?? {}) });
+      const fromMs = new Date(range.fromIso).getTime();
+      const toMs = new Date(range.toIso).getTime();
+      const span = Math.max(toMs - fromMs, 1);
+      // "All time" has no previous period to compare with; inventing one would be a made-up
+      // comparison, so the answer simply covers the period asked for.
+      const comparable = range.key !== "all";
+      const previous = comparable
+        ? {
+            label: "the previous period",
+            fromIso: new Date(fromMs - span).toISOString(),
+            toIso: range.fromIso,
+          }
+        : null;
+      const [current, before] = await Promise.all([
+        salesInRange(ctx, range),
+        previous ? salesInRange(ctx, previous) : Promise.resolve([]),
+      ]);
+      const total = current.reduce((sum, sale) => sum + (Number(sale.total_amount) || 0), 0);
+      const beforeTotal = before.reduce((sum, sale) => sum + (Number(sale.total_amount) || 0), 0);
+
+      // The chart the report screen draws is by day for a short period and by month for a long
+      // one; the same rule here keeps 40 bars out of a spoken answer.
+      const byMonth = span > 31 * 86_400_000;
+      const keyOf = (iso) => {
+        const date = new Date(iso);
+        if (byMonth) return date.toLocaleDateString("en-CA", { timeZone: TZ_LABEL }).slice(0, 7);
+        return date.toLocaleDateString("en-CA", { timeZone: TZ_LABEL });
+      };
+      const buckets = new Map();
+      for (const sale of current) {
+        const key = keyOf(sale.created_at);
+        buckets.set(key, (buckets.get(key) ?? 0) + (Number(sale.total_amount) || 0));
+      }
+      const series = [...buckets.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([day, value]) => ({ day, total: nf.format(value), raw: value }));
+      const best = series.reduce((top, point) => (!top || point.raw > top.raw ? point : top), null);
+
+      // Best sellers, from the lines of exactly these sales. Chunked for the same reason as the
+      // profit read: a thousand uuids in one `in.(…)` is a failed request, not a slow one.
+      let items = [];
+      const ids = current.map((sale) => sale.id);
+      for (let i = 0; i < ids.length; i += 120) {
+        const rows = await ctx.client.select(
+          "sale_items",
+          `select=product_name,variant_name,qty,line_total,sale_id&sale_id=in.(${ids.slice(i, i + 120).join(",")})&limit=2000`,
+        );
+        items = items.concat(rows ?? []);
+      }
+      const products = new Map();
+      for (const item of items) {
+        const name = `${item.product_name} ${item.variant_name ?? ""}`.trim();
+        const row = products.get(name) ?? { name, qty: 0, total: 0 };
+        row.qty += Number(item.qty) || 0;
+        row.total += Number(item.line_total) || 0;
+        products.set(name, row);
+      }
+      const topProducts = [...products.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+
+      const changePercent = comparable && beforeTotal > 0 ? Math.round(((total - beforeTotal) / beforeTotal) * 100) : null;
+      const direction = changePercent == null ? "unknown" : changePercent > 0 ? "up" : changePercent < 0 ? "down" : "flat";
+      const spoken = current.length
+        ? `${range.label === "all time" ? "All time" : `For ${range.label}`} the shop made ${spokenMoney(total)} from ${current.length} sale${current.length === 1 ? "" : "s"}.${comparable ? ` That is ${spokenMoney(beforeTotal)} in the period before, so sales are ${direction === "flat" ? "level" : direction === "unknown" ? "not comparable" : `${Math.abs(changePercent)} percent ${direction}`}.` : ""}${best ? ` The best ${byMonth ? "month" : "day"} was ${best.day} at ${spokenMoney(best.raw)}.` : ""}${topProducts.length ? ` The best seller was ${topProducts[0].name}.` : ""}`
+        : `No sales were recorded ${range.label === "all time" ? "yet" : `for ${range.label}`}.`;
+      return {
+        title: `Sales ${range.label}`,
+        spoken,
+        facts: {
+          period: range.label,
+          total: nf.format(total),
+          previousTotal: comparable ? nf.format(beforeTotal) : null,
+          changePercent: comparable ? changePercent : null,
+          direction,
+          unit: byMonth ? "month" : "day",
+          best: best ? { day: best.day, total: nf.format(best.raw) } : null,
+          series: series.slice(-31),
+          topProducts: topProducts.map((product) => ({ name: product.name, qty: product.qty, total: nf.format(product.total) })),
+        },
+        sources: [{ label: "Reports", route: routeFor(ctx.shell, "/reports") }],
+      };
+    },
+  },
+
+  {
+    name: "receivables_aging",
+    title: "Who is overdue",
+    description:
+      "Customer credit grouped by whether it is overdue, due today or not yet due, with the customers who owe the most and how many days late they are. Use for 'who is overdue', 'late payments', 'oldest debt', 'aging report', 'how much is past due', 'which customers are late'.",
+    permission: "customers.view",
+    parameters: {
+      type: "object",
+      properties: {
+        scope: { type: "string", enum: ["current", "all"], description: "Owner only: current branch or the whole business. Default all." },
+      },
+    },
+    async run(ctx, args) {
+      const all = seesAllBranches(ctx) && args?.scope !== "current";
+      let rows = [];
+      if (all) {
+        rows = (await ctx.client.select(
+          "customers",
+          "select=id,name,phone,credit_limit,outstanding_balance,due_date,is_archived&is_archived=eq.false&order=outstanding_balance.desc&limit=1000",
+        )) ?? [];
+      } else {
+        const balances = (await ctx.client.rpc("get_branch_customer_balances")) ?? [];
+        const byId = new Map(balances.map((row) => [row.customer_id, row]));
+        const ids = balances.map((row) => row.customer_id).filter(Boolean);
+        if (ids.length) {
+          const found = (await ctx.client.select(
+            "customers",
+            `select=id,name,phone,credit_limit,outstanding_balance,due_date,is_archived&id=in.(${ids.join(",")})&is_archived=eq.false&limit=1000`,
+          )) ?? [];
+          rows = found.map((customer) => ({
+            ...customer,
+            outstanding_balance: byId.get(customer.id)?.outstanding_balance ?? customer.outstanding_balance,
+          }));
+        }
+      }
+      const today = shopParts().ymd;
+      const owing = rows.filter((customer) => Number(customer.outstanding_balance) > 0);
+      const buckets = {
+        overdue: { count: 0, amount: 0 },
+        dueToday: { count: 0, amount: 0 },
+        upcoming: { count: 0, amount: 0 },
+        noDueDate: { count: 0, amount: 0 },
+      };
+      const shaped = owing.map((customer) => {
+        const owed = Number(customer.outstanding_balance) || 0;
+        const dueDate = customer.due_date ?? null;
+        const daysLate = dueDate
+          ? Math.floor((new Date(`${today}T00:00:00+05:00`).getTime() - new Date(`${dueDate}T00:00:00+05:00`).getTime()) / 86_400_000)
+          : null;
+        const bucket = !dueDate ? "noDueDate" : daysLate > 0 ? "overdue" : daysLate === 0 ? "dueToday" : "upcoming";
+        buckets[bucket].count++;
+        buckets[bucket].amount += owed;
+        return { name: customer.name, phone: customer.phone ?? null, owed, dueDate, daysLate, bucket };
+      });
+      const total = shaped.reduce((sum, customer) => sum + customer.owed, 0);
+      const oldest = shaped
+        .filter((customer) => customer.daysLate != null && customer.daysLate > 0)
+        .sort((a, b) => b.daysLate - a.daysLate)[0];
+      const largest = [...shaped].sort((a, b) => b.owed - a.owed)[0];
+      const spoken = shaped.length
+        ? `${shaped.length} customer${shaped.length === 1 ? "" : "s"} owe ${spokenMoney(total)}. ${spokenMoney(buckets.overdue.amount)} is past its due date across ${buckets.overdue.count} customer${buckets.overdue.count === 1 ? "" : "s"}${oldest ? `, the oldest by ${oldest.daysLate} day${oldest.daysLate === 1 ? "" : "s"}` : ""}. The largest balance is ${largest.name} at ${spokenMoney(largest.owed)}.`
+        : `No customer${all ? " in the business" : " in this branch"} owes money right now.`;
+      return {
+        title: "Overdue credit",
+        spoken,
+        facts: {
+          scope: all ? "all branches" : "current branch",
+          count: shaped.length,
+          totalOwed: nf.format(total),
+          buckets: {
+            overdue: { count: buckets.overdue.count, amount: nf.format(buckets.overdue.amount) },
+            dueToday: { count: buckets.dueToday.count, amount: nf.format(buckets.dueToday.amount) },
+            upcoming: { count: buckets.upcoming.count, amount: nf.format(buckets.upcoming.amount) },
+            noDueDate: { count: buckets.noDueDate.count, amount: nf.format(buckets.noDueDate.amount) },
+          },
+          customers: shaped
+            .sort((a, b) => (b.daysLate ?? -1) - (a.daysLate ?? -1) || b.owed - a.owed)
+            .slice(0, 40)
+            .map((customer) => ({
+              name: customer.name,
+              phone: customer.phone,
+              owed: nf.format(customer.owed),
+              dueDate: customer.dueDate,
+              daysLate: customer.daysLate,
+            })),
+        },
+        sources: [{ label: "Customers", route: routeFor(ctx.shell, "/customers") }],
+      };
+    },
+  },
+
+  {
+    name: "returns_overview",
+    title: "Returns and refunds",
+    description:
+      "Returns recorded in a period: how many, how much was refunded, why and who processed them. Use for 'returns today', 'how much did I refund', 'refunds this month', 'what came back', 'return reasons'.",
+    permission: "sales.view",
+    parameters: {
+      type: "object",
+      properties: {
+        range: { type: "string", enum: ["today", "yesterday", "week", "month", "all"], description: "The period. Default today." },
+        from: { type: "string", description: "Start date YYYY-MM-DD for a custom period." },
+        to: { type: "string", description: "End date YYYY-MM-DD, inclusive." },
+      },
+    },
+    async run(ctx, args) {
+      const range = resolveRange(args ?? {});
+      const rows = await ctx.client.select(
+        "returns",
+        `select=id,return_number,sale_id,customer_name,total_refund,resolution,reason,note,processed_by_name,created_at${branchFilter(ctx)}&created_at=gte.${range.fromIso}&created_at=lt.${range.toIso}&order=created_at.desc&limit=500`,
+      );
+      const list = rows ?? [];
+      const refunded = list.reduce((sum, row) => sum + (Number(row.total_refund) || 0), 0);
+      const reasons = new Map();
+      const resolutions = new Map();
+      for (const row of list) {
+        const reason = row.reason || "not recorded";
+        reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+        const resolution = row.resolution || "not recorded";
+        resolutions.set(resolution, (resolutions.get(resolution) ?? 0) + 1);
+        // Any other signal the shop records (a replacement, an exchange) lives in the note; the
+        // reason column is often left blank, and "not recorded" is a fact worth saying.
+      }
+      const topReason = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
+      const spoken = list.length
+        ? `${list.length} return${list.length === 1 ? "" : "s"} in ${range.label === "all time" ? "all time" : range.label}, refunding ${spokenMoney(refunded)}${topReason ? `; the most common reason was ${topReason[0]}` : ""}.`
+        : `No returns were recorded ${range.label === "all time" ? "yet" : `for ${range.label}`}.`;
+      return {
+        title: `Returns ${range.label}`,
+        spoken,
+        facts: {
+          period: range.label,
+          count: list.length,
+          refunded: nf.format(refunded),
+          reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([reason, count]) => ({ reason, count })),
+          resolutions: [...resolutions.entries()].map(([resolution, count]) => ({ resolution, count })),
+          returns: list.slice(0, 25).map((row) => ({
+            number: row.return_number,
+            customer: row.customer_name ?? null,
+            amount: nf.format(Number(row.total_refund) || 0),
+            reason: row.reason ?? null,
+            resolution: row.resolution ?? null,
+            at: shopTime(row.created_at),
+            processedBy: row.processed_by_name ?? null,
+          })),
+        },
+        sources: [{ label: "Returns", route: routeFor(ctx.shell, "/history/returns") }],
+      };
+    },
+  },
+
+  {
     name: "my_abilities",
     title: "What this account may do",
     description:

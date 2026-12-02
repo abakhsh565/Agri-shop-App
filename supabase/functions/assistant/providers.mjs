@@ -239,6 +239,28 @@ const RULES = [
     args: () => ({}),
   },
   {
+    // "How much did I refund today" is about the returns book, not about sales totals; checked
+    // before the sales rule so the word "refund" is not answered with a revenue figure.
+    tool: "returns_overview",
+    test: /\b(returns?|refunds?|refunded|returned|wapasi)\b/i,
+    args: (t) => ({ range: detectRange(t) }),
+  },
+  {
+    // Before the customer rules: "who is overdue" is a question about the whole book, and the
+    // customer rule would answer it by asking which customer.
+    tool: "receivables_aging",
+    test: /\b(overdue|past due|late (payment|payments|customers?)|aging|oldest (debt|balance)|who is late|delayed payments?)\b/i,
+    args: () => ({}),
+  },
+  {
+    // "Are sales better than last week" is a comparison, not a total. Checked before the sales
+    // rule; a question that names money, profit or purchases stays with its own tool.
+    tool: "sales_trend",
+    test: /\b(trend|trends|compare|compared|vs last|versus last|growth|going up|going down|best (day|month|seller)|busiest|top (products?|sellers?|selling)|best selling|sales (going|doing|performing)|how are sales)\b/i,
+    unless: /\b(profit|margin|expenses?|purchases?|money|cash|payable)\b/i,
+    args: (t) => ({ range: detectRange(t) }),
+  },
+  {
     tool: "branch_overview",
     test: /\b(branches?|locations?|shops?)\b/i,
     // "employees in the branch" is a team question, not a branch-directory question.
@@ -456,7 +478,7 @@ export async function askDeterministic(text, ctx) {
     return {
       model: "built-in",
       answer:
-        "I can answer from this shop's own records: today's sales, profit, purchases, money and expenses, customer credit, a sale's details, stock, branches, employees, suppliers and what you are allowed to do. Ask me one of those, or say which screen you are stuck on.",
+        "I can answer from this shop's own records: today's sales, how sales are moving, profit, purchases, returns, money and expenses, customer credit and who is overdue, a sale's details, stock, branches, employees, suppliers and what you are allowed to do. Ask me one of those, or say which screen you are stuck on.",
       speak: "I can answer from this shop's own records. Ask me about sales, profit, purchases, money, customer credit, stock, branches, employees, or supplier dues.",
       calls,
       sources: [],
