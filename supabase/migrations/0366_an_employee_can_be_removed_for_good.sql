@@ -79,11 +79,30 @@ BEGIN
   VALUES (v_actor, 'employee_removed', 'user', v_emp, v_shop,
           jsonb_build_object('name', v_user.name, 'phone', v_user.phone));
 
+  -- Counted BEFORE anything is deleted: a person who also works in another business keeps their
+  -- account and their permission overrides, because both belong to the person, not to this shop.
+  -- The membership, its branch scope and its per-branch roles are the only things this shop owns.
+  SELECT count(*)::int INTO v_elsewhere
+    FROM public.memberships m
+   WHERE m.user_id = v_emp AND m.id <> v_membership;
+
   DELETE FROM public.membership_branch_roles WHERE membership_id = v_membership;
-  DELETE FROM public.user_permissions WHERE user_id = v_emp;
+  IF v_elsewhere = 0 THEN
+    DELETE FROM public.user_permissions WHERE user_id = v_emp;
+  END IF;
   DELETE FROM public.memberships WHERE id = v_membership;
 
-  SELECT count(*)::int INTO v_elsewhere FROM public.memberships m WHERE m.user_id = v_emp;
+  IF v_elsewhere > 0 THEN
+    -- They still work somewhere else: the working shop must not be a shop they just left, and the
+    -- "active shop" pointer for this shop goes with the membership.
+    DELETE FROM public.user_active_shops a WHERE a.user_id = v_emp AND a.shop_id = v_shop;
+    UPDATE public.users u
+       SET shop_id = (SELECT m.tenant_id FROM public.memberships m WHERE m.user_id = v_emp
+                       ORDER BY m.created_at LIMIT 1),
+           updated_at = now()
+     WHERE u.id = v_emp AND u.shop_id = v_shop;
+    RETURN jsonb_build_object('id', v_emp, 'removed', true, 'accountErased', false);
+  END IF;
 
   IF v_elsewhere = 0 THEN
     BEGIN
@@ -107,4 +126,4 @@ REVOKE ALL ON FUNCTION public.remove_employee_v1(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.remove_employee_v1(jsonb) TO authenticated;
 
 COMMENT ON FUNCTION public.remove_employee_v1(jsonb) IS
-  'Removes an employee from this business permanently: the membership, its per-branch roles and its permission overrides are deleted, and the account row with them when no history names it (otherwise the account is closed). Refuses the owner, yourself and a Co-Owner.';
+  'Removes an employee from this business permanently: the membership and its per-branch roles are deleted, and so are their permission overrides and the account row — but only when they belong to no other business. A person who also works elsewhere keeps their account and overrides, and only their membership here goes. Refuses the owner, yourself and a Co-Owner.';
