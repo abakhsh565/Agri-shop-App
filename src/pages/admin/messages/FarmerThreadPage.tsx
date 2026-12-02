@@ -875,6 +875,23 @@ export default function FarmerThreadPage() {
                 {formatCurrency(openCredit.requested_amount ?? 0)}
               </span>
               {openCredit.requested_note && <span className="text-12">{openCredit.requested_note}</span>}
+              {openCredit.request_lines && openCredit.request_lines.length > 0 && (
+                <span className="flex flex-col gap-0.5 pt-1">
+                  {openCredit.request_lines.map((line, index) => (
+                    <span key={index} className="flex items-center justify-between gap-3 text-12">
+                      <span className="truncate">
+                        {line.name ?? t("messages.creditRequest")}
+                        {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
+                      </span>
+                      {line.price != null && (
+                        <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                          {formatCurrency(line.price)}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
               <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
                 {formatDateTime(openCredit.created_at)}
               </span>
@@ -1262,6 +1279,28 @@ function CreditCard({ request, onOpen }: { request: CreditRequest; onOpen: () =>
           <StatusPill status={request.status} />
         </span>
         <span className="text-20 font-semibold tabular-nums">{formatCurrency(amount)}</span>
+        {request.request_lines && request.request_lines.length > 0 && (
+          <span className="flex flex-col gap-0.5">
+            {request.request_lines.slice(0, 3).map((line, index) => (
+              <span key={index} className="flex items-center justify-between gap-3 text-12">
+                <span className="truncate">
+                  {line.name ?? t("messages.creditRequest")}
+                  {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
+                </span>
+                {line.price != null && (
+                  <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                    {formatCurrency(line.price)}
+                  </span>
+                )}
+              </span>
+            ))}
+            {request.request_lines.length > 3 && (
+              <span className="text-11" style={{ color: "var(--text-tertiary)" }}>
+                +{request.request_lines.length - 3} {t("messages.moreProducts")}
+              </span>
+            )}
+          </span>
+        )}
         {request.requested_note && <span className="text-12">{request.requested_note}</span>}
         {request.offer_total != null && request.requested_amount != null && (
           <span className="text-11" style={{ color: "var(--text-secondary)" }}>

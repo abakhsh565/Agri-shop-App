@@ -40,8 +40,15 @@ const TOOL_TITLE_KEYS: Record<string, string> = {
   inventory_overview: "assistant.tool.inventory",
   customer_directory: "assistant.tool.customers",
   product_catalogue: "assistant.tool.catalogue",
+  sales_trend: "assistant.tool.trend",
+  receivables_aging: "assistant.tool.aging",
+  returns_overview: "assistant.tool.returns",
   my_abilities: "assistant.tool.abilities",
   help_topic: "assistant.tool.help",
+  find_screen: "assistant.tool.find",
+  supplier_account: "assistant.tool.supplier",
+  stock_movements: "assistant.tool.movements",
+  payments_history: "assistant.tool.payments",
 };
 
 /** The dictionary key for a tool's name, or `null` for one this build has not met yet. */

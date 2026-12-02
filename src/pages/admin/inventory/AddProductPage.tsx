@@ -14,12 +14,18 @@ import { hasPermission } from "@/lib/tenantContext";
 import { useShellBase } from "@/lib/useShellBase";
 import { useCompaniesStore } from "@/stores/companiesStore";
 import { useProductsStore } from "@/stores/productsStore";
-import { rpcCreateProduct, rpcUpdateProduct, rpcPreviewProductBarcode } from "@/lib/db";
+import {
+  rpcCreateProduct,
+  rpcCreateProductWithOpeningPurchase,
+  rpcUpdateProduct,
+  rpcPreviewProductBarcode,
+} from "@/lib/db";
+import { formatCurrency } from "@/lib/formatters";
 import { useUIStore } from "@/stores/uiStore";
 import { useThemeStore } from "@/stores/themeStore";
 import { useT } from "@/lib/i18n";
 import { clearNav } from "@/lib/navContext";
-import type { PhysicalFormCode, ProductCategory } from "@/types";
+import type { PaymentMethod, PhysicalFormCode, ProductCategory } from "@/types";
 import { useCatalogueStore } from "@/stores/catalogueStore";
 import { categoryDisplayName, categoryForKind, orderedCategories, unitLabel } from "@/lib/catalogue";
 import {
@@ -28,7 +34,8 @@ import {
   resolveClassification,
   unitGroupForBaseUnit,
 } from "@/lib/classification";
-import { Plus, Trash2, Lock, RefreshCw } from "lucide-react";
+import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, Boxes, HandCoins } from "lucide-react";
+import ConfettiBurst from "@/components/ui/ConfettiBurst";
 import NumberStepper from "@/components/ui/NumberStepper";
 import ScanButton from "@/components/ui/ScanButton";
 import { DEFAULT_STOCK_ALERT_SETTINGS, loadStockAlertSettings, type StockAlertSettings } from "@/lib/stockAlerts";
@@ -132,6 +139,27 @@ interface PackDraft {
   typedName: string;
   /** True when this pack's name may not be derived — a legacy or custom name. */
   named: boolean;
+}
+
+/**
+ * What the screen shows once the product is real.
+ *
+ * Kept beside the form rather than passed through the router: the confirmation is this screen's
+ * own ending, and a route would need its own guard, shell and back behaviour for one card.
+ * `total`/`paid`/`payable` are the bill the server actually wrote — not the numbers typed here —
+ * so the screen cannot congratulate someone on a debt the database did not record.
+ */
+interface CreatedProduct {
+  id: string;
+  name: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  billId: string | null;
+  total: number;
+  paid: number;
+  payable: number;
+  packCount: number;
+  unitCount: number;
 }
 
 /** The one sheet this screen still opens. */
@@ -339,8 +367,24 @@ export default function AddProductPage() {
   const marketplaceInitial = resumed?.marketplaceListed ?? existing?.marketplaceListed ?? false;
   const marketplaceChanged = marketplaceListed !== marketplaceInitial;
   const [shopAlerts, setShopAlerts] = useState<StockAlertSettings>(DEFAULT_STOCK_ALERT_SETTINGS);
+  /**
+   * What the first delivery cost and what was handed over for it.
+   *
+   * Opening stock is stock the shop bought. Until 0369 the form recorded the shelf and threw
+   * the money away: the cost went into a movements row, but no bill, no payment and no payable
+   * reached the supplier whose name is on this form. These fields are the missing half. An
+   * empty `paidNow` means the whole bill was paid, which is the common case at a counter.
+   */
+  const [paidNow, setPaidNow] = useState("");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
+  const [billNote, setBillNote] = useState("");
+  // One key per product being added. A retry after a lost response must not book the delivery a
+  // second time — the server answers an existing key with the bill it already wrote.
+  const billKeyRef = useRef(crypto.randomUUID());
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  /** Set only after a create: the form becomes the confirmation, with its own actions. */
+  const [created, setCreated] = useState<CreatedProduct | null>(null);
   const savingRef = useRef(false);
 
   /**
@@ -658,6 +702,10 @@ export default function AddProductPage() {
       setError(t("addProduct.packSizeDuplicate"));
       return;
     }
+    if (billActive && paidNow.trim() !== "" && Number(paidNow) > openingTotal) {
+      setError(t("addProduct.paidTooMuch"));
+      return;
+    }
 
 
     // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
@@ -710,7 +758,7 @@ export default function AddProductPage() {
         await useProductsStore.getState().load();
         addToast(t("copy.updated", { name: name.trim() }), "success");
       } else {
-        await rpcCreateProduct({
+        const productPayload = {
           name: name.trim(),
           company: company.trim(),
           category,
@@ -726,12 +774,62 @@ export default function AddProductPage() {
           // preserve yet, so this screen's switch IS the first decision about the product.
           marketplaceListed,
           variants,
-        });
+        };
+        // What the server actually wrote, so the confirmation reports the bill rather than the
+        // numbers that were typed into the form.
+        const openingUnits = variants.reduce((sum, v) => sum + (v.stockQty ?? 0), 0);
+        if (billActive) {
+          // One transaction: the product, the bill, the payment and the supplier's payable. The
+          // server counts the stock in through the purchase, so the shelf is not received twice.
+          const result = await rpcCreateProductWithOpeningPurchase({
+            ...productPayload,
+            bill: {
+              amountPaid: paidAmount,
+              method: payMethod,
+              note: billNote.trim() || undefined,
+              idempotencyKey: billKeyRef.current,
+            },
+          });
+          await useCompaniesStore.getState().load();
+          setCreated({
+            id: result.id,
+            name: name.trim(),
+            supplierId: savedSupplier?.id ?? null,
+            supplierName: savedSupplier?.name ?? null,
+            billId: result.purchase?.id ?? null,
+            total: result.billTotal ?? openingTotal,
+            paid: result.amountPaid ?? paidAmount,
+            payable: result.outstandingPayable ?? payableNow,
+            packCount: variants.length,
+            unitCount: openingUnits,
+          });
+        } else {
+          const result = await rpcCreateProduct(productPayload);
+          setCreated({
+            id: result.id,
+            name: name.trim(),
+            supplierId: savedSupplier?.id ?? null,
+            supplierName: savedSupplier?.name ?? null,
+            billId: null,
+            total: 0,
+            paid: 0,
+            payable: 0,
+            packCount: variants.length,
+            unitCount: openingUnits,
+          });
+        }
         await useProductsStore.getState().load();
-        addToast(t("copy.addedToInventory", { name: name.trim() }), "success");
+        // The overview card's stock figure is a branch total. The write that just changed it is
+        // the reason that card can be stale a second later, so ask for the figures again now.
+        void useShopStore.getState().loadBranches();
+        // The draft became a real product: it is finished, so it stops waiting on the list.
+        if (resumed) deleteProductDraft(activeShopId, resumed.id);
+        // The confirmation replaces the form; nothing is navigated to, and the form's dirty
+        // guard must not stop the actions the confirmation offers.
+        leavingRef.current = true;
+        return;
       }
-      // The draft became a real product: it is finished, so it stops waiting on the list.
-      if (resumed) deleteProductDraft(activeShopId, resumed.id);
+      // Only the edit path continues to the list: a create ends on its own confirmation.
       leavingRef.current = true;
       clearNav();
       navigate(returnTo, { replace: true });
@@ -742,6 +840,35 @@ export default function AddProductPage() {
       setLoading(false);
     }
   }
+
+  /**
+   * The supplier this form names, as a saved company.
+   *
+   * A bill is a debt to somebody who can be paid. The picker offers the shop's own suppliers, so
+   * a name that does not match one is either a typo or a supplier not created yet — and in both
+   * cases recording a payable against "Unknown" would be inventing money owed.
+   */
+  const savedSupplier = useMemo(
+    () => companies.find((c) => c.name.trim().toLowerCase() === company.trim().toLowerCase()) ?? null,
+    [companies, company],
+  );
+  /** What the opening stock is worth, at the cost entered on each pack. */
+  const openingTotal = useMemo(
+    () =>
+      packs.reduce(
+        (sum, p) => sum + Math.floor(numeric(p.stockQty)) * Math.max(0, Number(p.costPrice) || 0),
+        0,
+      ),
+    [packs],
+  );
+  /** Recording a purchase is its own permission; without it the shelf still gets its beginning. */
+  const canBill = hasPermission("purchases.create");
+  const paidAmount =
+    paidNow.trim() === ""
+      ? openingTotal
+      : Math.min(Math.max(Number(paidNow) || 0, 0), openingTotal);
+  const payableNow = Math.max(0, openingTotal - paidAmount);
+  const billActive = !isEdit && openingTotal > 0 && Boolean(savedSupplier) && canBill;
 
   const fieldStyle = {
     background: "var(--field-bg)",
@@ -890,6 +1017,160 @@ export default function AddProductPage() {
       setBaseUnit(unit.baseUnit);
       adoptUnitFamily(unit.baseUnit);
     }
+  }
+
+  /**
+   * The next product starts on a clean form, not on this one's leftovers.
+   *
+   * The supplier is deliberately kept: a shop adding three products from one delivery should
+   * not reselect the same company three times. Everything that belongs to the product just
+   * saved is cleared, including the bill key — reusing it would make the next product's bill
+   * answer as a replay of this one.
+   */
+  function addAnotherProduct() {
+    setCreated(null);
+    setError("");
+    setName("");
+    setBarcode("");
+    setImageUrl(null);
+    setMarketplaceListed(false);
+    marketplaceTouched.current = false;
+    setBillNote("");
+    setPaidNow("");
+    setPayMethod("cash");
+    setPacks([blankPack(shopAlerts.threshold)]);
+    billKeyRef.current = crypto.randomUUID();
+    leavingRef.current = false;
+  }
+
+  /** The end of a create: what was written, and the things a shopkeeper does next. */
+  if (created) {
+    const owed = created.payable > 0;
+    const row = (label: string, value: string, opts: { bold?: boolean; warning?: boolean } = {}) => (
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-12 shrink-0" style={{ color: "var(--text-secondary)" }}>{label}</span>
+        <span
+          className={`text-13 text-end tabular-nums ${opts.bold ? "font-bold" : "font-semibold"}`}
+          style={{ color: opts.warning ? "var(--warning)" : "var(--text-primary)" }}
+        >
+          {value}
+        </span>
+      </div>
+    );
+
+    return (
+      <div
+        className="flex flex-col w-full min-h-full"
+        style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
+        data-testid="product-created"
+      >
+        <StatusBar />
+        <ConfettiBurst />
+
+        <div className="flex-1 flex flex-col justify-center px-4 py-4">
+          <div className="w-full max-w-[420px] mx-auto">
+            <div className="flex flex-col items-center text-center mb-4 animate-pop-in">
+              <div className="relative flex items-center justify-center">
+                <span className="ds-ring" style={{ animationDelay: "0s" }} />
+                <span className="ds-ring" style={{ animationDelay: "1.3s" }} />
+                <div
+                  className="relative w-12 h-12 rounded-full flex items-center justify-center"
+                  style={{ background: "var(--brand)", boxShadow: "0 0 0 8px rgba(132,204,22,0.16)" }}
+                >
+                  <Check size={26} strokeWidth={2.5} style={{ color: "#0a0a0a" }} />
+                </div>
+              </div>
+              <p className="text-lg font-bold mt-3">{t("addProduct.createdTitle")}</p>
+              <p className="text-12 mt-1" style={{ color: "var(--text-secondary)" }}>
+                {t("addProduct.createdHint")}
+              </p>
+            </div>
+
+            <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-2" style={{ background: "var(--tone-card)" }}>
+              {row(t("common.productName"), created.name, { bold: true })}
+              {created.supplierName && row(t("addProduct.createdSupplier"), created.supplierName)}
+              {row(t("addProduct.createdPacks"), String(created.packCount))}
+              {row(t("addProduct.createdStock"), String(created.unitCount))}
+              {created.billId && row(t("addProduct.createdPurchase"), formatCurrency(created.total))}
+              {created.billId && row(t("addProduct.createdPaid"), formatCurrency(created.paid))}
+              {created.billId &&
+                row(t("addProduct.createdOwing", { name: created.supplierName ?? "" }), formatCurrency(created.payable), { bold: true, warning: owed })}
+            </div>
+
+            {!created.billId && (
+              <p className="text-11 mt-3 text-center leading-snug" style={{ color: "var(--text-secondary)" }}>
+                {t("addProduct.createdNoBill")}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="shrink-0 p-4 pb-6 flex flex-col gap-2">
+          <div className="w-full max-w-[420px] mx-auto flex flex-col gap-2">
+            {owed && created.supplierId ? (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}/payments/supplier/${created.supplierId}`)}
+                data-testid="product-created-pay"
+                className="w-full h-[52px] rounded-full text-14 font-semibold inline-flex items-center justify-center gap-2 bg-ink text-ink-fg ds-pressable"
+              >
+                <HandCoins size={17} strokeWidth={2} /> {t("addProduct.paySupplier")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}/products/${created.id}`)}
+                data-testid="product-created-view"
+                className="w-full h-[52px] rounded-full text-14 font-semibold inline-flex items-center justify-center gap-2 bg-ink text-ink-fg ds-pressable"
+              >
+                <Package size={17} strokeWidth={2} /> {t("addProduct.viewProduct")}
+              </button>
+            )}
+
+            {created.billId && (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}/purchases/${created.billId}`)}
+                data-testid="product-created-print"
+                className="w-full h-12 rounded-full text-14 font-medium inline-flex items-center justify-center gap-2 bg-card border border-border-control text-foreground ds-pressable"
+              >
+                <Printer size={16} strokeWidth={2} /> {t("addProduct.printBill")}
+              </button>
+            )}
+
+            {owed && (
+              <button
+                type="button"
+                onClick={() => navigate(`${base}/products/${created.id}`)}
+                className="mx-auto text-13 font-semibold underline underline-offset-2"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {t("addProduct.viewProduct")}
+              </button>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={addAnotherProduct}
+                data-testid="product-created-another"
+                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
+              >
+                <Plus size={15} strokeWidth={2.5} /> {t("addProduct.addAnother")}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`${base}/products`)}
+                data-testid="product-created-inventory"
+                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
+              >
+                <Boxes size={15} strokeWidth={2} /> {t("addProduct.toInventory")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -1320,6 +1601,126 @@ export default function AddProductPage() {
           </button>
           </div>
 
+          {/* ── What the first delivery cost, and what was paid for it ───────────
+              Opening stock is a purchase. With a supplier chosen it belongs in that supplier's
+              account, so the form asks the two money questions the counter already answers:
+              how much was paid now, and how. What is left becomes a real payable — visible on
+              the supplier's page and in the payables list — instead of stock that appeared on
+              the shelf with no bill behind it (0369).
+
+              The block appears only when it can tell the truth: on a new product, with a cost
+              entered, a saved supplier, and the permission to record purchases. Otherwise it
+              explains why the stock is being recorded without a bill, and nothing is invented. */}
+          {!isEdit && openingTotal > 0 && (
+            <div className="pt-4 flex flex-col gap-3" style={{ borderTop: "1px solid var(--hairline)" }} data-testid="product-payment">
+              <div>
+                <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>{t("addProduct.paymentTitle")}</p>
+                <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{t("addProduct.paymentHint")}</p>
+              </div>
+
+              {!canBill ? (
+                <p className="text-11" style={{ color: "var(--text-secondary)" }}>
+                  {t("addProduct.paymentNeedsPermission")}
+                </p>
+              ) : !savedSupplier ? (
+                <p className="text-11" style={{ color: "var(--text-secondary)" }} data-testid="product-payment-unsaved-supplier">
+                  {t("addProduct.paymentNeedsSavedSupplier")}
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-12" style={{ color: "var(--text-secondary)" }}>{t("addProduct.purchaseTotal")}</span>
+                    <span className="text-13 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>{formatCurrency(openingTotal)}</span>
+                  </div>
+
+                  <div>
+                    <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("purchase.amountPaidNow")}</p>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      value={paidNow}
+                      onChange={(e) => setPaidNow(unsigned(e.target.value))}
+                      placeholder={formatCurrency(openingTotal)}
+                      data-testid="product-amount-paid"
+                      className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none"
+                      style={fieldStyle}
+                    />
+                    <div className="flex gap-2 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaidNow(String(openingTotal))}
+                        className="flex-1 h-9 rounded-full text-12 font-semibold"
+                        style={{
+                          background: paidNow.trim() !== "" && paidAmount === openingTotal ? "var(--surface-2)" : "transparent",
+                          color: paidNow.trim() !== "" && paidAmount === openingTotal ? "var(--brand-dark)" : "var(--text-secondary)",
+                          border: `1px solid ${paidNow.trim() !== "" && paidAmount === openingTotal ? "var(--brand)" : "var(--divider)"}`,
+                        }}
+                      >
+                        {t("addProduct.payFull")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaidNow("0")}
+                        className="flex-1 h-9 rounded-full text-12 font-semibold"
+                        style={{
+                          background: paidNow.trim() !== "" && paidAmount === 0 ? "var(--surface-2)" : "transparent",
+                          color: paidNow.trim() !== "" && paidAmount === 0 ? "var(--brand-dark)" : "var(--text-secondary)",
+                          border: `1px solid ${paidNow.trim() !== "" && paidAmount === 0 ? "var(--brand)" : "var(--divider)"}`,
+                        }}
+                      >
+                        {t("addProduct.payCredit")}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("sale.paymentMethod")}</p>
+                    <div className="flex gap-2">
+                      {([{ key: "cash", labelKey: "addProduct.payCash" }, { key: "bank_transfer", labelKey: "addProduct.payBank" }] as const).map((m) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => setPayMethod(m.key)}
+                          className="flex-1 h-11 rounded-full text-sm font-semibold transition-colors"
+                          style={{
+                            background: payMethod === m.key ? "var(--surface-2)" : "transparent",
+                            color: payMethod === m.key ? "var(--brand-dark)" : "var(--text-secondary)",
+                            border: `1px solid ${payMethod === m.key ? "var(--brand)" : "var(--divider)"}`,
+                          }}
+                        >
+                          {t(m.labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("addProduct.billNote")}</p>
+                    <input
+                      value={billNote}
+                      onChange={(e) => setBillNote(e.target.value)}
+                      placeholder={t("addProduct.billNotePlaceholder")}
+                      data-testid="product-bill-note"
+                      className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none"
+                      style={fieldStyle}
+                    />
+                  </div>
+
+                  <div className="rounded-[var(--radius-card)] p-4" style={{ background: "var(--tone-card)" }}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-12" style={{ color: "var(--text-secondary)" }}>{t("purchases.paidNow")}</span>
+                      <span className="text-13 font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>{formatCurrency(paidAmount)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 mt-1.5">
+                      <span className="text-12" style={{ color: "var(--text-secondary)" }}>{t("addProduct.remainingToSupplier", { name: savedSupplier.name })}</span>
+                      <span className="text-13 font-bold tabular-nums" style={{ color: payableNow > 0 ? "var(--warning)" : "var(--text-primary)" }}>{formatCurrency(payableNow)}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* ── Listing on the farmer marketplace ────────────────────────────────
               A checkbox row, not a switch: it is the same control the permission and branch
               lists already use, and it reads as a decision the owner ticks rather than a
@@ -1365,7 +1766,7 @@ export default function AddProductPage() {
           disabled={loading}
           data-testid="product-save"
           className="w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-          style={{ background: "var(--brand)", color: "#0a0a0a" }}
+          style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
         >
           {loading ? t("common.saving") : isEdit ? t("products.saveChanges") : t("products.addButton")}
         </button>

@@ -6,6 +6,8 @@ export interface ActivityItem {
   icon: LucideIcon;
   title: string;
   meta: string;
+  /** Who did it: the farmer who asked, or the officer a visit was given to. */
+  actor?: string;
   amount?: string;
   /** A payment is money in (brand); a purchase is money out (neutral). */
   tone?: "credit" | "debit";
@@ -71,6 +73,11 @@ export default function PersonActivity({
                   <p className="text-11 mt-1 truncate" style={{ color: "var(--text-tertiary)" }}>
                     {item.meta}
                   </p>
+                  {item.actor && (
+                    <p className="text-11 mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+                      {t("activity.byPerson", { name: item.actor })}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}

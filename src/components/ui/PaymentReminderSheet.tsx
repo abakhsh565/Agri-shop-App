@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Check } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import DateField from "@/components/ui/DateField";
+import TimeField from "@/components/ui/TimeField";
 import InlineSelect from "@/components/ui/InlineSelect";
 import SelectorField from "@/components/ui/SelectorField";
 import Button from "@/components/ui/Button";
@@ -381,13 +382,13 @@ export default function PaymentReminderSheet({
           </label>
           <label className="flex-1 min-w-0 flex flex-col gap-2">
             <span className="text-12 font-semibold" style={labelStyle}>{t("cashPosition.reminderTime")}</span>
-            <input
-              type="time"
+            {/* The app's own time picker, not the platform's: the same sheet grammar as the
+                calendar beside it, and the value the database stores (`HH:mm`). */}
+            <TimeField
               value={dueTime}
-              onChange={(e) => setDueTime(e.target.value)}
-              aria-label={t("cashPosition.reminderTime")}
-              data-testid="payment-reminder-time"
-              className="w-full text-13"
+              onChange={setDueTime}
+              ariaLabel={t("cashPosition.reminderTime")}
+              testId="payment-reminder-time"
             />
           </label>
         </div>

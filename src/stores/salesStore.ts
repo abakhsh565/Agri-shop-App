@@ -369,6 +369,9 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           entity_id: notifPayload.entityId,
           actor_id: notifPayload.actor_id,
           actor_name: notifPayload.actor_name,
+          // Addressed to the seller: the owner/co-owner copy is written by the database
+          // trigger, so replaying this queue can never notify anybody else (0367).
+          user_id: currentUserId ?? null,
         }});
 
         return sale;

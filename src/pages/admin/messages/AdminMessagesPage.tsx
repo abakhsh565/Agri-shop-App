@@ -16,6 +16,7 @@ import QrCode from "@/components/ui/QrCode";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
+import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { formatTime } from "@/lib/formatters";
 import { copyText } from "@/lib/clipboard";
 import { useShopStore } from "@/stores/shopStore";
@@ -327,7 +328,7 @@ export default function AdminMessagesPage() {
               testId="messages-contact-pick"
               onPick={(contact) => {
                 if (contact.name) setName(contact.name);
-                if (contact.phone) setPhone(contact.phone);
+                if (contact.phone) setPhone(digitsOnlyPhone(contact.phone));
               }}
             />
           </div>

@@ -133,22 +133,8 @@ export default function ReminderHistoryPage() {
             <p className="text-13 font-bold" style={{ color: "var(--text-primary)" }}>
               {t("paymentBook.title")}
             </p>
-            {/* The Finance book is owner-only. An employee's "Open" used to leave this screen
-                for an owner route, where the route guard ended the employee session instead of
-                showing the reminders already listed here. The rows on this page are the
-                employee's view; only the owner gets the door to the full book. */}
-            {isOwner && (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/settings/hub/finance/reminders`)}
-                data-testid="customer-reminders-open-book"
-                className="flex items-center gap-1 text-11 font-semibold shrink-0 active:opacity-70"
-                style={{ color: "var(--brand-dark)" }}
-              >
-                {t("paymentBook.openBook")}
-                <ChevronRight size={12} />
-              </button>
-            )}
+            {/* The rows on this page are the reminder; the separate book they used to link
+                to was removed, so the owner reads and adds notes in place. */}
           </div>
 
           {isOwner && (

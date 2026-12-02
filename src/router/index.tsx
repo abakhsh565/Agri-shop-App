@@ -511,7 +511,6 @@ export const router = createBrowserRouter([
           // stays working for the Finance hub and every old link; a category is its own page
           // under `reminders/:kind`. The page checks `payments.view` and redirects, so the
           // address stays one plain route the screen index can map.
-          { path: "settings/hub/finance/reminders", element: <ReminderCategoryPage /> },
           { path: "settings/hub/:sectionId", element: <SectionHubPage /> },
           // One screen, one address. Business Overview used to be mounted here as well as at
           // `settings/hub/overview`, so the same dashboard answered to two URLs and a link could

@@ -694,6 +694,134 @@ function employeeActivity(f: any, { t }: WidgetHelpers): Card {
   return { meta: f.period ?? null, body };
 }
 
+function salesTrend(f: any, { t }: WidgetHelpers): Card {
+  const series = f.series ?? [];
+  const products = f.topProducts ?? [];
+  if (!series.length && !products.length) {
+    return { meta: f.period ?? null, body: [<EmptyState key="e" icon={Receipt} title={t("assistant.empty.trend")} />] };
+  }
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="t" label={t("assistant.l.total")} value={money(f.total)} />,
+        <Stat key="p" label={t("assistant.l.previous")} value={f.previousTotal == null ? "—" : money(f.previousTotal)} />,
+        <Stat
+          key="c"
+          label={t("assistant.l.change")}
+          value={f.changePercent == null ? "—" : `${f.changePercent > 0 ? "+" : ""}${f.changePercent}%`}
+        />,
+        <Stat
+          key="b"
+          label={f.unit === "month" ? t("assistant.l.bestMonth") : t("assistant.l.bestDay")}
+          value={f.best ? money(f.best.total) : "—"}
+        />,
+      ]}
+    />,
+  ];
+  for (const point of series.slice(-8)) {
+    body.push(<ListRow key={`d-${point.day}`} icon={Receipt} title={String(point.day)} value={money(point.total)} />);
+  }
+  for (const product of products) {
+    body.push(
+      <ListRow
+        key={`p-${product.name}`}
+        icon={Package}
+        title={product.name}
+        meta={t("assistant.s.soldCount", { count: product.qty })}
+        value={money(product.total)}
+      />,
+    );
+  }
+  return { meta: f.period ?? null, body };
+}
+
+function receivablesAging(f: any, { t }: WidgetHelpers): Card {
+  if (!f.count) {
+    return { meta: f.scope ?? null, body: [<EmptyState key="e" icon={Users} title={t("assistant.empty.customers")} />] };
+  }
+  const buckets = f.buckets ?? {};
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="t" label={t("assistant.l.totalOwed")} value={money(f.totalOwed)} />,
+        <Stat key="o" label={t("assistant.l.overdue")} value={money(buckets.overdue?.amount)} />,
+        <Stat key="c" label={t("assistant.l.customers")} value={String(f.count)} />,
+        <Stat key="n" label={t("assistant.l.overdue")} value={String(buckets.overdue?.count ?? 0)} />,
+      ]}
+    />,
+  ];
+  const order: [string, string][] = [
+    ["overdue", "assistant.l.overdue"],
+    ["dueToday", "assistant.l.dueToday"],
+    ["upcoming", "assistant.l.upcoming"],
+    ["noDueDate", "assistant.l.noDueDate"],
+  ];
+  for (const [key, labelKey] of order) {
+    const bucket = buckets[key];
+    if (!bucket?.count) continue;
+    body.push(
+      <ListRow
+        key={`bucket-${key}`}
+        icon={key === "overdue" ? AlertTriangle : List}
+        title={t(labelKey)}
+        meta={t("assistant.l.customers") + ": " + bucket.count}
+        value={money(bucket.amount)}
+      />,
+    );
+  }
+  for (const customer of f.customers ?? []) {
+    const detail =
+      customer.daysLate != null && customer.daysLate > 0
+        ? `${t("assistant.s.daysLate", { count: customer.daysLate })} · ${customer.dueDate}`
+        : customer.dueDate ?? t("assistant.l.noDueDate");
+    body.push(
+      <ListRow
+        key={customer.name + (customer.phone ?? "")}
+        icon={User}
+        title={customer.name}
+        qualifier={customer.phone ?? undefined}
+        meta={detail}
+        value={money(customer.owed)}
+      />,
+    );
+  }
+  return { meta: f.scope ?? null, body };
+}
+
+function returnsOverview(f: any, { t }: WidgetHelpers): Card {
+  if (!f.count) {
+    return { meta: f.period ?? null, body: [<EmptyState key="e" icon={ArrowUpRight} title={t("assistant.empty.returns")} />] };
+  }
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="c" label={t("assistant.l.returns")} value={String(f.count)} />,
+        <Stat key="r" label={t("assistant.l.refunded")} value={money(f.refunded)} />,
+      ]}
+    />,
+  ];
+  for (const reason of f.reasons ?? []) {
+    body.push(
+      <ListRow key={`reason-${reason.reason}`} icon={List} title={reason.reason} meta={t("assistant.l.reason")} value={String(reason.count)} />,
+    );
+  }
+  for (const row of f.returns ?? []) {
+    body.push(
+      <ListRow
+        key={`${row.number}-${row.at}`}
+        icon={ArrowUpRight}
+        title={row.number ?? t("assistant.l.returns")}
+        meta={[row.customer, row.at, row.resolution].filter(Boolean).join(" · ")}
+        value={money(row.amount)}
+      />,
+    );
+  }
+  return { meta: f.period ?? null, body };
+}
+
 function myAbilities(f: any, { t }: WidgetHelpers): Card {
   const granted = f.granted ?? [];
   const body: React.ReactNode[] = granted.map((item: any) => (
@@ -741,7 +869,121 @@ function helpTopic(f: any, { t }: WidgetHelpers): Card {
   return { meta: t("assistant.s.fromGuide"), body };
 }
 
+/**
+ * One supplier's statement: what is left, the bills that make it up, and what has been paid.
+ *
+ * The same two halves the supplier's own page shows, so "why is this balance what it is" can be
+ * answered without leaving the conversation.
+ */
+function supplierAccount(f: any, { t }: WidgetHelpers): Card {
+  const bills = f.openBills ?? [];
+  const payments = f.payments ?? [];
+  const body: React.ReactNode[] = [
+    <Stats key="stats" items={[<Stat key="o" label={t("assistant.l.totalOwed")} value={money(f.owed)} />]} />,
+  ];
+  if (bills.length) {
+    body.push(<div key="bills-head" className="ds-section px-4 pt-3 pb-1">{t("assistant.l.openBills")}</div>);
+    for (const bill of bills.slice(0, 8)) {
+      body.push(
+        <ListRow key={`bill-${bill.number}`} icon={Receipt} title={bill.number} meta={bill.at} value={money(bill.owed)} />,
+      );
+    }
+  }
+  for (const payment of payments.slice(0, 6)) {
+    body.push(
+      <ListRow
+        key={`paid-${payment.at}-${payment.amount}`}
+        icon={ArrowUpRight}
+        title={money(payment.amount)}
+        meta={[payment.at, payment.method, payment.againstBill ? t("assistant.l.payment") : null].filter(Boolean).join(" · ")}
+      />,
+    );
+  }
+  if (!bills.length && !payments.length) {
+    body.push(<EmptyState key="e" icon={Truck} title={t("assistant.empty.dues")} />);
+  }
+  return { meta: f.supplier ?? null, body };
+}
+
+/** The ins and outs behind one product's stock, newest first. */
+function stockMovements(f: any, { t }: WidgetHelpers): Card {
+  const moves = f.movements ?? [];
+  if (!moves.length) {
+    return { meta: f.product ?? null, body: [<EmptyState key="e" icon={Boxes} title={t("assistant.empty.movements")} />] };
+  }
+  return {
+    meta: f.product ?? null,
+    body: [
+      <Stats
+        key="stats"
+        items={[
+          <Stat key="in" label={t("assistant.l.inQty")} value={String(f.inQty ?? 0)} />,
+          <Stat key="out" label={t("assistant.l.outQty")} value={String(f.outQty ?? 0)} />,
+          <Stat key="n" label={t("assistant.l.changes")} value={String(f.count ?? moves.length)} />,
+        ]}
+      />,
+      ...moves.slice(0, 12).map((move: any) => (
+        <ListRow
+          key={`${move.at}-${move.kind}-${move.qty}`}
+          icon={move.qty >= 0 ? ArrowDownLeft : ArrowUpRight}
+          title={titleCase(move.kind)}
+          qualifier={move.note ?? move.reference ?? undefined}
+          meta={move.at}
+          value={`${move.qty > 0 ? "+" : ""}${move.qty}`}
+        />
+      )),
+    ],
+  };
+}
+
+/** Money that actually moved: customer receipts and supplier payments, together. */
+function paymentsHistory(f: any, { t }: WidgetHelpers): Card {
+  const rows = f.payments ?? [];
+  const body: React.ReactNode[] = [
+    <Stats
+      key="stats"
+      items={[
+        <Stat key="in" label={t("assistant.l.received")} value={money(f.received)} />,
+        <Stat key="out" label={t("assistant.l.paidOut")} value={money(f.paidOut)} />,
+      ]}
+    />,
+  ];
+  if (!rows.length) {
+    body.push(<EmptyState key="e" icon={Wallet} title={t("assistant.empty.payments")} />);
+  } else {
+    for (const row of rows.slice(0, 15)) {
+      body.push(
+        <ListRow
+          key={`${row.direction}-${row.at}-${row.amount}`}
+          icon={row.direction === "in" ? ArrowDownLeft : ArrowUpRight}
+          title={row.party ?? (row.direction === "in" ? t("assistant.l.customers") : t("assistant.l.payables"))}
+          meta={[row.at, row.method].filter(Boolean).join(" · ")}
+          value={money(row.amount)}
+        />,
+      );
+    }
+  }
+  return { meta: f.period ?? null, body };
+}
+
+/** Where a job is done, and the order of the buttons on that screen. */
+function findScreen(f: any, { t }: WidgetHelpers): Card {
+  const steps = f.steps ?? [];
+  if (!steps.length) return null;
+  const body: React.ReactNode[] = steps.map((step: string, index: number) => (
+    <ListRow key={`step-${index}`} icon={List} title={step} />
+  ));
+  for (const related of f.related ?? []) {
+    body.push(<ListRow key={`rel-${related.title}`} icon={BookOpen} title={related.title} description={related.explanation ?? undefined} />);
+  }
+  return { meta: f.screen ?? null, body };
+}
+
 const RENDERERS: Record<string, (f: any, helpers: WidgetHelpers) => Card> = {
+  supplier_account: supplierAccount,
+  stock_movements: stockMovements,
+  payments_history: paymentsHistory,
+  find_screen: findScreen,
   sales_summary: salesSummary,
   profit_summary: profitSummary,
   customer_account: customerAccount,
@@ -757,6 +999,9 @@ const RENDERERS: Record<string, (f: any, helpers: WidgetHelpers) => Card> = {
   inventory_overview: inventoryOverview,
   customer_directory: customerDirectory,
   product_catalogue: productCatalogue,
+  sales_trend: salesTrend,
+  receivables_aging: receivablesAging,
+  returns_overview: returnsOverview,
   employee_activity: employeeActivity,
   my_abilities: myAbilities,
   help_topic: helpTopic,

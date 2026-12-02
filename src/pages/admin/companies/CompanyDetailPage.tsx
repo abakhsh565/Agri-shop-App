@@ -635,24 +635,12 @@ export default function CompanyDetailPage() {
           )
         ) : tab === "reminders" ? (
           <div className="flex flex-col gap-2">
-            {/* One row, read in two places: this tab and the payment-reminders book. The link
-                makes the pair visible instead of leaving each screen looking like the only
-                place the note exists (owner's request, 2026-10-31). */}
-            <div className="flex items-center justify-between gap-3 px-1">
-              <p className="text-11" style={{ color: "var(--text-secondary)" }}>
-                {t("paymentBook.title")}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/settings/hub/finance/reminders`)}
-                data-testid="supplier-reminders-open-book"
-                className="flex items-center gap-1 text-11 font-semibold shrink-0 active:opacity-70"
-                style={{ color: "var(--brand-dark)" }}
-              >
-                {t("paymentBook.openBook")}
-                <ChevronRight size={12} />
-              </button>
-            </div>
+            {/* The notes live here, beside the bill they are about. The separate reminder
+                book was removed: its door left this screen for a second list of the same
+                rows, which only made the supplier page look incomplete. */}
+            <p className="px-1 text-11" style={{ color: "var(--text-secondary)" }}>
+              {t("paymentBook.title")}
+            </p>
 
             {/* A note to the owner about money this supplier is owed, written where the bill is. */}
             {isOwner && (

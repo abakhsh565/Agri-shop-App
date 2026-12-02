@@ -29,6 +29,10 @@ export async function createNotification(input: {
     entity_id: input.entityId ?? null,
     actor_id: user?.id ?? null,
     actor_name: user?.name ?? null,
+    // A notification is one person's, not the shop's. Addressing it to the signed-in account is
+    // what lets the database hand it to that person alone (0367); a colleague's row is written
+    // for that colleague by the database, never by this account on their behalf.
+    user_id: user?.id ?? null,
     shop_id: user?.tenantId ?? useShopStore.getState().activeShopId ?? null,
     // A notification is a shop-level fact; the notifications screen still groups by shop_id.
     // Do not invent a branch attribution the database does not assert.

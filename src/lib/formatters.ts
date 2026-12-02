@@ -85,7 +85,13 @@ export function translateNotification(
         const actor = body?.split('voided')?.[0]?.trim() ?? '';
         return { title: t('notif.saleVoided', { number: num }), body: t('notif.voidedBody', { actor, amount: a }) };
       }
-      const parts = body?.split('sold to') ?? [];
+      // Two writers exist: the old one wrote "<actor> sold to <customer> Rs. <amount>" and needs
+      // the word order changed for some languages; the current one writes a complete sentence of
+      // its own. Parsing the second shape as if it were the first produced rows reading
+      // "QA Customer B — sold by You sold to Rs." — the words were rearranged and the amount was
+      // lost. A body that is not the old shape is already readable and is passed through.
+      if (!body || !/sold to/i.test(body)) return { title, body };
+      const parts = body.split('sold to');
       const actor = parts[0]?.trim() ?? '';
       const rest = parts[1]?.trim() ?? '';
       const customer = rest.split('Rs.')[0]?.trim() ?? rest;

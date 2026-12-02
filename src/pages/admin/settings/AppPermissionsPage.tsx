@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { App } from "@capacitor/app";
-import { Camera, Fingerprint, FolderOpen, MapPin, Mic } from "lucide-react";
+import { Bell, Camera, ContactRound, Fingerprint, FolderOpen, Image, MapPin, Mic } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
@@ -21,6 +21,9 @@ const ICONS: Record<CapabilityId, LucideIcon> = {
   camera: Camera,
   location: MapPin,
   microphone: Mic,
+  contacts: ContactRound,
+  notifications: Bell,
+  photos: Image,
   biometrics: Fingerprint,
   files: FolderOpen,
 };
@@ -29,6 +32,9 @@ const TITLE_KEYS = {
   camera: "appPerm.camera",
   location: "appPerm.location",
   microphone: "appPerm.microphone",
+  contacts: "appPerm.contacts",
+  notifications: "appPerm.notifications",
+  photos: "appPerm.photos",
   biometrics: "appPerm.biometrics",
   files: "appPerm.files",
 } as const;
@@ -37,6 +43,9 @@ const PURPOSE_KEYS = {
   camera: "appPerm.cameraWhy",
   location: "appPerm.locationWhy",
   microphone: "appPerm.microphoneWhy",
+  contacts: "appPerm.contactsWhy",
+  notifications: "appPerm.notificationsWhy",
+  photos: "appPerm.photosWhy",
   biometrics: "appPerm.biometricsWhy",
   files: "appPerm.filesWhy",
 } as const;

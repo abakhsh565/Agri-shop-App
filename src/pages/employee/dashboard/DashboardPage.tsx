@@ -15,7 +15,7 @@ import { generateReminders } from "@/lib/reminderEngine";
 import { useThemeStore } from "@/stores/themeStore";
 import { useCurrentTime } from "@/lib/useCurrentTime";
 import { ShoppingCart, CreditCard, ChevronRight, ChevronDown, Bell, Search, ArrowRight, ClipboardList, MapPin } from "lucide-react";
-import { pkToday, pkDateFromISO } from "@/lib/pkDate";
+import { pkToday, pkYesterday, pkWeekStart, pkMonthStart, pkDateFromISO } from "@/lib/pkDate";
 import StatusBar from "@/components/ui/StatusBar";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
@@ -51,6 +51,9 @@ function employeeNotifRoute(n: AppNotification): string | null {
   }
 }
 
+/** The five windows the owner's Home offers, named the same way here. */
+type SalesPeriod = "all" | "today" | "yesterday" | "this_week" | "this_month";
+
 function formatRs(n: number) {
   return "Rs. " + n.toLocaleString("en-PK");
 }
@@ -62,6 +65,9 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const t = useT();
   const [showNotifs, setShowNotifs] = useState(false);
+  // Which window the figures below describe. It starts on All, as the owner's Home does, and
+  // it is never changed by anything except the person tapping a pill.
+  const [salesPeriod, setSalesPeriod] = useState<SalesPeriod>("all");
   // Record Payment asks which side the money is on before it opens a screen: a customer paying
   // off udhaar and a supplier being paid are two different books, not one screen with two names.
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
@@ -108,20 +114,51 @@ export default function DashboardPage() {
     ? (branchPlace.label && branchPlace.label !== activeBranchName ? branchPlace.label : branchPlace.address)
     : null;
 
-  // Live metrics
+  // Live metrics — one window, stated by the pills above the card.
+  //
+  // The card used to read today, then silently fall back to *every* sale on record whenever
+  // today had no sale yet. On a quiet morning it therefore printed a month of takings under a
+  // "Today's Sales" label, while the Transactions tile beside it counted the same rows. The
+  // window is chosen now, never inferred.
   const todayStr = pkToday();
-  const todaySales = mockSales.filter((s) => !s.isVoided && pkDateFromISO(s.createdAt) === todayStr);
-  const salesToUse = todaySales.length > 0 ? todaySales : mockSales.filter((s) => !s.isVoided);
-  const totalAmount  = salesToUse.reduce((s, x) => s + x.totalAmount, 0);
-  const paidAmount   = salesToUse.filter((s) => s.paymentType === "full").reduce((s, x) => s + x.amountPaid, 0);
-  const creditAmount = salesToUse.filter((s) => s.paymentType !== "full").reduce((s, x) => s + x.outstandingBalance, 0);
-  const txCount      = salesToUse.length;
-  const productsSold = salesToUse.reduce((s, x) => s + x.items.length, 0);
-  const qtySold      = salesToUse.reduce((s, x) => s + x.items.reduce((q, it) => q + it.qty, 0), 0);
+  const yesterdayStr = pkYesterday();
+  const weekStart = pkWeekStart();
+  const monthStart = pkMonthStart();
+  const inSalesPeriod = (iso: string) => {
+    if (salesPeriod === "all") return true;
+    const day = pkDateFromISO(iso);
+    if (salesPeriod === "today") return day === todayStr;
+    if (salesPeriod === "yesterday") return day === yesterdayStr;
+    if (salesPeriod === "this_week") return day >= weekStart;
+    return day >= monthStart;
+  };
+  const periodSales = mockSales.filter((s) => !s.isVoided && inSalesPeriod(s.createdAt));
+  // Paid and Credit are the two halves the sales list's own tabs filter by: a bill is either
+  // settled or on credit. The old sum took `amountPaid` from the first group and only the
+  // *remaining* balance from the second, so a credit bill's down payment vanished and the two
+  // halves came to less than the total above them. Each half now carries the same amount the
+  // list's tab carries, so Total = Paid + Credit and the card agrees with the entries.
+  const totalAmount  = periodSales.reduce((s, x) => s + x.totalAmount, 0);
+  const paidAmount   = periodSales.filter((s) => s.paymentType === "full").reduce((s, x) => s + x.totalAmount, 0);
+  const creditAmount = periodSales.filter((s) => s.paymentType !== "full").reduce((s, x) => s + x.totalAmount, 0);
+  const txCount      = periodSales.length;
+  const productsSold = periodSales.reduce((s, x) => s + x.items.length, 0);
+  const qtySold      = periodSales.reduce((s, x) => s + x.items.reduce((q, it) => q + it.qty, 0), 0);
   const recentSales  = mockSales.filter((s) => !s.isVoided).slice(0, 3);
   const badgeCount   = unread();
-  // Spec EMP-DASH-HOME: today's sales, transactions, customers served, paid/credit.
-  const customersServed = new Set(salesToUse.map((s) => s.customerId).filter(Boolean)).size;
+  const customersServed = new Set(periodSales.map((s) => s.customerId).filter(Boolean)).size;
+  // A role that may read the report opens it; one that may only read its own sales opens the
+  // list. The card never leads somewhere the role cannot go.
+  const canReports = hasPermission("reports.view");
+  const SALES_PERIODS: { key: SalesPeriod; label: string }[] = [
+    { key: "all",        label: t("sales.all") ?? "All" },
+    { key: "today",      label: t("sales.today") },
+    { key: "yesterday",  label: t("sales.yesterday") },
+    { key: "this_week",  label: t("sales.thisWeek") },
+    { key: "this_month", label: t("sales.thisMonth") },
+  ];
+  const openSalesDetail = () =>
+    navigate(canReports ? "/employee/reports" : "/employee/sales", canReports ? undefined : { state: { tab: "all" } });
   // Dashboard visibility is a per-role decision, not a side effect of holding a
   // permission. Both answers must be true: the owner selected the block for the role,
   // and the employee holds the permission the block needs. The database filters the
@@ -133,9 +170,10 @@ export default function DashboardPage() {
     await load();
   }
 
+  // Opening the bell only opens it. The owner side stopped marking everything read just for
+  // looking, because a row that vanishes before it is read is a notification missed.
   function handleBell() {
     setShowNotifs((v) => !v);
-    markAllRead();
   }
 
   return (
@@ -167,27 +205,43 @@ export default function DashboardPage() {
                     {unread()}
                   </span>
                 )}
+                {unread() > 0 && (
+                  <span
+                    className="text-10 font-semibold"
+                    style={{ color: "var(--brand-dark, #65a30d)" }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      markAllRead();
+                    }}
+                  >
+                    {t("notifications.markAllRead")}
+                  </span>
+                )}
                 <span className="text-10" style={{ color: "var(--text-secondary)" }}>{t("common.viewAll")}</span>
               </div>
             </button>
             {/* Scrollable unread list */}
             <div className="overflow-y-auto flex-1" style={{ maxHeight: "310px" }}>
-              {notificationsReady && notifications.filter(n => !n.read).length === 0 ? (
+              {notificationsReady && notifications.length === 0 ? (
                 <div className="px-4 py-6 text-center">
                   <p className="text-13" style={{ color: "var(--text-secondary)" }}>{t("dashboard.noNotifications") || "No new notifications"}</p>
                 </div>
               ) : (
-                notifications.filter(n => !n.read).slice(0, 5).map((n) => {
+                // Read rows stay, dimmed, as on the owner side: a notification that disappears
+                // the moment it is opened cannot be re-read.
+                notifications.slice(0, 6).map((n) => {
                   const tr = translateNotification(n.kind, n.title, n.body, t);
                   return (
                     <button
                       key={n.id}
                       onClick={() => { markOneRead(n.id); setShowNotifs(false); }}
                       className="w-full text-start px-4 py-3 active:bg-black/5 transition-colors"
-                      style={{ borderBottom: "1px solid var(--divider)" }}
+                      style={{ borderBottom: "1px solid var(--divider)", opacity: n.read ? 0.72 : 1 }}
                     >
                       <div className="flex items-start gap-2">
-                        <div className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: "var(--brand)" }} />
+                        {!n.read && (
+                          <div className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: "var(--brand)" }} />
+                        )}
                         <div className="flex-1 min-w-0">
                           <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>{tr.title}</p>
                           {tr.body && <p className="text-12 mt-0.5" style={{ color: "var(--text-secondary)" }}>{tr.body}</p>}
@@ -283,22 +337,63 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* ── Period pills — the same five windows as the owner's Home, in the same words.
+          They belong to the card below them: without them the card had to guess its own
+          window, which is how the figures and the sales list disagreed. ── */}
+      {showSales && (
+        <div
+          className="flex gap-2 px-4 pt-5 pb-1 overflow-x-auto no-scrollbar"
+          style={{ scrollBehavior: "smooth", WebkitOverflowScrolling: "touch" }}
+          role="group"
+          aria-label={t("reports.period")}
+        >
+          {SALES_PERIODS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSalesPeriod(key)}
+              data-testid={`employee-sales-period-${key}`}
+              aria-pressed={salesPeriod === key}
+              className="h-8 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0"
+              style={{
+                background: salesPeriod === key ? "var(--text-primary)" : "var(--surface-2)",
+                color: salesPeriod === key ? "var(--background)" : "var(--text-secondary)",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* ── Metric card — brand lime ── */}
       {/* `data-tour` anchors for the employee's own tour: the two blocks it teaches.
           Additive attributes only. */}
-      {showSales && (<div className="px-4 animate-fade-in-up" data-tour="home:kpis">
+      {showSales && (<div className="px-4 pt-3 animate-fade-in-up" data-tour="home:kpis">
+        {/* The same plate as the owner's Home: a green-tinted card with the brand-dark label and
+            the primary text ramp, so both shells read one design rather than two generations. */}
         <div
-          className="rounded-[var(--radius-card)] p-5 cursor-pointer transition-transform active:scale-[0.98]"
-          style={{ background: "var(--brand)" }}
-          onClick={() => navigate("/employee/sales", { state: { tab: "all" } })}
+          role="button"
+          tabIndex={0}
+          className="rounded-[var(--radius-card)] p-5 cursor-pointer transition-transform hover:opacity-95 active:scale-[0.98]"
+          style={{ background: "var(--brand-tint)" }}
+          onClick={openSalesDetail}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openSalesDetail();
+            }
+          }}
+          data-testid="employee-total-sales-card"
         >
-          {/* Label */}
-          <p className="ds-section-label mb-1" style={{ color: "rgba(0,0,0,0.55)" }}>
-            {t("dashboard.todaySales")} — {firstName}
+          {/* Same label, same destination idea as the owner's card: the figure opens the
+              screen that explains it — their report when the role may read one. */}
+          <p className="ds-section-label mb-1" style={{ color: "var(--brand-dark)" }}>
+            {t("admin.totalSales")}
           </p>
 
           {/* Total */}
-          <p className="text-34 font-bold leading-none mb-4" style={{ color: "#0a0a0a" }}>
+          <p className="text-28 font-semibold leading-none mb-4 tabular-nums" style={{ color: "var(--text-primary)" }}>
             {formatRs(totalAmount)}
           </p>
 
@@ -310,23 +405,23 @@ export default function DashboardPage() {
               className="flex items-center gap-3 group"
             >
               <div>
-                <p className="ds-section-label" style={{ color: "rgba(0,0,0,0.5)" }}>
+                <p className="ds-section-label" style={{ color: "var(--brand-dark)" }}>
                   {t("dashboard.paid")}
                 </p>
-                <p className="text-18 font-bold" style={{ color: "#0a0a0a" }}>
+                <p className="text-18 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
                   {paidAmount.toLocaleString("en-PK")}
                 </p>
               </div>
               <div
                 className="w-7 h-7 rounded-full flex items-center justify-center transition-transform group-active:scale-90"
-                style={{ background: "rgba(0,0,0,0.15)" }}
+                style={{ background: "var(--surface)" }}
               >
-                <ArrowRight size={13} color="#0a0a0a" strokeWidth={2.5} />
+                <ArrowRight size={13} color="var(--brand-dark)" strokeWidth={2.5} />
               </div>
             </button>
 
             {/* Divider */}
-            <div className="w-px" style={{ background: "rgba(0,0,0,0.15)" }} />
+            <div className="w-px" style={{ background: "var(--border-control)" }} />
 
             {/* Credit */}
             <button
@@ -334,18 +429,18 @@ export default function DashboardPage() {
               className="flex items-center gap-3 group"
             >
               <div>
-                <p className="ds-section-label" style={{ color: "rgba(0,0,0,0.5)" }}>
+                <p className="ds-section-label" style={{ color: "var(--brand-dark)" }}>
                   {t("dashboard.credit")}
                 </p>
-                <p className="text-18 font-bold" style={{ color: "#0a0a0a" }}>
+                <p className="text-18 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
                   {formatRs(creditAmount)}
                 </p>
               </div>
               <div
                 className="w-7 h-7 rounded-full flex items-center justify-center transition-transform group-active:scale-90"
-                style={{ background: "rgba(0,0,0,0.15)" }}
+                style={{ background: "var(--surface)" }}
               >
-                <ArrowRight size={13} color="#0a0a0a" strokeWidth={2.5} />
+                <ArrowRight size={13} color="var(--brand-dark)" strokeWidth={2.5} />
               </div>
             </button>
           </div>
@@ -353,7 +448,7 @@ export default function DashboardPage() {
       </div>)}
 
 
-      {/* ── Today's activity: Transactions · Customers served ── */}
+      {/* ── The chosen period's activity: Transactions · Customers served ── */}
       {showSales && (<div className="px-4 pt-3 flex gap-2.5 animate-fade-in-up delay-75">
         <div className="flex-1 rounded-[var(--radius-tile)] px-4 py-3" style={{ background: "var(--surface-2)" }}>
           <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>

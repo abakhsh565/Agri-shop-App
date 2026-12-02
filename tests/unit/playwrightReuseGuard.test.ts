@@ -338,7 +338,10 @@ describe('the setup hands its release to Playwright as the global teardown', () 
       released = true;
     };
 
+    // `fixtureCheck` is injected as well: this test proves the teardown wiring, and the default
+    // check would open a real QA connection from a unit run that documents it needs none.
     const returned = await e2eGlobalSetup(configWith('http://127.0.0.1:1'), {
+      fixtureCheck: async () => {},
       claim: async () => ({ release }),
     });
 
@@ -348,7 +351,10 @@ describe('the setup hands its release to Playwright as the global teardown', () 
   });
 
   test('a run that holds nothing returns nothing, so there is no teardown to run', async () => {
-    const returned = await e2eGlobalSetup(configWith('http://127.0.0.1:1'), { claim: async () => null });
+    const returned = await e2eGlobalSetup(configWith('http://127.0.0.1:1'), {
+      fixtureCheck: async () => {},
+      claim: async () => null,
+    });
     expect(returned).toBeUndefined();
   });
 
