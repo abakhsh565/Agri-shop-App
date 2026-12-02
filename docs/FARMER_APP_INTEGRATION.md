@@ -15,27 +15,14 @@ Three things, and only three:
    the thread and the notifications once, then render. A farmer must see his conversation even
    if he never granted notification permission.
 
-## Getting in — no shop code required
+## Getting in
 
-A farmer does **not** need a shop code to use the app. He registers with his own name and phone
-(`farmer_api_start`), sees the dealers around him (`farmer_api_shops`), opens a conversation with
-any of them (`farmer_api_contact_shop`), and sends text, voice and photos. The shop receives them
-in Messages like any other thread. There is no approval step on either side.
+Two doors, both already live in the shop app:
 
 | How | What the farmer does | Result |
 | --- | --- | --- |
-| Register (default) | Enters his name and phone. **No shop, no code.** | `farmer_api_start` returns `{ token, farmer_id, name, village, already_connected }`. The credential is minted once and never rotated on a later registration — keep the token already stored. |
-| Discovery | Opens the dealer list, then a dealer or a product. | `farmer_api_shops` / `farmer_api_products` (credential only), then `farmer_api_contact_shop` to open that branch's conversation. No code is read anywhere on this path. |
-| Shop code (optional) | Owner: Messages → `+` → *Show shop code* (6 characters, QR `agrishop://join?code=XXXXXX`). Farmer enters it if he wants to. | `farmer_api_join_shop` links him to that shop immediately, and returns a credential if he has none. Purely a manual alternative to discovery. |
-| Invitation (optional) | Owner: farmer profile → *Invite to farmer app* → QR `agrishop://farmer?token=…` or WhatsApp share. | The same token, already tied to the farmer the owner was looking at. |
-
-The two manual doors are not interchangeable, and the invitation dialog says so.
-`farmer_api_join_shop` accepts **only** the six-character shop code; a 64-character invitation
-token is answered `NOT_FOUND`, which is deliberate — the join is anonymous, so accepting a
-credential there would let anyone who sees a printed or forwarded invitation claim that farmer's
-thread. An invited farmer receives his credential through the invitation itself; the *Join a shop*
-screen is only the shop-code door. Neither door is required: `farmer_api_start` plus discovery is
-the ordinary path (0348).
+| Shop code | Owner: Messages → `+` → *Show shop code* (6 characters, QR `agrishop://join?code=XXXXXX`). Farmer enters it once. | `farmer_api_join_shop` returns `{ token, farmer_id, shop_id, … }`. He is connected to that shop immediately — no approval step. |
+| Invitation | Owner: farmer profile → *Invite to farmer app* → QR `agrishop://farmer?token=…` or WhatsApp share. | The same token, already tied to the farmer the owner was looking at. |
 
 Re-issuing an invitation rotates the token and the old one stops working (`NOT_AUTHORIZED`).
 A second join with the same code and phone returns `token: null` with `already_connected: true` —
@@ -48,7 +35,6 @@ All are `POST {SUPABASE_URL}/rest/v1/rpc/{name}` with headers `apikey: <anon key
 
 | Call | Parameters | What it does |
 | --- | --- | --- |
-| `farmer_api_start` | `p_phone`, `p_name`, `p_village` (optional) | Registers (or recognises) the farmer and answers a credential — **no shop code**. `token` is non-null only the first time; on a later call it is `null` with `already_connected: true`, so never overwrite the stored token with null. It links no shop and writes no message: the conversation starts with `farmer_api_contact_shop`. |
 | `farmer_api_me` | `p_token` | The farmer and the shop he is connected to. Use on launch to validate a stored token. |
 | `farmer_api_thread` | `p_token`, `p_shop_id` (null = his only shop) | The conversation: messages, open credit asks, visit asks, the shop's identity. |
 | `farmer_api_send_message` | `p_token`, `p_body`, `p_shop_id` | Writes a chat message **and** notifies the shop — in-app, plus a push to the owner's phone. |
@@ -187,8 +173,6 @@ push addressed to the farmer's phone; an employee's sale stamps `sale` with the 
 queues a push for the owner. Routes are `/admin/messages/<farmerId>`, `/admin/sales/<saleId>`,
 `/admin/notifications`.
 
-Not verified here: `farmer_api_start` (`0348`) is written and guarded but has not been run against
-any database yet — its own `$proof$` block is the first check it must pass, and until it is applied
-the farmer app must keep using the shop-code or invitation door. Also not verified here: an actual FCM delivery (no Firebase service-account key in this environment, and
+Not verified here: an actual FCM delivery (no Firebase service-account key in this environment, and
 the Android build needs Java), so "FCM accepted the message" is the sender's contract, not an
 observed banner. The sender's dry run needs the edge runtime to exercise.

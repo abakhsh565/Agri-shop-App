@@ -137,20 +137,6 @@ if (xml.includes('android.permission.POST_NOTIFICATIONS')) {
   console.log('Notification permission injected');
 }
 
-// ── 1b4. Contacts ─────────────────────────────────────────────────────────────
-//
-// Requested at the moment the contact picker opens, never at launch. Granted once, Android
-// remembers it; refused twice, the app says where Settings is instead of looping the dialog.
-if (xml.includes('android.permission.READ_CONTACTS')) {
-  console.log('Contacts permission already present');
-} else {
-  xml = xml.replace(
-    /(<manifest[^>]*>)/,
-    '$1\n    <uses-permission android:name="android.permission.READ_CONTACTS" />',
-  );
-  console.log('Contacts permission injected');
-}
-
 // ── 1c. Location ───────────────────────────────────────────────────────────────
 //
 // The map picker calls navigator.geolocation. In a Capacitor WebView that request is only

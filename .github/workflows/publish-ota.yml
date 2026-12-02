@@ -140,7 +140,7 @@ jobs:
           if [ -n "${{ inputs.notes }}" ]; then args+=(--notes "${{ inputs.notes }}"); fi
           if [ "${{ inputs.activate }}" = "true" ]; then args+=(--activate); fi
           if [ "${{ inputs.environment }}" = "production" ]; then args+=(--confirm-production); fi
-          node scripts/ota/gate.mjs "${args[@]}" --manifest-url "$VITE_OTA_MANIFEST_URL"
+          node scripts/ota/publish.mjs "${args[@]}" --manifest-url "$VITE_OTA_MANIFEST_URL"
 
       - name: Roll back
         if: ${{ inputs.rollback_to != '' }}
