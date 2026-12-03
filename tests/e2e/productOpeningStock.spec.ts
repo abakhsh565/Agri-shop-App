@@ -15,7 +15,7 @@
  * QA database only; the product it creates is deleted again.
  */
 import { test, expect } from './base';
-import { QA_IDS, execSql, setupFixtures, cleanupFixtures, claimOwned, injectOwnerAuth } from './helpers';
+import { QA_IDS, execSql, setupFixtures, cleanupFixtures, claimOwned, snapshotIds, injectOwnerAuth } from './helpers';
 
 const BASE_URL = process.env.QA_APP_URL || 'http://localhost:5173';
 const PRODUCT_NAME = `QA Opening Stock ${Date.now().toString(36).toUpperCase()}`;
@@ -72,6 +72,20 @@ test.describe('Product opening stock', () => {
     // OWNERSHIP: the row exists now, so claim it by the exact name this lane generated — and
     // register the product id cleanup will delete (its variant and movement follow by FK).
     await claimOwned('products', `SELECT id FROM products WHERE name = '${PRODUCT_NAME}'`);
+    // Since 0369 the opening stock on a product that names a saved supplier is booked as a PURCHASE
+    // (the bill, the payment and the supplier's payable), so this lane creates one. It has to own it:
+    // `purchase_items` points at this product with NO ACTION, so the product delete is refused while
+    // the purchase exists — the save worked, the assertion passed, and the teardown still failed
+    // (measured 2026-12-03). Cleanup's plan already deletes purchase_items → purchases before
+    // products; it only needs to know which purchase is ours.
+    const purchaseIds = await snapshotIds(
+      `SELECT DISTINCT purchase_id AS id FROM purchase_items WHERE product_id IN (SELECT id FROM products WHERE name = '${PRODUCT_NAME}')`,
+    );
+    expect(purchaseIds.length, 'the opening stock is booked as one purchase, and this lane owns it').toBe(1);
+    await claimOwned(
+      'purchases',
+      `SELECT DISTINCT purchase_id AS id FROM purchase_items WHERE product_id IN (SELECT id FROM products WHERE name = '${PRODUCT_NAME}')`,
+    );
 
     const rows = await execSql(`
       SELECT v.name, v.stock_qty, v.selling_price

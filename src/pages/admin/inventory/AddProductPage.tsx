@@ -1527,14 +1527,22 @@ export default function AddProductPage() {
                     </button>
                   </div>
                 ) : (
-                  <NumberStepper
-                    value={Number(p.stockQty) || 0}
-                    min={0}
-                    width={148}
-                    ariaLabel={t("addProduct.itemsLabel")}
-                    inputTestId={`product-pack-stock-${i}`}
-                    onChange={(v) => setPack(i, { stockQty: String(v) })}
-                  />
+                  <>
+                    {/* `live`: the opening figure decides whether the purchase block below
+                        exists, so it has to reach this form as it is typed. Committed only on
+                        blur, it mounted that block during the Save tap itself, moving the button
+                        out from under the pointer — the tap produced no click and the product was
+                        never created (measured 2026-12-03). */}
+                    <NumberStepper
+                      value={Number(p.stockQty) || 0}
+                      min={0}
+                      width={148}
+                      live
+                      ariaLabel={t("addProduct.itemsLabel")}
+                      inputTestId={`product-pack-stock-${i}`}
+                      onChange={(v) => setPack(i, { stockQty: String(v) })}
+                    />
+                  </>
                 )}
               </div>
 
