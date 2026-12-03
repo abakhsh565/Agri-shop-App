@@ -93,45 +93,62 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
           VITE_SUPABASE_PROJECT_ID: bpybjrjenwccowvtrevu
           VITE_OTP_DELIVERY: demo
+          # THE BUNDLE MUST BE ABLE TO ASK FOR ITS OWN SUCCESSOR. `src/lib/ota.ts` folds
+          # `VITE_OTA_MANIFEST_URL` in at build time: with it empty the whole update path becomes
+          # dead code, the check never runs, and the first bundle a phone installs is its last.
+          # These two lines were missing while 1.1.0–1.1.47 were published, so every install that
+          # took an OTA bundle could no longer be reached by the next one.
+          VITE_OTA_CHANNEL: staging
+          VITE_OTA_MANIFEST_URL: ${{ secrets.QA_SUPABASE_URL }}/functions/v1/ota-manifest
         run: npx vite build --mode qa
+
+      # A bundle nobody can update is worse than no bundle: it silently freezes every phone that
+      # installs it. The manifest URL is compiled into the JS verbatim, and eliminated entirely when
+      # it is empty, so its presence in `dist/` is the one check that separates "OTA works" from
+      # "this release is the last one".
+      - name: The built bundle must be able to check for its own updates
+        env:
+          OTA_MANIFEST_URL: ${{ secrets.QA_SUPABASE_URL }}/functions/v1/ota-manifest
+        run: |
+          set -euo pipefail
+          if [ -z "${OTA_MANIFEST_URL:-}" ]; then
+            echo "::error::QA_SUPABASE_URL is not configured, so the bundle cannot name its manifest"
+            exit 1
+          fi
+          if ! grep -rqF "$OTA_MANIFEST_URL" dist/assets; then
+            echo "::error::the staging bundle does not carry the OTA manifest URL — an install of it could never update"
+            exit 1
+          fi
+          echo "bundle carries the OTA manifest URL"
 
       # WHY A VERSION IS DERIVED HERE, NOT READ FROM package.json. `ota_manifest` offers a bundle
       # only when `ota_compare_versions(bundle.version, current) > 0`. Publishing the same 1.1.0
       # bytes on every promotion therefore reaches nobody: an install already on 1.1.0 is told
       # there is no update, however new the bundle is. The run number makes each promotion
       # strictly newer (1.1.0 -> 1.1.<run>) while staying inside the ledger's version grammar.
-      - name: Publish this bundle to the staging channel
+      #
+      # THE OTA GATE, NOT AN OTA STEP. `gate.mjs` publishes, then verifies everything an installed
+      # phone depends on: the ledger names this version on this channel, the object downloads and
+      # re-hashes to the recorded sha256, the manifest offers it to an older install, answers
+      # UP_TO_DATE to one already on it, and refuses the *other* environment's channel. If any of
+      # that fails it puts the channel back on the bundle it served before and exits non-zero, so
+      # this deployment is reported as failed rather than as a promotion with a dead OTA.
+      - name: OTA gate — publish, verify, roll back on failure
         env:
           OTA_SUPABASE_URL: ${{ secrets.QA_SUPABASE_URL }}
           OTA_SERVICE_ROLE_KEY: ${{ secrets.QA_SUPABASE_SERVICE_ROLE }}
+          OTA_ANON_KEY: ${{ secrets.QA_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
           version=$(node scripts/ota/next-version.mjs --env staging)
           echo "OTA_VERSION=$version" >> "$GITHUB_ENV"
-          node scripts/ota/publish.mjs --env staging --version "$version" --activate \
+          node scripts/ota/gate.mjs --env staging --version "$version" --activate \
+            --manifest-url "$OTA_SUPABASE_URL/functions/v1/ota-manifest" \
             --notes "deploy staging ${GITHUB_SHA:0:7}"
-
-      # A build that published nothing, or published an object nobody can download, is not a
-      # promotion. This reads the ledger back and fetches the first bytes of the object.
-      # A build that published nothing, or published an object nobody can download, is not a
-      # promotion. This reads the ledger back and fetches the first bytes of the object.
-      - name: The published bundle must actually download
-        env:
-          OTA_SUPABASE_URL: ${{ secrets.QA_SUPABASE_URL }}
-          OTA_SERVICE_ROLE_KEY: ${{ secrets.QA_SUPABASE_SERVICE_ROLE }}
-        run: |
-          set -euo pipefail
-          url=$(curl -fsS "$OTA_SUPABASE_URL/rest/v1/ota_bundles?channel=eq.staging&status=eq.active&select=version,url,checksum,size_bytes" -H "apikey: $OTA_SERVICE_ROLE_KEY" -H "Authorization: Bearer $OTA_SERVICE_ROLE_KEY" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0];if(!r)process.exit(3);process.stdout.write(r.url)})')
-          code=$(curl -s -o /dev/null -w "%{http_code}" -r 0-1023 "$url")
-          head=$(curl -fsSI "$url" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-length"{print $2}')
-          echo "active bundle: $url (HTTP $code, $head bytes)"
-          if { [ "$code" != "200" ] && [ "$code" != "206" ]; } || [ -z "$head" ]; then
-            echo "::error::the active staging bundle is not downloadable"
-            exit 1
-          fi
           {
-            echo "- OTA bundle: $url"
-            echo "- OTA version: $OTA_VERSION (HTTP $code, $head bytes)"
+            echo "- OTA channel: staging (QA project)"
+            echo "- OTA version: `$version` — verified against the manifest and re-hashed"
+            echo "- Staging phones receive this on their next launch; no APK install is involved."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report the live staging URL
