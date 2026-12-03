@@ -59,6 +59,13 @@ const SCREENS: Screen[] = [
     write: 'rpcRecordSupplierPayment(',
     then: 'navigate("/admin/payments"',
   },
+  {
+    // Stock that ARRIVES through an adjustment can be recorded as a delivery: the same write, so
+    // the same payable, so the same refresh (added 2026-12-03).
+    file: 'src/pages/admin/inventory/InventoryAdjustPage.tsx',
+    write: 'rpcCreatePurchase(',
+    then: 'navigate(`${base}/purchases`',
+  },
 ];
 
 const source = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');

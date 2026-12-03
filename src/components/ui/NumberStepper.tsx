@@ -88,7 +88,7 @@ export default function NumberStepper({
 
   return (
     <div
-      className="inline-flex items-center shrink-0 rounded-full p-0.5"
+      className="ds-stepper inline-flex items-center shrink-0 rounded-full p-0.5"
       style={{ background: "var(--surface-2)", height, width: plateWidth }}
       data-testid={inputTestId ? `${inputTestId}-stepper` : undefined}
     >

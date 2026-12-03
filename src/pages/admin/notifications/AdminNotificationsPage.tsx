@@ -32,8 +32,10 @@ function notificationRoute(n: AppNotification, base: "/admin" | "/employee" | "/
       case "return": return `${base}/sales/${n.entity_id}`;
       case "purchase": return `${base}/purchases/${n.entity_id}`;
       case "employee": return `${team}/${n.entity_id}`;
-      case "low_stock": return `${base}/products/${n.entity_id}`;
-      case "stock_adjust": return `${base}/products`;
+      // Both name a product, so both open it. A stock adjustment that landed on the catalogue
+      // list made the person find the same product again to see what the row was about.
+      case "low_stock":
+      case "stock_adjust": return `${base}/products/${n.entity_id}`;
       case "payment": return base === "/co-owner" ? `${base}/customers` : `${base}/payments`;
       // A farmer's ask is answered in the conversation it came from, never on a list of asks:
       // that is where the offer, the visit and the reply buttons already live.
