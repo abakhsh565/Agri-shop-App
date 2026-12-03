@@ -1,6 +1,6 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { supabase } from "@/lib/supabase";
+import { openLiveChannel, type LiveChannelHandle } from "@/lib/liveSync";
 import { prepareChatImage, uploadChatMedia, type ChatMediaMeta } from "@/lib/chatMedia";
 
 /**
@@ -9,7 +9,7 @@ import { prepareChatImage, uploadChatMedia, type ChatMediaMeta } from "@/lib/cha
  * shop is the only subscriber the channel's policy admits. One channel per open screen: a second
  * subscriber replaces the first rather than stacking listeners.
  */
-let shopChannel: RealtimeChannel | null = null;
+let shopChannel: { shopId: string; handle: LiveChannelHandle } | null = null;
 
 /**
  * Farmer conversations: the store behind the Messages tab.
@@ -195,12 +195,49 @@ interface FarmerMessagesState {
    */
   subscribeShop: (
     shopId: string,
-    onChange: (event: "message" | "request" | "visit") => void,
+    onChange: (event: "message" | "request" | "visit" | "resync") => void,
   ) => Promise<() => Promise<void>>;
 }
 
 function fail(error: { message: string } | null): never {
   throw new Error(error?.message ?? "UNKNOWN");
+}
+
+/**
+ * The idempotency key for one composed message, held briefly so a retry is the same send.
+ *
+ * A new tap on send after the minute is a new message on purpose: the shop can legitimately say
+ * "ok" twice, and a key that never expired would swallow the second one.
+ */
+const recentSends = new Map<string, { id: string; at: number }>();
+const SEND_KEY_TTL_MS = 60_000;
+
+function newClientId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  // A WebView old enough to lack randomUUID still needs a unique-enough key, not cryptography.
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function clientKeyFor(farmerId: string, body: string, via: string): string {
+  const key = `${farmerId}|${via}|${body}`;
+  const now = Date.now();
+  for (const [k, v] of recentSends) if (now - v.at > SEND_KEY_TTL_MS) recentSends.delete(k);
+  const kept = recentSends.get(key);
+  if (kept) {
+    kept.at = now;
+    return kept.id;
+  }
+  const id = newClientId();
+  recentSends.set(key, { id, at: now });
+  return id;
 }
 
 export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => ({
@@ -286,13 +323,32 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
   },
 
   async send(farmerId, body, via) {
-    const { data, error } = await supabase.rpc("send_farmer_message", {
-      p_farmer_id: farmerId,
-      p_body: body,
-      p_via: via,
-    });
-    if (error) fail(error);
-    return data as { delivered_to_app: boolean };
+    /*
+     * ONE KEY PER MESSAGE, REUSED ON A RETRY.
+     *
+     * A drop mid-send is indistinguishable from a drop mid-answer: the row may be on the server
+     * and the reply lost on the way back. Retrying with a fresh key would then write the message
+     * twice and ring the farmer's phone twice — so the key is generated once per composed text and
+     * kept for a minute. A second tap on "send" for the same sentence is the same message; a
+     * genuinely new "ok" a minute later is a new one.
+     */
+    const key = clientKeyFor(farmerId, body, via);
+    let lastError: { message: string } | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await supabase.rpc("send_farmer_message", {
+        p_farmer_id: farmerId,
+        p_body: body,
+        p_via: via,
+        p_client_id: key,
+      });
+      if (!error) return data as { delivered_to_app: boolean };
+      lastError = error;
+      // A refusal is an answer, not a network failure: retrying it only delays the message to the
+      // owner that the number is not on the app.
+      if (/^(VALIDATION|NOT_FOUND|NOT_AUTHORIZED|FORBIDDEN)/.test(error.message)) fail(error);
+      if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 500 * 2 ** attempt));
+    }
+    fail(lastError);
   },
 
   async sendVoice(farmerId, blob, mimeType, durationMs) {
@@ -409,33 +465,28 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
     if (shopChannel) {
       const previous = shopChannel;
       shopChannel = null;
-      await supabase.removeChannel(previous);
+      await previous.handle.close();
     }
     if (!shopId) return async () => undefined;
 
-    const channel = supabase.channel(`shop:${shopId}`, {
+    /*
+     * The socket is now expected to die — backgrounded, out of signal, or with an expired token —
+     * and to come back on its own. Every reconnect reads the conversation once ("resync"), so the
+     * gap is filled from the server rather than left to the poll. The poll stays: two paths that
+     * agree are what makes "a message is never lost" a property instead of a hope.
+     */
+    const handle = openLiveChannel({
+      createClient: () => supabase,
+      topic: `shop:${shopId}`,
       config: { private: true, broadcast: { self: false } },
+      events: ["message", "request", "visit"],
+      onEvent: (event) => onChange(event as "message" | "request" | "visit" | "resync"),
     });
-    channel.on("broadcast", { event: "message" }, () => onChange("message"));
-    channel.on("broadcast", { event: "request" }, () => onChange("request"));
-    channel.on("broadcast", { event: "visit" }, () => onChange("visit"));
-    shopChannel = channel;
-
-    await new Promise<void>((resolve) => {
-      let settled = false;
-      channel.subscribe((status) => {
-        if (settled) return;
-        // `CHANNEL_ERROR` is a real answer too: the screen keeps its poll instead of hanging.
-        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          settled = true;
-          resolve();
-        }
-      });
-    });
+    shopChannel = { shopId, handle };
 
     return async () => {
-      if (shopChannel === channel) shopChannel = null;
-      await supabase.removeChannel(channel);
+      if (shopChannel?.handle === handle) shopChannel = null;
+      await handle.close();
     };
   },
 }));
