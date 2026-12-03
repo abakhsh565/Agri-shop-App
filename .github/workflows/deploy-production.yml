@@ -136,6 +136,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
           VITE_SUPABASE_PROJECT_ID: gkswcfljxlutkfdvvqng
+          # Production sign-in must be the real SMS flow; the environment gate refuses a build
+          # that leaves this unset, because the demo OTP would be a login bypass.
+          VITE_OTP_DELIVERY: sms
           VITE_OTA_CHANNEL: production
           VITE_OTA_MANIFEST_URL: ${{ secrets.PROD_SUPABASE_URL }}/functions/v1/ota-manifest
         run: npm run build
@@ -173,7 +176,7 @@ jobs:
           done
           version="${REQUESTED_VERSION:-}"
           if [ -z "$version" ]; then
-            version=$(node -e "const p=require('./package.json');const [a,b]=String(p.version).split('.');process.stdout.write(a+'.'+b+'.'+process.env.GITHUB_RUN_NUMBER)")
+            version=$(node scripts/ota/next-version.mjs --env production)
           fi
           echo "OTA_VERSION=$version" >> "$GITHUB_ENV"
           node scripts/ota/gate.mjs --env production --confirm-production --version "$version" --activate \
