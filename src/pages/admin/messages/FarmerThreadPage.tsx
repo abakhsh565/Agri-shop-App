@@ -33,7 +33,7 @@ import { useChatViewport } from "@/hooks/useChatViewport";
 import { useShellBase } from "@/lib/useShellBase";
 import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/formatters";
 import { whatsappShareUrl } from "@/lib/appInvite";
-import { checkFarmerRegistration, fetchFarmerCustomerLink } from "@/lib/customerFarmer";
+import { fetchFarmerCustomerLink } from "@/lib/customerFarmer";
 import { playChatSendSound } from "@/lib/chatSound";
 import { PhotoMessage, VoiceNote } from "@/components/chat/MessageMedia";
 import { prepareChatImage } from "@/lib/chatMedia";
@@ -385,26 +385,26 @@ export default function FarmerThreadPage() {
     atBottomRef.current = true;
     try {
       /*
-       * This chat is a Farmer App channel: a number the app does not know cannot receive anything,
-       * and the send never falls back to opening WhatsApp. The answer is retried, because one empty
-       * reply is not proof, and a "no" turns the bubble already on screen into the error.
+       * SEND FIRST, ASK WHY ONLY IF IT IS REFUSED.
+       *
+       * This used to call `farmer_registration_check` up to three times with 1.2 s between every
+       * attempt *before* sending anything — up to 2.4 s of waiting on every message, on a screen
+       * whose whole promise is "instant", and an extra round trip that could fail on its own. The
+       * check cannot see anything the send does not already enforce server-side:
+       * `send_farmer_message` refuses a number with no live credential itself. So the happy path is
+       * one call, and the same refusal is translated for the owner only when it actually happens.
        */
-      let check = await checkFarmerRegistration(farmer.phone);
-      for (let attempt = 1; attempt < 3 && !(check.registered && check.app_ready); attempt++) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1200));
-        check = await checkFarmerRegistration(farmer.phone);
-      }
-      if (!check.registered || !check.app_ready) {
-        setGhost((g) => (g ? { ...g, failed: true } : g));
-        setError(t("chat.notDeliveredReason", { name: farmer.name }));
-        return;
-      }
       await send(farmerId, text, "app");
       await loadThread(farmerId);
       setGhost(null);
-    } catch {
+    } catch (err) {
       setGhost((g) => (g ? { ...g, failed: true } : g));
-      setError(t("messages.actionFailed"));
+      const message = err instanceof Error ? err.message : "";
+      setError(
+        /not opened the farmer app|not linked to this shop/i.test(message)
+          ? t("chat.notDeliveredReason", { name: farmer.name })
+          : t("messages.actionFailed"),
+      );
     } finally {
       setBusy(false);
     }
