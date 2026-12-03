@@ -198,6 +198,7 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
           id: p.id,
           name: p.name,
           company: companyName,
+          companyId: p.company_id ?? undefined,
           category: p.category,
           categoryId: p.category_id ?? undefined,
           unitId: p.unit_id ?? undefined,
