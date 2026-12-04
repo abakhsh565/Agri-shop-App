@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDownToLine,
@@ -24,7 +24,7 @@ import { useInventoryMovements, type MovementType } from "@/lib/inventoryMovemen
 import { signedQty, unitWord } from "@/lib/inventoryView";
 import { formatCurrency, formatSmartDateTime } from "@/lib/formatters";
 import { useCurrentTime } from "@/lib/useCurrentTime";
-import type { BaseUnit } from "@/types";
+import type { BaseUnit, Purchase } from "@/types";
 
 /**
  * One product's stock ledger.
@@ -64,14 +64,14 @@ export default function ProductMovementHistoryPage() {
   const productsReady = useProductsStore((s) => s.ready);
   const product = useProductsStore((s) => s.products.find((p) => p.id === productId));
   const sales = useSalesStore((s) => s.sales);
-  const { movements: ledger, ready } = useInventoryMovements();
-  const [purchaseNumbers, setPurchaseNumbers] = useState<Record<string, string>>({});
+  const { movements, ready } = useInventoryMovements(productId);
+  const [purchasesById, setPurchasesById] = useState<Record<string, Purchase>>({});
 
   useEffect(() => {
     let active = true;
     fetchPurchases()
       .then((rows) => {
-        if (active) setPurchaseNumbers(Object.fromEntries(rows.map((p) => [p.id, p.purchaseNumber])));
+        if (active) setPurchasesById(Object.fromEntries(rows.map((p) => [p.id, p])));
       })
       .catch(() => {
         // A purchase list this account may not read is not an error worth a screen; the row
@@ -81,11 +81,6 @@ export default function ProductMovementHistoryPage() {
       active = false;
     };
   }, []);
-
-  const movements = useMemo(
-    () => ledger.filter((movement) => movement.productId === productId),
-    [ledger, productId],
-  );
 
   if (!product) {
     return productsReady
@@ -103,8 +98,8 @@ export default function ProductMovementHistoryPage() {
 
   function referenceOf(movement: (typeof movements)[number]): string {
     if (movement.referenceType === "purchase") {
-      const number = purchaseNumbers[movement.referenceId];
-      return number ? t("moves.purchaseRef", { number }) : "";
+      const purchase = purchasesById[movement.referenceId];
+      return purchase ? t("moves.purchaseRef", { number: purchase.purchaseNumber }) : "";
     }
     if (movement.referenceType === "sale") {
       const sale = sales.find((row) => row.id === movement.referenceId);
@@ -116,14 +111,23 @@ export default function ProductMovementHistoryPage() {
     return "";
   }
 
-  /** What the sale behind this row still owes, or what it was paid — the money half of the entry. */
+  /** What the document behind this row still owes, or what it was paid — the money half. */
   function paymentOf(movement: (typeof movements)[number]): string {
-    if (movement.referenceType !== "sale") return "";
-    const sale = sales.find((row) => row.id === movement.referenceId);
-    if (!sale) return "";
-    return sale.outstandingBalance > 0
-      ? t("moves.saleDue", { amount: formatCurrency(sale.outstandingBalance) })
-      : t("moves.salePaid", { amount: formatCurrency(sale.amountPaid) });
+    if (movement.referenceType === "sale") {
+      const sale = sales.find((row) => row.id === movement.referenceId);
+      if (!sale) return "";
+      return sale.outstandingBalance > 0
+        ? t("moves.saleDue", { amount: formatCurrency(sale.outstandingBalance) })
+        : t("moves.salePaid", { amount: formatCurrency(sale.amountPaid) });
+    }
+    if (movement.referenceType === "purchase") {
+      const purchase = purchasesById[movement.referenceId];
+      if (!purchase) return "";
+      return purchase.outstandingPayable > 0
+        ? t("moves.saleDue", { amount: formatCurrency(purchase.outstandingPayable) })
+        : t("moves.salePaid", { amount: formatCurrency(purchase.amountPaid) });
+    }
+    return "";
   }
 
   return (

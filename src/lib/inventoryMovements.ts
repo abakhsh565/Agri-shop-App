@@ -55,19 +55,23 @@ interface MovementRow {
  * `refresh` re-reads the ledger for a screen whose refresh control the reader actually pressed
  * (`useScopedRows` keeps the rows on screen until the new answer arrives).
  */
-export function useInventoryMovements(): {
+export function useInventoryMovements(productId?: string): {
   movements: InventoryMovement[];
   ready: boolean;
   refresh: () => void;
 } {
   const { rows, ready, refresh } = useScopedRows<InventoryMovement>(async () => {
-    const { data, error } = await supabase
+    let query = supabase
       .from("inventory_movements")
       .select(
         "id, variant_id, product_id, movement_type, qty_before, qty_change, qty_after, reference_type, reference_id, unit_cost, notes, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(200);
+    // The product screen asks the database for that product's rows, not for the shop's latest
+    // two hundred and then filters them: an old product could otherwise read "never moved".
+    if (productId) query = query.eq("product_id", productId);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data as MovementRow[] ?? []).map((r) => ({
       id: r.id,
@@ -83,6 +87,6 @@ export function useInventoryMovements(): {
       notes: r.notes ?? "",
       createdAt: r.created_at,
     }));
-  });
+  }, productId ?? null);
   return { movements: rows, ready, refresh };
 }
