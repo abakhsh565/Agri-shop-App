@@ -108,7 +108,12 @@ export default function FarmerThreadPage() {
   const customersReady = useCustomersStore((s) => s.ready);
   const loadCustomers = useCustomersStore((s) => s.load);
 
-  const [draft, setDraft] = useState("");
+  // A failed attempt in the customer's direct chat can resolve to a real thread. The text the
+  // owner already typed travels with that hand-over instead of being thrown away.
+  const initialChatDraftRef = useRef(
+    (location.state as { chatDraft?: string } | null)?.chatDraft ?? "",
+  );
+  const [draft, setDraft] = useState(initialChatDraftRef.current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // A send waits on the farmer registry; saying so is better than looking frozen or shouting an

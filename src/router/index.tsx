@@ -51,6 +51,7 @@ import AdminMessagesPage from "@/pages/admin/messages/AdminMessagesPage";
 import FarmerThreadPage from "@/pages/admin/messages/FarmerThreadPage";
 import FarmerContactPage from "@/pages/admin/messages/FarmerContactPage";
 import VisitOfficerPage from "@/pages/admin/messages/VisitOfficerPage";
+import CustomerChatPage from "@/pages/employee/customers/CustomerChatPage";
 import BranchDetailPage from "@/pages/admin/more/BranchDetailPage";
 const EmployeesListPage = React.lazy(() => import("@/pages/admin/employees/EmployeesListPage"));
 const EmployeeDetailPage = React.lazy(() => import("@/pages/admin/employees/EmployeeDetailPage"));
@@ -315,6 +316,10 @@ export const router = createBrowserRouter([
           // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
           // visit request uses. The draft returns through router state so no typed answer is lost.
           { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+          // A customer is messageable as themselves. The chat screen resolves the Farmer App
+          // identity and, when there is none, shows the message as not delivered instead of
+          // sending the owner to the add-farmer form.
+          { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/payments",  element: <CustomerPaymentHistoryPage /> },
@@ -687,6 +692,7 @@ export const router = createBrowserRouter([
           // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
           // visit request uses. The draft returns through router state so no typed answer is lost.
           { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+          { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/reminders", element: <ReminderHistoryPage /> },
@@ -763,6 +769,7 @@ export const router = createBrowserRouter([
       { path: "customers", element: <CustomersListPage /> },
       { path: "customers/new", element: <AddCustomerPage /> },
       { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+      { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
       { path: "customers/:customerId", element: <CustomerProfilePage /> },
       { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
       { path: "customers/:customerId/payments", element: <CustomerPaymentHistoryPage /> },

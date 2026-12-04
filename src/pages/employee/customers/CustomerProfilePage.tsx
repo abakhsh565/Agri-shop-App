@@ -39,7 +39,6 @@ import ContactPickButton from "@/components/ui/ContactPickButton";
 import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
 import PersonTransactions from "@/components/people/PersonTransactions";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
-import { checkFarmerRegistration } from "@/lib/customerFarmer";
 import {
   PersonConnectionSheets,
   usePersonConnection,
@@ -325,38 +324,15 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   }
 
   /**
-   * Message this person. One tap, straight into the chat screen — no sheet, no question, and no
-   * farmer identity invented on the way: this screen only opens conversations that already exist.
+   * Message this person. One tap, straight into a conversation — never an "add this farmer" form.
    *
-   * When the Farmer App knows the number, that is this person's thread. When it does not, there is
-   * no thread to open, so the tap lands on Messages and the owner starts one there if they want to.
+   * The chat screen decides what can happen: a number the Farmer App knows becomes the real thread,
+   * and a number it does not know still opens the composer, where the attempt is shown as not
+   * delivered. A customer record never depends on the farmer directory to be messageable.
    */
-  async function openChat() {
-    if (!customer) return;
-    if (conn.other) {
-      navigate(`${base}/messages/${conn.other.id}`);
-      return;
-    }
-    // A customer is not necessarily on the Farmer App. Ask the registry before opening a thread;
-    // when the number is on this shop's app, its farmer profile is the conversation. When it is
-    // not, the Messages screen opens its add-farmer sheet with these details already filled —
-    // adding a farmer creates the identity, and the same-phone customer then offers Connect.
-    try {
-      const registration = await checkFarmerRegistration(customer.phone);
-      if (registration.registered && registration.farmer_id) {
-        navigate(`${base}/messages/${registration.farmer_id}`);
-        return;
-      }
-      if (registration.reason === "not_in_shop") {
-        addToast(t("chat.notInShopReason", { name: customer.name }), "error");
-        return;
-      }
-      navigate(
-        `${base}/messages?add=1&name=${encodeURIComponent(customer.name)}&phone=${encodeURIComponent(customer.phone)}`,
-      );
-    } catch {
-      addToast(t("chat.checkFailed"), "error");
-    }
+  function openChat() {
+    if (!customerId) return;
+    navigate(`${base}/customers/${customerId}/chat`);
   }
 
   async function handleDelete() {

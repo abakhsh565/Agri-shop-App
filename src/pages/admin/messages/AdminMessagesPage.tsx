@@ -12,6 +12,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SectionActionsSheet from "@/components/ui/SectionActionsSheet";
 import Skeleton from "@/components/ui/Skeleton";
 import QrCode from "@/components/ui/QrCode";
 import { useT } from "@/lib/i18n";
@@ -75,8 +76,12 @@ export default function AdminMessagesPage() {
   const [shopBusy, setShopBusy] = useState(false);
   const [shopError, setShopError] = useState("");
   const [shopCopied, setShopCopied] = useState(false);
+  const [actionTarget, setActionTarget] = useState<FarmerThreadRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FarmerThreadRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // A chat is deleted from its own actions, not from a permanent trash glyph beside every row.
+  // The timer is shared by the list because only one pointer can press a row at a time.
+  const longPress = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
   const prefilled = useRef(false);
   // The already-loaded code, readable on the same tick as the tap. A state value is still false
   // for a second tap in the same task, which is exactly when a second RPC would be sent.
@@ -216,6 +221,33 @@ export default function AdminMessagesPage() {
     }
   }
 
+  /** A press becomes an action after half a second; a normal tap still opens the conversation. */
+  function startLongPress(row: FarmerThreadRow) {
+    longPress.current.fired = false;
+    if (longPress.current.timer) window.clearTimeout(longPress.current.timer);
+    longPress.current.timer = window.setTimeout(() => {
+      longPress.current.fired = true;
+      setActionTarget(row);
+    }, 500);
+  }
+
+  function cancelLongPress() {
+    if (longPress.current.timer) {
+      window.clearTimeout(longPress.current.timer);
+      longPress.current.timer = null;
+    }
+  }
+
+  function openThread(row: FarmerThreadRow) {
+    // The release after a long press also fires the inner button's click. That click belongs to
+    // the actions that just opened, not to navigation.
+    if (longPress.current.fired) {
+      longPress.current.fired = false;
+      return;
+    }
+    navigate(`${base}/messages/${row.farmer_id}`);
+  }
+
   const hasThreads = ordered.length > 0;
 
   return (
@@ -261,74 +293,74 @@ export default function AdminMessagesPage() {
             {ordered.map((row) => {
               const waiting = row.open_requests + row.open_visits;
               return (
-                <ListRow
+                <div
                   key={row.farmer_id}
-                  testId={`farmer-thread-${row.farmer_id}`}
-                  tile={
-                    <button
-                      type="button"
-                      onClick={() => navigate(`${base}/messages/${row.farmer_id}`)}
-                      aria-label={t("messages.openProfileAria", { name: row.name })}
-                      className="shrink-0 rounded-full"
-                      data-testid={`farmer-avatar-${row.farmer_id}`}
-                    >
-                      <LogoTile name={row.name} size={46} />
-                    </button>
-                  }
-                  value={row.last_message_at ? listStamp(row.last_message_at) : undefined}
-                  trailing={
-                    <span className="flex items-center gap-2 shrink-0">
-                      {row.unread_count > 0 && (
+                  onPointerDown={() => startLongPress(row)}
+                  onPointerUp={cancelLongPress}
+                  onPointerLeave={cancelLongPress}
+                  onPointerCancel={cancelLongPress}
+                  onContextMenu={(event) => {
+                    // A long press on a phone raises the context menu; the row's actions replace it.
+                    event.preventDefault();
+                    setActionTarget(row);
+                  }}
+                  style={{ touchAction: "pan-y", WebkitTouchCallout: "none" }}
+                >
+                  <ListRow
+                    testId={`farmer-thread-${row.farmer_id}`}
+                    tile={
+                      <button
+                        type="button"
+                        onClick={() => openThread(row)}
+                        aria-label={t("messages.openProfileAria", { name: row.name })}
+                        className="shrink-0 rounded-full"
+                        data-testid={`farmer-avatar-${row.farmer_id}`}
+                      >
+                        <LogoTile name={row.name} size={46} />
+                      </button>
+                    }
+                    value={row.last_message_at ? listStamp(row.last_message_at) : undefined}
+                    trailing={
+                      row.unread_count > 0 ? (
                         <span
                           className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-10 font-semibold"
                           style={{ background: "var(--brand)", color: "var(--brand-fg)" }}
                         >
                           {row.unread_count}
                         </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(row)}
-                        aria-label={t("messages.deleteChat")}
-                        title={t("messages.deleteChat")}
-                        data-testid={`farmer-delete-chat-${row.farmer_id}`}
-                        className="size-9 rounded-full grid place-items-center active:opacity-60"
-                        style={{ color: "var(--text-tertiary)" }}
-                      >
-                        <Trash2 size={16} strokeWidth={1.6} />
-                      </button>
-                    </span>
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${base}/messages/${row.farmer_id}`)}
-                    className="w-full min-w-0 text-start flex flex-col gap-0.5"
-                    data-testid={`farmer-open-chat-${row.farmer_id}`}
+                      ) : undefined
+                    }
                   >
-                    <span className="text-15 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
-                      {row.name}
-                    </span>
-                    <span className="text-12 truncate" style={{ color: "var(--text-secondary)" }}>
-                      {row.last_message ?? row.village ?? row.phone}
-                    </span>
-                    {waiting > 0 && (
-                      <span
-                        className="inline-flex items-center gap-1.5 text-11 font-medium truncate"
-                        style={{ color: "var(--brand-dark)" }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full shrink-0"
-                          style={{ background: "var(--brand)" }}
-                        />
-                        {waiting === 1
-                          ? t("messages.rowWaitingOne")
-                          : t("messages.rowWaitingMany", { count: waiting })}
+                    <button
+                      type="button"
+                      onClick={() => openThread(row)}
+                      className="w-full min-w-0 text-start flex flex-col gap-0.5"
+                      data-testid={`farmer-open-chat-${row.farmer_id}`}
+                    >
+                      <span className="text-15 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                        {row.name}
                       </span>
-                    )}
-                  </button>
-                </ListRow>
+                      <span className="text-12 truncate" style={{ color: "var(--text-secondary)" }}>
+                        {row.last_message ?? row.village ?? row.phone}
+                      </span>
+                      {waiting > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1.5 text-11 font-medium truncate"
+                          style={{ color: "var(--brand-dark)" }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full shrink-0"
+                            style={{ background: "var(--brand)" }}
+                          />
+                          {waiting === 1
+                            ? t("messages.rowWaitingOne")
+                            : t("messages.rowWaitingMany", { count: waiting })}
+                        </span>
+                      )}
+                    </button>
+                  </ListRow>
+                </div>
               );
             })}
           </ListCard>
@@ -348,10 +380,37 @@ export default function AdminMessagesPage() {
         />
       )}
 
+      <SectionActionsSheet
+        open={actionTarget !== null}
+        title={actionTarget?.name ?? t("admin.messages")}
+        onClose={() => setActionTarget(null)}
+        groups={[
+          {
+            id: "chat",
+            title: "",
+            actions: [
+              {
+                id: "delete-chat",
+                icon: Trash2,
+                danger: true,
+                title: t("messages.deleteChat"),
+                onClick: () => {
+                  setDeleteTarget(actionTarget);
+                  setActionTarget(null);
+                },
+              },
+            ],
+          },
+        ]}
+      />
+
       <ConfirmDialog
         open={deleteTarget !== null}
         title={t("messages.deleteChatTitle")}
-        message={t("messages.deleteChatBody", { name: deleteTarget?.name ?? "" })}
+        message={t("messages.deleteChatBody", {
+          name: deleteTarget?.name ?? "",
+          phone: deleteTarget?.phone ?? "",
+        })}
         confirmLabel={t("messages.deleteChat")}
         cancelLabel={t("common.cancel")}
         onConfirm={() => void confirmDeleteChat()}
