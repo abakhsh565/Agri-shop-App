@@ -99,8 +99,7 @@ export default function FarmerThreadPage() {
   const media = useFarmerMessagesStore((s) => s.media);
   const sendVoice = useFarmerMessagesStore((s) => s.sendVoice);
   const sendImage = useFarmerMessagesStore((s) => s.sendImage);
-  const reviseOffer = useFarmerMessagesStore((s) => s.reviseOffer);
-  const closeRequest = useFarmerMessagesStore((s) => s.closeRequest);
+  const decideRequest = useFarmerMessagesStore((s) => s.decideRequest);
   const scheduleVisit = useFarmerMessagesStore((s) => s.scheduleVisit);
   const advanceVisit = useFarmerMessagesStore((s) => s.advanceVisit);
   const listOfficers = useFarmerMessagesStore((s) => s.listOfficers);
@@ -143,9 +142,9 @@ export default function FarmerThreadPage() {
   const [photoCaption, setPhotoCaption] = useState("");
 
   const [openAsk, setOpenAsk] = useState<AskRef | null>(null);
-  const [offerTotal, setOfferTotal] = useState("");
-  const [offerDue, setOfferDue] = useState("");
-  const [offerNote, setOfferNote] = useState("");
+  // The double tap a state flag cannot stop: two taps in one task both read `busy` as false, and
+  // both would decide the order. The ref is claimed synchronously, before the first await.
+  const decidingRef = useRef(false);
   // The day and the clock are two answers, so the sheet asks them as two fields: the app's own
   // calendar for the day, and a time beside it. A native `datetime-local` showed the raw
   // "mm/dd/yyyy --:--" of the platform, in the platform's language, inside a designed sheet.
@@ -188,11 +187,8 @@ export default function FarmerThreadPage() {
   useEffect(() => {
     if (!openAsk || !current) return;
     if (openAsk.kind === "credit") {
-      const request = current.requests.find((r) => r.id === openAsk.id);
-      if (!request) return;
-      setOfferTotal(String(request.offer_total ?? request.requested_amount ?? ""));
-      setOfferDue(request.offer_due_on ?? "");
-      setOfferNote(request.offer_note ?? "");
+      // The order sheet is read-only now: the farmer stated the terms, the shop answers.
+      return;
     } else {
       const visit = current.visits.find((v) => v.id === openAsk.id);
       if (!visit) return;
@@ -410,50 +406,25 @@ export default function FarmerThreadPage() {
     }
   }
 
-  async function submitOffer() {
+  /**
+   * The shop's whole answer. The farmer already chose the products, the payment and the delivery,
+   * so there is nothing to rewrite and nothing to send back: one tap settles it, and the server
+   * writes the answer into this conversation (which is what reaches him).
+   */
+  async function decideCredit(accept: boolean) {
     if (!openCredit) return;
-    const total = Number(offerTotal);
-    if (!Number.isFinite(total) || total <= 0) {
-      setError(t("messages.validTotal"));
-      return;
-    }
+    if (decidingRef.current) return;
+    decidingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      await reviseOffer({
-        requestId: openCredit.id,
-        lines: [
-          {
-            name: offerNote.trim() || t("messages.creditRequest"),
-            qty: 1,
-            unit: "",
-            price: total,
-          },
-        ],
-        total,
-        dueOn: offerDue || null,
-        note: offerNote || null,
-      });
+      await decideRequest(openCredit.id, accept);
       await loadThread(farmerId);
       closeAsk();
     } catch {
       setError(t("messages.actionFailed"));
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function closeCredit() {
-    if (!openCredit) return;
-    setBusy(true);
-    setError("");
-    try {
-      await closeRequest(openCredit.id);
-      await loadThread(farmerId);
-      closeAsk();
-    } catch {
-      setError(t("messages.actionFailed"));
-    } finally {
+      decidingRef.current = false;
       setBusy(false);
     }
   }
@@ -864,6 +835,9 @@ export default function FarmerThreadPage() {
         open={Boolean(openAsk)}
         title={openVisit ? t("messages.visitRequest") : t("messages.creditRequest")}
         onClose={closeAsk}
+        /* The owner asked for the cross back on the order sheet (2026-12-04): closing a decision
+           without answering it must be one visible tap, not a swipe or the back gesture. */
+        closeButton
       >
         {openCredit && (
           <div className="px-4 pb-6 flex flex-col gap-3">
@@ -895,6 +869,32 @@ export default function FarmerThreadPage() {
               <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
                 {formatDateTime(openCredit.created_at)}
               </span>
+              {openCredit.payment_type && (
+                <span className="flex items-baseline justify-between gap-3 text-12 pt-2" style={{ borderTop: "1px solid var(--divider)" }}>
+                  <span style={{ color: "var(--text-secondary)" }}>
+                    {openCredit.payment_type === "full" ? t("messages.fullPayment") : t("messages.creditPayment")}
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {openCredit.payment_type === "full"
+                      ? formatCurrency(openCredit.requested_amount ?? 0)
+                      : `${formatCurrency(openCredit.pay_now ?? 0)} ${t("messages.paidNow")}`}
+                  </span>
+                </span>
+              )}
+              {openCredit.payment_type === "credit" && (
+                <span className="flex items-baseline justify-between gap-3 text-12">
+                  <span style={{ color: "var(--text-secondary)" }}>{t("messages.onCredit")}</span>
+                  <span className="tabular-nums">
+                    {formatCurrency(Math.max(0, (openCredit.requested_amount ?? 0) - (openCredit.pay_now ?? 0)))}
+                  </span>
+                </span>
+              )}
+              {openCredit.delivery_option && (
+                <span className="flex items-baseline justify-between gap-3 text-12">
+                  <span style={{ color: "var(--text-secondary)" }}>{t("messages.deliveryOption")}</span>
+                  <span>{openCredit.delivery_option}</span>
+                </span>
+              )}
               {openCredit.offer_total != null && (
                 <span className="text-12 mt-1" style={{ color: "var(--brand-dark)" }}>
                   {t("messages.yourOffer")}: {formatCurrency(openCredit.offer_total)}
@@ -904,33 +904,36 @@ export default function FarmerThreadPage() {
 
             {openCredit.status === "submitted" || openCredit.status === "offer_sent" ? (
               <>
-                <Input
-                  label={t("messages.total")}
-                  value={offerTotal}
-                  onChange={(e) => setOfferTotal(e.target.value)}
-                  inputMode="numeric"
-                />
-                <Input
-                  label={t("messages.dueOn")}
-                  type="date"
-                  value={offerDue}
-                  onChange={(e) => setOfferDue(e.target.value)}
-                />
-                <Input
-                  label={t("messages.note")}
-                  value={offerNote}
-                  onChange={(e) => setOfferNote(e.target.value)}
-                />
-                <Button fullWidth loading={busy} onClick={() => void submitOffer()} testId="request-send-offer">
-                  {openCredit.offer_total == null ? t("messages.sendOffer") : t("messages.changeTerms")}
+                {error && (
+                  <p className="text-11" style={{ color: "var(--error)" }} data-testid="order-error">
+                    {error}
+                  </p>
+                )}
+                {/* Two answers, nothing else. The negotiation this sheet used to carry is gone:
+                    the farmer stated the products, the payment and the delivery, so the shop's
+                    decision is accept or reject. */}
+                <Button
+                  variant="cta"
+                  fullWidth
+                  loading={busy}
+                  onClick={() => void decideCredit(true)}
+                  testId="order-accept"
+                >
+                  {t("messages.acceptOrder")}
                 </Button>
-                <Button variant="ghost" fullWidth disabled={busy} onClick={() => void closeCredit()}>
-                  {t("messages.closeRequest")}
+                <Button
+                  variant="outline"
+                  fullWidth
+                  disabled={busy}
+                  onClick={() => void decideCredit(false)}
+                  testId="order-reject"
+                >
+                  {t("messages.rejectOrder")}
                 </Button>
               </>
             ) : (
-              <p className="text-13" style={{ color: "var(--text-secondary)" }}>
-                {t("messages.creditDone")}
+              <p className="text-13" style={{ color: "var(--text-secondary)" }} data-testid="order-answered">
+                {t("messages.orderAnswered")}
               </p>
             )}
           </div>
@@ -1279,6 +1282,15 @@ function CreditCard({ request, onOpen }: { request: CreditRequest; onOpen: () =>
           <StatusPill status={request.status} />
         </span>
         <span className="text-20 font-semibold tabular-nums">{formatCurrency(amount)}</span>
+        {request.payment_type && (
+          <span className="text-11" style={{ color: "var(--text-secondary)" }}>
+            {request.payment_type === "full"
+              ? t("messages.fullPayment")
+              : `${t("messages.paidNow")} ${formatCurrency(request.pay_now ?? 0)} · ${t(
+                  "messages.onCredit",
+                )} ${formatCurrency(Math.max(0, amount - (request.pay_now ?? 0)))}`}
+          </span>
+        )}
         {request.request_lines && request.request_lines.length > 0 && (
           <span className="flex flex-col gap-0.5">
             {request.request_lines.slice(0, 3).map((line, index) => (
