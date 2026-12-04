@@ -5,6 +5,7 @@ import NavHeader from "@/components/ui/NavHeader";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import Photo from "@/components/ui/Photo";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Button from "@/components/ui/Button";
 import ImageCrop from "@/components/ui/ImageCrop";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
@@ -18,7 +19,7 @@ import { referenceCode } from "@/lib/referenceCode";
 import { useShellBase } from "@/lib/useShellBase";
 import { hasPermission } from "@/lib/tenantContext";
 import { rpcDeleteProduct, rpcDeleteProductBarcode, rpcPreviewProductBarcode, rpcSetProductBarcode } from "@/lib/db";
-import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell } from "lucide-react";
+import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell, ShoppingBag, History } from "lucide-react";
 import { getRecommendationsForProduct, type CustomerCropRecord } from "@/lib/recommendationEngine";
 import { loadCustomerCropRows } from "@/lib/reminderEngine";
 import RecommendationReasonLine from "@/components/recommendations/RecommendationReason";
@@ -31,6 +32,7 @@ import { useT } from "@/lib/i18n";
 import { useCatalogueStore } from "@/stores/catalogueStore";
 import { categoryDisplayName } from "@/lib/catalogue";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
 
 // Pesticide and spray are one shelf (0162): a row still stored under the old name reads as
 // the same word a person would say, rather than as undefined.
@@ -63,6 +65,8 @@ export default function ProductDetailPage() {
   // employee side too, and an ungranted one must not be offered at all.
   const canEditProduct = hasPermission("products.edit");
   const canAdjustStock = hasPermission("inventory.adjust");
+  const canCreateSale = hasPermission("sales.create");
+  const canViewMovements = hasPermission("inventory.view");
   const canDeleteProduct = hasPermission("products.delete");
   // The pack's unit word comes from `lib/inventoryView`, the same one the stock screens say a
   // quantity in — so a pack reads the same here as it does on the shelf it sits on.
@@ -203,7 +207,9 @@ export default function ProductDetailPage() {
           : `${product.name} deleted`,
         "success"
       );
-      navigate(`${base}/products`);
+      // `replace`: the deleted product must not stay in the history, or Back lands on this
+      // screen again with no record to show.
+      navigate(`${base}/products`, { replace: true });
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Could not delete.", "error");
     } finally {
@@ -212,7 +218,11 @@ export default function ProductDetailPage() {
     }
   }
 
-  if (!product) return productsReady ? null : <SkeletonList rows={4} />;
+  if (!product) {
+    return productsReady
+      ? <MissingRecord title={t("sale.productDetails")} backTo={`${base}/products`} />
+      : <SkeletonList rows={4} />;
+  }
   const bg = initBgColor(product.name);
 
   // Compute stock status
@@ -241,6 +251,22 @@ export default function ProductDetailPage() {
             title={t("sale.productDetails")}
             label={t("common.more")}
             actions={[
+              ...(canCreateSale
+                ? [{
+                    icon: ShoppingBag,
+                    label: t("products.newSale"),
+                    onClick: () => navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } }),
+                    testId: "product-action-new-sale",
+                  }]
+                : []),
+              ...(canViewMovements
+                ? [{
+                    icon: History,
+                    label: t("products.movementHistory"),
+                    onClick: () => navigate(`${base}/inventory/${product.id}/movements`),
+                    testId: "product-action-movements",
+                  }]
+                : []),
               ...(canEditProduct
                 ? [{
                     icon: Pencil,
@@ -367,6 +393,22 @@ export default function ProductDetailPage() {
             </p>
           </div>
         </div>
+
+        {/* The product is already chosen, so a sale started here opens its pack counters
+            directly. Starting a walk-in draft first means the item cannot land in another
+            customer's half-finished sale (the cart keeps several). */}
+        {canCreateSale && (
+          <Button
+            fullWidth
+            onClick={() =>
+              navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } })
+            }
+            testId="product-new-sale"
+          >
+            <ShoppingBag size={16} className="me-2" />
+            {t("products.newSale")}
+          </Button>
+        )}
 
         {/* ── BARCODE (inside product card if exists) ── */}
         {product.barcode && (

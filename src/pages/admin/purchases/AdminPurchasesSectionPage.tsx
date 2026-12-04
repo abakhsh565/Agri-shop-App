@@ -264,7 +264,9 @@ export default function AdminPurchasesSectionPage() {
             icon: ReceiptText,
             title: t("hub.purchases.history"),
             hint: t("purchasesHub.historyHint"),
-            to: `${base}/purchases`,
+            // The one purchases screen: the History ledger. It is not `/purchases`, which now
+            // forwards here, so the section row opens the surviving address directly.
+            to: `${base}/history/purchases`,
           },
         ]
       : []),
@@ -593,7 +595,7 @@ export default function AdminPurchasesSectionPage() {
             {recent.length > 0 && (
               <button
                 type="button"
-                onClick={() => navigate(`${base}/purchases`)}
+                onClick={() => navigate(`${base}/history/purchases`)}
                 data-testid="purchases-hub-view-history"
                 className="text-11 font-semibold shrink-0 active:opacity-60"
                 style={{ color: "var(--text-primary)" }}

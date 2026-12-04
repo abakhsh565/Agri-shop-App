@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "@/lib/i18n";
 import { useShopStore } from "@/stores/shopStore";
-import { staffInBranch } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch } from "@/stores/employeesStore";
 import { useEmployeesStore } from "@/stores/employeesStore";
 import { useAuthStore } from "@/stores/authStore";
 import { hasPermission } from "@/lib/tenantContext";
@@ -113,9 +113,11 @@ export default function ShopOverviewCard() {
 
   // The card names one branch, so its team figure is that branch's team. Counting the whole
   // business here made Branch A's card show Branch B's staff (owner's report, 2026-12-04).
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
   const team = staffInBranch(
     employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner),
     activeBranchId,
+    mainBranchId,
   );
   const employeeCount = employeesReady ? team.length : activeBranch?.employeeCount ?? null;
 

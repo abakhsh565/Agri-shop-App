@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import Photo from "@/components/ui/Photo";
-import { useNotificationStore, type AppNotification } from "@/stores/notificationStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { notificationRoute } from "@/lib/notificationRoute";
 import { useThemeStore } from "@/stores/themeStore";
 import { useCurrentTime } from "@/lib/useCurrentTime";
 import { useSalesStore } from "@/stores/salesStore";
@@ -36,48 +37,14 @@ import { getCreditRequestsDB, type LocalCreditRequest } from "@/lib/localGroupRe
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
 import { latestRedCreditOverride, nextHarvestWindow, pkDayStartISO } from "@/lib/quickAlerts";
 
-/** Map admin notification kind + entity_id → the specific detail page, not a list */
-function adminNotifRoute(n: AppNotification): string | null {
-  // When entity_id exists → always go to the specific record
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return "/admin/sales/" + n.entity_id;
-      case "return": return "/admin/sales/" + n.entity_id; // return links to original sale
-      case "purchase": return "/admin/purchases/" + n.entity_id;
-      case "employee": return "/admin/employees/" + n.entity_id;
-      case "low_stock": return "/admin/products/" + n.entity_id; // low-stock product detail
-      case "stock_adjust": return "/admin/products";
-      case "payment": return "/admin/payments"; // no individual payment detail
-      // A farmer's ask is answered in the conversation it came from. The bell used to have no
-      // route for these at all, so tapping one closed the panel and left the owner on Home with
-      // no idea which conversation had asked.
-      case "farmer_message":
-      case "farmer_credit":
-      case "farmer_visit":
-      case "farmer_accepted":
-      case "farmer_declined":
-      case "farmer_joined":
-        return "/admin/messages/" + n.entity_id;
-      default: return null;
-    }
-  }
-  // No entity_id → fall back to the relevant list page
-  switch (n.kind) {
-    case "sale": return "/admin/sales";
-    case "return": return "/admin/sales";
-    case "payment": return "/admin/payments";
-    case "purchase": return "/admin/purchases";
-    case "low_stock": case "stock_adjust": return "/admin/products";
-    case "employee": return "/admin/employees";
-    // Alerts are about a book rather than one record; each opens the screen that acts on it.
-    case "payment_reminder": return "/admin/alerts/reminders";
-    case "credit_request": return "/admin/customers/credit-requests";
-    case "farmer_message": case "farmer_credit": case "farmer_visit":
-    case "farmer_accepted": case "farmer_declined": case "farmer_joined":
-      return "/admin/messages";
-    default: return null;
-  }
-}
+/*
+ * The bell used to carry its own copy of the notification routes, and that copy is where the
+ * report came from: `stock_adjust` sent every adjustment to `/admin/products` (the catalogue)
+ * while `low_stock` opened the product. Two maps also meant two answers for the same row — the
+ * bell and the Notifications screen disagreed about where a tap goes. There is now ONE map
+ * (`lib/notificationRoute`), shared by every shell and every surface, so a row opens the record
+ * it names wherever it is tapped.
+ */
 
 type DateFilter = "all" | "today" | "yesterday" | "this_week" | "this_month";
 
@@ -796,7 +763,7 @@ export default function AdminDashboardPage() {
                         {group.heading}
                       </p>
                       {group.items.map((n) => {
-                        const route = adminNotifRoute(n);
+                        const route = notificationRoute(n, "/admin");
                         return (
                           <button
                             key={n.id}

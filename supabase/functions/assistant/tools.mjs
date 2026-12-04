@@ -1260,7 +1260,10 @@ export const TOOLS = [
       const namedBranch = term
         ? branches.find((b) => String(b.name ?? "").toLowerCase().includes(term))
         : null;
-      const targetBranchId = namedBranch?.branch_id ?? (term ? null : ctx.branchId);
+      const currentBranch = term ? null : branches.find((b) => b.branch_id === ctx.branchId) ?? null;
+      const targetBranch = namedBranch ?? currentBranch;
+      const targetBranchId = targetBranch?.branch_id ?? null;
+      const targetIsMain = targetBranch?.is_main === true;
       const people = (rows ?? []).filter((r) => {
         if (r.is_original_owner) return false;
         if (r.membership_role === "owner" || r.membership_role === "co_owner") return false;
@@ -1270,7 +1273,10 @@ export const TOOLS = [
         }
         if (targetBranchId) {
           const scope = Array.isArray(r.branch_scope) ? r.branch_scope : [];
-          if (scope.length && !scope.includes(targetBranchId)) return false;
+          // An explicit scope belongs to those branches only. An empty scope belongs to the main
+          // branch — the same rule the Team screen, People and the officer picker use. It used to
+          // pass every branch, so the assistant put Branch B's staff in Branch A's answer.
+          if (scope.length ? !scope.includes(targetBranchId) : !targetIsMain) return false;
         }
         if (!term) return true;
         const names = (Array.isArray(r.branch_scope) ? r.branch_scope : [])

@@ -9,6 +9,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import { useShellBase } from "@/lib/useShellBase";
+import MissingRecord from "@/components/ui/MissingRecord";
 import { Plus, Minus, Layers } from "lucide-react";
 
 type SplitRow = { amount: string; method: "cash" | "bank_transfer" };
@@ -50,7 +51,9 @@ export default function RecordCustomerPaymentPage() {
     { amount: "", method: "bank_transfer" },
   ]);
 
-  if (!customer) return null;
+  if (!customer) {
+    return <MissingRecord title={t("customerProfile.recordPayment")} backTo={`${base}/customers`} />;
+  }
 
   // Calculate total based on mode
   const totalPaid = splitMode

@@ -13,7 +13,7 @@ import { useEmployeesStore } from "@/stores/employeesStore";
 import { useCoOwnersStore } from "@/stores/coOwnersStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
-import { staffInBranch } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch } from "@/stores/employeesStore";
 
 /**
  * People — the two bodies you manage here: Co-Owner, and Employee.
@@ -43,9 +43,11 @@ export default function AdminPeopleHubPage() {
   // here and the Team directory below it must be the same people. The store already drops the
   // original owner and every co-owner.
   const activeBranchId = useShopStore((s) => s.activeBranchId);
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
   const team = staffInBranch(
     employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner),
     activeBranchId,
+    mainBranchId,
   );
 
   const isOwner = isCurrentUserOwner();

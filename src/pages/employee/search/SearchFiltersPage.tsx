@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useCompaniesStore } from "@/stores/companiesStore";
-import { staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
 import { useShopStore } from "@/stores/shopStore";
 import {
   useSearchFilters,
@@ -78,7 +78,8 @@ export default function SearchFiltersPage() {
   const activeBranchId = useShopStore((s) => s.activeBranchId);
   // The person filter names somebody who works in the branch being searched, not anybody in the
   // business: a sale from Branch B does not belong to Branch A's roster.
-  const branchEmployees = staffInBranch(employees, activeBranchId);
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
+  const branchEmployees = staffInBranch(employees, activeBranchId, mainBranchId);
 
   /** The chosen person can be either book; the row that owns it is the one that names it. */
   const chosen = useMemo(() => {

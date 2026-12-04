@@ -5,6 +5,7 @@ import Photo from "@/components/ui/Photo";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import NavHeader from "@/components/ui/NavHeader";
+import MissingRecord from "@/components/ui/MissingRecord";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { useCustomersStore } from "@/stores/customersStore";
@@ -19,7 +20,7 @@ import { whatsappShareUrl } from "@/lib/appInvite";
 import { useThemeStore } from "@/stores/themeStore";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
-import { History, Wallet, Bell, Pencil, Trash2, Receipt, Plus, Package, Clock, Phone, MessageCircle, MessageSquare, MapPin, Sprout, CalendarDays, Smartphone, CalendarClock, ArrowRight } from "lucide-react";
+import { History, Wallet, Bell, Pencil, Trash2, Receipt, Plus, Package, Clock, Phone, MessageCircle, MessageSquare, MapPin, Sprout, CalendarDays, Smartphone, CalendarClock, ArrowRight, ShoppingBag } from "lucide-react";
 import { getRecommendationsForCustomer, KNOWN_CROPS, type CustomerCropRecord, type RecommendationReason } from "@/lib/recommendationEngine";
 import { loadReminderConfigs, saveReminderConfig as saveReminderConfigToDb, loadCustomerCrops, loadCustomerCropRows, saveCustomerCrops as saveCustomerCropsToDb, loadBusinessSettings, calculatePaymentStatus, getPaymentStatusLabel, getPaymentStatusColor, isDuplicateReminder } from "@/lib/reminderEngine";
 import RecommendationReasonLine from "@/components/recommendations/RecommendationReason";
@@ -28,6 +29,7 @@ import { SkeletonList } from "@/components/ui/Skeleton";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import CreditLimitSheet from "@/components/customers/CreditLimitSheet";
 import PersonProfileScreen from "@/components/people/PersonProfileScreen";
+import Button from "@/components/ui/Button";
 import PersonMoneyCard from "@/components/people/PersonMoneyCard";
 import PersonKhata, { buildKhataEntries } from "@/components/people/PersonKhata";
 import PersonActivity, { type ActivityItem } from "@/components/people/PersonActivity";
@@ -99,6 +101,7 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   const canEditCustomers = hasPermission("customers.edit");
   const canSetCreditLimit = hasPermission("customers.credit_limit");
   const canRecordPayments = hasPermission("customers.payments");
+  const canCreateSale = hasPermission("sales.create");
   const canArchiveCustomers = hasPermission("customers.delete");
 
   const [editing, setEditing] = useState(false);
@@ -347,7 +350,11 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
     return () => { active = false; };
   }, [customerId]);
 
-  if (!customer) return customersReady ? null : <SkeletonList rows={4} />;
+  if (!customer) {
+    return customersReady
+      ? <MissingRecord title={t("customerProfile.title")} backTo={`${base}/customers`} />
+      : <SkeletonList rows={4} />;
+  }
 
   const initBg = initBgColor(customer.name);
   const usagePct = customer.creditLimit > 0
@@ -454,6 +461,16 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
             title={t("customerProfile.title")}
             label={t("common.more")}
             actions={[
+              // The customer is already chosen, so the sale screen skips the customer step and
+              // goes straight to product selection with this person's draft open.
+              ...(canCreateSale
+                ? [{
+                    icon: ShoppingBag,
+                    label: t("customerProfile.newSale"),
+                    onClick: () => navigate(`${base}/sale?customerId=${customerId}`),
+                    testId: "customer-action-new-sale",
+                  }]
+                : []),
               // The record's own screens and its one money action, in one place (owner,
               // 2026-11-18). They used to be a list at the bottom of the page, which meant the page
               // had to be read to its end before anyone knew the customer had a payment history.
@@ -557,6 +574,19 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
           },
         ]}
       >
+        {canCreateSale && (
+          <div className="px-4">
+            <Button
+              fullWidth
+              onClick={() => navigate(`${base}/sale?customerId=${customerId}`)}
+              testId="customer-new-sale"
+            >
+              <ShoppingBag size={16} className="me-2" />
+              {t("customerProfile.newSale")}
+            </Button>
+          </div>
+        )}
+
         <div className="px-4">
           <PersonMoneyCard
             outstanding={customer.outstandingBalance}

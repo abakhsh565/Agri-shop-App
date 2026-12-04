@@ -28,6 +28,8 @@ export interface InventoryMovement {
   qtyAfter: number;
   referenceType: string;
   referenceId: string;
+  /** The pack's cost at the time of the movement, when the row recorded one. */
+  unitCost: number | null;
   notes: string;
   createdAt: string;
 }
@@ -42,6 +44,7 @@ interface MovementRow {
   qty_after: number | null;
   reference_type: string | null;
   reference_id: string | null;
+  unit_cost: number | null;
   notes: string | null;
   created_at: string;
 }
@@ -61,7 +64,7 @@ export function useInventoryMovements(): {
     const { data, error } = await supabase
       .from("inventory_movements")
       .select(
-        "id, variant_id, product_id, movement_type, qty_before, qty_change, qty_after, reference_type, reference_id, notes, created_at",
+        "id, variant_id, product_id, movement_type, qty_before, qty_change, qty_after, reference_type, reference_id, unit_cost, notes, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(200);
@@ -76,6 +79,7 @@ export function useInventoryMovements(): {
       qtyAfter: Number(r.qty_after ?? 0),
       referenceType: r.reference_type ?? "",
       referenceId: r.reference_id ?? "",
+      unitCost: r.unit_cost == null ? null : Number(r.unit_cost),
       notes: r.notes ?? "",
       createdAt: r.created_at,
     }));

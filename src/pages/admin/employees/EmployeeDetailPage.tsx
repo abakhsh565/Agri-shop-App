@@ -293,7 +293,9 @@ export default function EmployeeDetailPage() {
         await removeAction(emp!.id);
         addToast(t("empDetail.deletePermanentlyDone", { name: emp!.name }), "success");
         setConfirmAction(null);
-        navigate(employeesParent);
+        // `replace`: the removed person no longer exists, so Back must not return to this
+        // screen and render a person the directory no longer holds.
+        navigate(employeesParent, { replace: true });
         return;
       }
       await updateStatus(confirmAction === "reactivate");

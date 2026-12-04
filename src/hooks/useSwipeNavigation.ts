@@ -117,15 +117,24 @@ export function useSwipeNavigation({ onSwipe, enabled = true, threshold = SWIPE_
     current.axis = gestureAxis(x - current.x, y - current.y);
   }
 
-  function finish(x: number, y: number) {
+  /**
+   * Settle one gesture. Returns true when it was a swipe, so the caller can stop it bubbling.
+   *
+   * STOPPING THE BUBBLE IS THE POINT. A control that carries its own swipe (the period strip,
+   * a segmented control) sits inside the shell's content, and both listeners receive the same
+   * release. Without this, one flick advanced the control twice — once by the control and once
+   * by the shell asking the same registered stepper.
+   */
+  function finish(x: number, y: number): boolean {
     const current = start.current;
     start.current = null;
-    if (!current || !enabled) return;
+    if (!current || !enabled) return false;
     const dx = x - current.x;
     const dy = y - current.y;
-    if (current.axis === "vertical") return;
-    if (!isSwipe(dx, dy, threshold)) return;
+    if (current.axis === "vertical") return false;
+    if (!isSwipe(dx, dy, threshold)) return false;
     handler.current(swipeDirection(dx, readingDirection()));
+    return true;
   }
 
   return {
@@ -139,7 +148,7 @@ export function useSwipeNavigation({ onSwipe, enabled = true, threshold = SWIPE_
     },
     onTouchEnd: (event: ReactTouchEvent) => {
       const touch = event.changedTouches[0];
-      if (touch) finish(touch.clientX, touch.clientY);
+      if (touch && finish(touch.clientX, touch.clientY)) event.stopPropagation();
     },
     // A mouse drag is the same gesture on a desktop preview or a tablet with a trackpad. Touch
     // pointers are skipped here: they already arrive through the touch handlers above.
@@ -149,7 +158,7 @@ export function useSwipeNavigation({ onSwipe, enabled = true, threshold = SWIPE_
     },
     onPointerUp: (event: ReactPointerEvent) => {
       if (event.pointerType !== "mouse") return;
-      finish(event.clientX, event.clientY);
+      if (finish(event.clientX, event.clientY)) event.stopPropagation();
     },
   };
 }

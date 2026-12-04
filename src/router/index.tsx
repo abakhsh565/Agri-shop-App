@@ -129,6 +129,7 @@ const CategoryFormPage = React.lazy(() => import("@/pages/admin/inventory/Catego
 const UnitsPage = React.lazy(() => import("@/pages/admin/inventory/UnitsPage"));
 import PurchaseDetailPage from "@/pages/admin/purchases/PurchaseDetailPage";
 import StockMovementHistoryPage from "@/pages/admin/inventory/StockMovementHistoryPage";
+import ProductMovementHistoryPage from "@/pages/admin/inventory/ProductMovementHistoryPage";
 import ReorderSuggestionsPage from "@/pages/admin/inventory/ReorderSuggestionsPage";
 import CashPositionPage from "@/pages/admin/payments/CashPositionPage";
 import RecordCashPage from "@/pages/admin/payments/RecordCashPage";
@@ -272,6 +273,10 @@ export const router = createBrowserRouter([
       // Every ledger, read through one date range. The screen is an index over the screens that
       // already own each book; it does not keep a second copy of any of them.
       { path: "history",    element: <AdminHistoryPage /> },
+      // Stock movements has ONE screen (owner, 2026-12-04). The History ledger that drew the
+      // same shelf rows is gone; its old address lands on the surviving screen, which now
+      // carries that screen's date strip. It stays ahead of `:kind`.
+      { path: "history/stock", element: <Navigate to="/admin/inventory/movements" replace /> },
       // One ledger, with its own date range and transaction cards. The address names the book;
       // the screen reads it for the period chosen there.
       { path: "history/:kind", element: <AdminHistoryListPage /> },
@@ -332,6 +337,7 @@ export const router = createBrowserRouter([
             ] },
           { path: "inventory/:productId/edit", element: <AddProductPage /> },
           { path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> },
+          { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
           { path: "inventory/stockvalues", element: <StockManagementPage /> },
           // The old address keeps working: a bookmark, a notification or a link already shared
           // before the rename still lands on the screen it named.
@@ -370,7 +376,12 @@ export const router = createBrowserRouter([
       // ── Purchases (requires purchases.view) ──────────────────────────────
       { element: <PermissionGuard requires="purchases.view" />,
         children: [
-          { path: "purchases",  element: <AdminPurchasesPage /> },
+          // ONE purchases screen (owner, 2026-12-04). The delivery list and the History ledger
+          // drew the same rows; the ledger survives at `/history/purchases`, and this address
+          // forwards there so an old bookmark, a notification or a module link still lands on
+          // the one screen. The component stays mounted for the Co-Owner and employee shells,
+          // which have no History tree of their own.
+          { path: "purchases",  element: <Navigate to="/admin/history/purchases" replace /> },
           // The supplier a delivery came from is a screen of its own, not a sheet over the form.
           { path: "purchases/party", element: <SelectSupplierPage /> },
           { path: "purchases/new", element: <RecordPurchasePage /> },
@@ -657,6 +668,7 @@ export const router = createBrowserRouter([
             children: [{ path: "inventory/:productId/edit", element: <AddProductPage /> }] },
           { element: <PermissionGuard requires="inventory.adjust" fallback="/co-owner/products" />,
             children: [{ path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> }] },
+          { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
         ] },
       { element: <PermissionGuard requires="customers.view" fallback="/co-owner/dashboard" />,
         children: [
@@ -760,6 +772,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> },
         ] },
+      { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
       { path: "finance", element: <MoneyStatementPage /> },
       { path: "purchases", element: <AdminPurchasesPage /> },
       { path: "purchases/party", element: <SelectSupplierPage /> },
