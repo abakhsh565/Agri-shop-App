@@ -109,7 +109,9 @@ export default function BranchDetailPage() {
         return;
       }
       addToast(t("branchFlow.archived"), "success");
-      navigate(`${base}/settings`);
+      // The branch is gone from the list, so this screen must not stay in history: Back would
+      // land on a branch that no longer exists. Replace it with the settings hub.
+      navigate(`${base}/settings`, { replace: true });
     } finally { submitting.current = false; setBusy(false); }
   }
 
