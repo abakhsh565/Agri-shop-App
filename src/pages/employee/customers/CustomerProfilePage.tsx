@@ -642,6 +642,7 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
           <div className="px-4">
             <Button
               fullWidth
+              variant="outline"
               onClick={() => navigate(`${base}/sale?customerId=${customerId}`)}
               testId="customer-new-sale"
             >
@@ -916,6 +917,15 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
                 The card answers "what do I owe a reply to"; the chain underneath is the history,
                 with each ask's state, so the two never list the same ask the same way. */}
             <div className="flex flex-col gap-5">
+              <Button
+                fullWidth
+                variant="outline"
+                onClick={() => setShowScheduleVisit(true)}
+                testId="customer-requests-schedule-visit"
+              >
+                <CalendarClock size={16} className="me-2" />
+                {t("customerProfile.scheduleVisit")}
+              </Button>
               {conn.connected && requestItems.length > 0 && (
                 <PersonRequestsCard
                   items={requestItems}
