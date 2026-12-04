@@ -45,6 +45,7 @@ import { Link2 } from "lucide-react";
 import { hasPermission } from "@/lib/tenantContext";
 import type { LocalCreditRequest } from "@/lib/localGroupRegistry";
 import ReminderConfigSheet from "@/components/ui/ReminderConfigSheet";
+import ScheduleVisitSheet from "@/components/customers/ScheduleVisitSheet";
 import { usePaymentReminderBook } from "@/lib/paymentReminders";
 import type { ReminderConfig, BusinessSettings, CropConfig } from "@/types";
 
@@ -128,6 +129,7 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   const [reminderConfigs, setReminderConfigs] = useState<ReminderConfig[]>([]);
   const [showEditDueDate, setShowEditDueDate] = useState(false);
   const [editDueDate, setEditDueDate] = useState("");
+  const [showScheduleVisit, setShowScheduleVisit] = useState(false);
   const [customerCrops, setCustomerCrops] = useState<string[]>([]);
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ crops: [] });
   // One sheet, two jobs: `set` writes the limit, `request` asks the owner for one (0251).
@@ -500,6 +502,15 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
                     testId: "customer-action-record-payment",
                   }]
                 : []),
+              // A visit is the one action on this record that reaches the farmer as well as the
+              // roster: the server writes it into his conversation and his app notification in the
+              // same transaction it assigns the officer.
+              {
+                icon: CalendarClock,
+                label: t("customerProfile.scheduleVisit"),
+                onClick: () => setShowScheduleVisit(true),
+                testId: "customer-action-schedule-visit",
+              },
               ...(canEditCustomers
                 ? [{
                     icon: Pencil,
@@ -873,6 +884,23 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
       {/* ═══════════════════════════════════════════
           MODALS / SHEETS
          ═══════════════════════════════════════════ */}
+
+      {/* The customer is already the subject, so the sheet only asks who, when and why. */}
+      <ScheduleVisitSheet
+        open={showScheduleVisit}
+        customerId={customer.id}
+        customerName={customer.name}
+        customerPhone={customer.phone}
+        connected={conn.connected && Boolean(farmerHalf)}
+        onClose={() => setShowScheduleVisit(false)}
+        onConnect={() => {
+          setShowScheduleVisit(false);
+          conn.openConnect();
+        }}
+        onScheduled={() => {
+          if (farmerHalf) void loadThread(farmerHalf.id, { markRead: false });
+        }}
+      />
 
       {/* Reminder Config Sheet */}
       {showReminderConfig && (

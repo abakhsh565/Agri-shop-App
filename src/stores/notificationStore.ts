@@ -89,6 +89,11 @@ export function visibleToCurrentUser(
 
   if (RETIRED_KINDS.has(row.kind)) return false;
 
+  // A message TO a customer is not an event in the shop's feed. The database writes it with
+  // `audience = 'customer'` so staff cannot read it (0368); a local or older schema may still
+  // deliver the row, and it must not surface as an English paragraph in an Urdu feed either.
+  if (row.audience === "customer") return false;
+
   // Addressed to one person (0367): the database already answered this — the row reached the
   // device because RLS allowed it. Belt-and-braces for an older row object without the field.
   if (row.user_id) return row.user_id === userId;
@@ -121,6 +126,12 @@ export interface AppNotification {
    * of the shop may read, or history written before the recipient existed.
    */
   user_id?: string | null;
+  /**
+   * Who the row is FOR: the shop's feed (`staff`) or a message delivered to a customer
+   * (`customer`, 0368). A customer message is not shop news, even when an older database still
+   * returns it through RLS.
+   */
+  audience?: "staff" | "customer" | null;
   /** Which business this happened in. Stamped by the database, not the caller. */
   shop_id: string | null;
   /**

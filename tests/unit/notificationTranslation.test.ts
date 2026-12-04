@@ -42,6 +42,20 @@ describe("notification translation", () => {
       .toBe("فروخت SALE-91164 · Rs. 0.00");
   });
 
+  it("localizes a legacy customer receipt that reached the staff feed", () => {
+    // Rows written before 0368 also put the customer's receipt in the staff feed. The language
+    // switch must not leave that paragraph as the only English text on the screen.
+    const row = ur(
+      "sale",
+      "Alipur branch — sale recorded",
+      "Assalam-o-Alaikum QA. You bought QA Product A ×2 at Alipur branch. Total Rs 1000; paid in full. Balance with Alipur branch: Rs 26000. Thank you.",
+    );
+    expect(row.title).toBe("Alipur branch — فروخت درج ہوئی");
+    expect(row.body).toContain("QA Product A ×2");
+    expect(row.body).toContain("Rs 26000");
+    expect(row.body).not.toMatch(/You bought|paid in full|Thank you|Balance with/);
+  });
+
   it("fills every part of a low-stock sentence from the current body shape", () => {
     const row = ur("low_stock", "Low stock: Wheat", "Wheat has 3 left (warns at 5)");
     expect(row.title).toBe("کم اسٹاک: Wheat");

@@ -127,8 +127,18 @@ export default function FarmerContactPage() {
         },
         {
           icon: Link2,
-          label: conn.connected ? t("link.manageConnection") : t("connect.short"),
-          onClick: conn.connected ? conn.openManage : conn.openConnect,
+          // None of the three doors asks a question it can answer itself: connected manages,
+          // a phone match opens the one-tap confirmation, and no record adds the farmer directly.
+          label: conn.connected
+            ? t("link.manageConnection")
+            : conn.matched
+              ? t("connect.short")
+              : t("link.addAsCustomer"),
+          onClick: conn.connected
+            ? conn.openManage
+            : conn.matched
+              ? conn.openConnect
+              : () => void conn.addAsCustomer(),
           emphasis: true,
           testId: "farmer-contact-connect",
         },

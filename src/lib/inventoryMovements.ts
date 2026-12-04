@@ -135,9 +135,20 @@ export function useProductMovements(productId?: string): {
   const liveProduct = useRef(productId);
   liveProduct.current = productId;
   const mounted = useRef(true);
+  // A second page in flight is one page: the offset is the current row count, so two simultaneous
+  // reads would ask for the same window. The ref, not the state, is what stops the second tap in
+  // the same task — the state has not re-rendered yet when the second click lands.
+  const loadingRef = useRef(false);
 
-  useEffect(() => () => {
-    mounted.current = false;
+  useEffect(() => {
+    // StrictMode mounts, cleans up and mounts again in development. The cleanup below marks this
+    // ledger unmounted, and without putting the flag back on the second mount every `loadMore`
+    // returned at its first guard — the button looked enabled and did nothing. Set it on mount,
+    // clear it on the real unmount.
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   const readPage = useCallback(async (from: number) => {
@@ -202,7 +213,8 @@ export function useProductMovements(productId?: string): {
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
   const loadMore = useCallback(async () => {
-    if (!productId || loadingMore || !hasMore) return;
+    if (!productId || loadingRef.current || !hasMore) return;
+    loadingRef.current = true;
     const requestedFor = productId;
     setLoadingMore(true);
     try {
@@ -220,9 +232,10 @@ export function useProductMovements(productId?: string): {
     } catch {
       // The page already on screen stays; the reader can ask again.
     } finally {
+      loadingRef.current = false;
       setLoadingMore(false);
     }
-  }, [productId, loadingMore, hasMore, movements.length, readPage]);
+  }, [productId, hasMore, movements.length, readPage]);
 
   return { movements, ready, hasMore, loadingMore, loadMore, refresh };
 }

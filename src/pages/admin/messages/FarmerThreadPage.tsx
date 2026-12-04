@@ -117,15 +117,22 @@ export default function FarmerThreadPage() {
 
   useEffect(() => {
     let active = true;
-    fetchFarmerCustomerLink(farmerId)
-      .then((link) => {
-        if (active) setLinkedCustomerId(link.customer?.id ?? null);
-      })
-      .catch(() => {
-        if (active) setLinkedCustomerId(null);
-      });
+    const load = () =>
+      fetchFarmerCustomerLink(farmerId)
+        .then((link) => {
+          if (active) setLinkedCustomerId(link.customer?.id ?? null);
+        })
+        .catch(() => {
+          if (active) setLinkedCustomerId(null);
+        });
+    void load();
+    // Connecting happens in a sheet over this conversation. When it lands, the header has to lead
+    // to the customer record and the strip has to come down in the same breath.
+    const onChanged = () => void load();
+    window.addEventListener("person-connection-changed", onChanged);
     return () => {
       active = false;
+      window.removeEventListener("person-connection-changed", onChanged);
     };
   }, [farmerId]);
   // Voice: pressing the mic mounts the recorder pill, which owns the microphone, the wave, the

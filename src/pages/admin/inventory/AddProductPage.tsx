@@ -34,7 +34,7 @@ import {
   resolveClassification,
   unitGroupForBaseUnit,
 } from "@/lib/classification";
-import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, Boxes, HandCoins } from "lucide-react";
+import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, HandCoins } from "lucide-react";
 import ConfettiBurst from "@/components/ui/ConfettiBurst";
 import NumberStepper from "@/components/ui/NumberStepper";
 import ScanButton from "@/components/ui/ScanButton";
@@ -1116,16 +1116,7 @@ export default function AddProductPage() {
               >
                 <HandCoins size={17} strokeWidth={2} /> {t("addProduct.paySupplier")}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                data-testid="product-created-view"
-                className="w-full h-[52px] rounded-full text-14 font-semibold inline-flex items-center justify-center gap-2 bg-ink text-ink-fg ds-pressable"
-              >
-                <Package size={17} strokeWidth={2} /> {t("addProduct.viewProduct")}
-              </button>
-            )}
+            ) : null}
 
             {created.billId && (
               <button
@@ -1138,35 +1129,27 @@ export default function AddProductPage() {
               </button>
             )}
 
-            {owed && (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                className="mx-auto text-13 font-semibold underline underline-offset-2"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {t("addProduct.viewProduct")}
-              </button>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={addAnotherProduct}
-                data-testid="product-created-another"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Plus size={15} strokeWidth={2.5} /> {t("addProduct.addAnother")}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products`)}
-                data-testid="product-created-inventory"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Boxes size={15} strokeWidth={2} /> {t("addProduct.toInventory")}
-              </button>
-            </div>
+            {/* One stack, in the order a shopkeeper settles a delivery: pay what is owed, print
+                the bill, look at the product, then start the next one. The two record actions that
+                are not about this purchase are text, so the money and the paper stay the loud ones. */}
+            <button
+              type="button"
+              onClick={() => navigate(`${base}/products/${created.id}`)}
+              data-testid="product-created-view"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.viewProduct")}
+            </button>
+            <button
+              type="button"
+              onClick={addAnotherProduct}
+              data-testid="product-created-another"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.addAnother")}
+            </button>
           </div>
         </div>
       </div>

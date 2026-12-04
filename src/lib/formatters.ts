@@ -131,9 +131,38 @@ export function translateNotification(
       }
       const branchSale = title.match(/^(.*?)\s+—\s+sale recorded\s*$/i);
       if (branchSale) {
+        // Before 0368 the customer's receipt was also written to the staff feed. Those rows are
+        // history and are still on the screen, so the sentence has to be rebuilt here rather than
+        // left as the one English paragraph in an otherwise Urdu list.
+        const receipt = body?.match(
+          /^Assalam-o-Alaikum\s+(.*?)\.\s+You bought\s+(.*?)\s+at\s+(.*?)\.\s+Total\s+Rs\.?\s*([\d,.]+);\s*(.*?)\.(?:\s+Balance with\s+(.*?):\s*Rs\.?\s*([\d,.]+)\.)?\s*Thank you\.?$/i,
+        );
+        if (!receipt) {
+          return {
+            title: t('notif.branchSaleRecorded', { branch: branchSale[1].trim() }),
+            body,
+          };
+        }
+        const [, name, items, branch, amount, money, , balanceAmount] = receipt;
+        const partly = money.match(/^paid\s+Rs\.?\s*([\d,.]+);\s*Rs\.?\s*([\d,.]+)\s+on the account$/i);
+        const status = /^paid in full$/i.test(money.trim())
+          ? t('notif.paidInFull')
+          : partly
+            ? t('notif.partlyOnAccount', { paid: partly[1], due: partly[2] })
+            : money.trim();
         return {
           title: t('notif.branchSaleRecorded', { branch: branchSale[1].trim() }),
-          body,
+          body: t(
+            balanceAmount ? 'notif.branchSaleBody' : 'notif.branchSaleBodyNoBalance',
+            {
+              name: name.trim(),
+              items: items.trim(),
+              branch: branch.trim(),
+              amount,
+              status,
+              ...(balanceAmount ? { balance: balanceAmount } : {}),
+            },
+          ),
         };
       }
       const num = title.replace(/^New sale\s*:?\s*/i, '').trim();
