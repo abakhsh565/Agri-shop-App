@@ -12,6 +12,8 @@ import { coOwnerEnabled } from "@/lib/experience";
 import { useEmployeesStore } from "@/stores/employeesStore";
 import { useCoOwnersStore } from "@/stores/coOwnersStore";
 import { useAuthStore } from "@/stores/authStore";
+import { useShopStore } from "@/stores/shopStore";
+import { staffInBranch } from "@/stores/employeesStore";
 
 /**
  * People — the two bodies you manage here: Co-Owner, and Employee.
@@ -37,9 +39,14 @@ export default function AdminPeopleHubPage() {
   const loadCoOwners = useCoOwnersStore((s) => s.load);
   const currentUserId = useAuthStore((s) => s.user?.id);
 
-  // Only employees are counted as employees. The store already drops the original owner and every
-  // co-owner, so this is the one population the number and the directory both use.
-  const team = employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner);
+  // Only employees are counted as employees, and only the branch being worked in: the number
+  // here and the Team directory below it must be the same people. The store already drops the
+  // original owner and every co-owner.
+  const activeBranchId = useShopStore((s) => s.activeBranchId);
+  const team = staffInBranch(
+    employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner),
+    activeBranchId,
+  );
 
   const isOwner = isCurrentUserOwner();
   const canManage = hasPermission("employees.manage");

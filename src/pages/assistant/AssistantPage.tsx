@@ -78,6 +78,59 @@ type Entry =
   | { kind: "finance"; draft: AssistantFinanceDraft }
   | { kind: "error"; text: string };
 
+/**
+ * The conversation belongs to the app session.
+ *
+ * Closing the assistant screen is not closing the app: the person moves to Sales, comes back, and
+ * the questions they already asked are still there. `sessionStorage` is exactly that lifetime — it
+ * survives navigation and a view reload inside the same WebView, and the browser drops it when the
+ * app is fully closed. It is per account (the key carries the user id), so a second person signing
+ * in on the same phone never inherits the first person's conversation.
+ *
+ * Photos are left out of the stored copy. A base64 image would spend the whole storage quota and
+ * fail the write for every later message; the words are what the person is reading again.
+ */
+const CHAT_KEY_PREFIX = "agrishop.assistant.session.";
+
+function chatStorageKey(userId?: string): string {
+  return `${CHAT_KEY_PREFIX}${userId ?? "signed-out"}`;
+}
+
+function readStoredChat(userId?: string): { entries: Entry[]; history: AssistantTurn[] } {
+  try {
+    const raw = window.sessionStorage.getItem(chatStorageKey(userId));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return {
+      entries: Array.isArray(parsed?.entries) ? (parsed.entries as Entry[]) : [],
+      history: Array.isArray(parsed?.history) ? (parsed.history as AssistantTurn[]) : [],
+    };
+  } catch {
+    return { entries: [], history: [] };
+  }
+}
+
+function writeStoredChat(userId: string | undefined, entries: Entry[], history: AssistantTurn[]) {
+  try {
+    const slim = entries.map((entry) =>
+      entry.kind === "user" && entry.photo ? { kind: "user" as const, text: entry.text } : entry,
+    );
+    window.sessionStorage.setItem(
+      chatStorageKey(userId),
+      JSON.stringify({ entries: slim, history }),
+    );
+  } catch {
+    // Storage can be full or disabled. Losing the restore is better than breaking the chat.
+  }
+}
+
+function clearStoredChat(userId?: string) {
+  try {
+    window.sessionStorage.removeItem(chatStorageKey(userId));
+  } catch {
+    /* nothing to do */
+  }
+}
+
 const MAX_ASSISTANT_PHOTO_BYTES = HARD_MAX_IMAGE_BYTES;
 const SPEECH_LANG_EN = "en-US";
 const SPEECH_LANG_UR = "ur-PK";
@@ -184,8 +237,12 @@ export default function AssistantPage() {
     language === "ur" ? translations.en["assistant.placeholder"] : t("assistant.placeholder");
   const canRecordMoney = user?.membershipRole === "owner";
 
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [history, setHistory] = useState<AssistantTurn[]>([]);
+  const initialChat = useRef<{ entries: Entry[]; history: AssistantTurn[] } | null>(null);
+  if (initialChat.current === null) initialChat.current = readStoredChat(user?.id);
+  const bootChat = initialChat.current;
+  const [entries, setEntries] = useState<Entry[]>(bootChat.entries);
+  const [history, setHistory] = useState<AssistantTurn[]>(bootChat.history);
+  const [chatFor, setChatFor] = useState(chatStorageKey(user?.id));
   const [draft, setDraft] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -464,9 +521,27 @@ export default function AssistantPage() {
     setListening(true);
   }
 
+  // A different account on this phone starts with its own conversation, never the previous one.
+  useEffect(() => {
+    const key = chatStorageKey(user?.id);
+    if (key === chatFor) return;
+    const next = readStoredChat(user?.id);
+    setEntries(next.entries);
+    setHistory(next.history);
+    setChatFor(key);
+  }, [user?.id, chatFor]);
+
+  // Persist on every change. The guard makes sure the first render after an account switch
+  // cannot write the previous account's conversation under the new key.
+  useEffect(() => {
+    if (chatFor !== chatStorageKey(user?.id)) return;
+    writeStoredChat(user?.id, entries, history);
+  }, [entries, history, chatFor, user?.id]);
+
   function newChat() {
     stopMic();
     stopVoice();
+    clearStoredChat(user?.id);
     setEntries([]);
     setHistory([]);
     setDraft("");
