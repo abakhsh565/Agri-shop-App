@@ -34,6 +34,7 @@ import { useShellBase } from "@/lib/useShellBase";
 import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/formatters";
 import { whatsappShareUrl } from "@/lib/appInvite";
 import { fetchFarmerCustomerLink } from "@/lib/customerFarmer";
+import { useCustomersStore } from "@/stores/customersStore";
 import { playChatSendSound } from "@/lib/chatSound";
 import { PhotoMessage, VoiceNote } from "@/components/chat/MessageMedia";
 import { prepareChatImage } from "@/lib/chatMedia";
@@ -103,6 +104,9 @@ export default function FarmerThreadPage() {
   const scheduleVisit = useFarmerMessagesStore((s) => s.scheduleVisit);
   const advanceVisit = useFarmerMessagesStore((s) => s.advanceVisit);
   const listOfficers = useFarmerMessagesStore((s) => s.listOfficers);
+  const customers = useCustomersStore((s) => s.customers);
+  const customersReady = useCustomersStore((s) => s.ready);
+  const loadCustomers = useCustomersStore((s) => s.load);
 
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -114,6 +118,10 @@ export default function FarmerThreadPage() {
   const [ghost, setGhost] = useState<{ id: string; body: string; at: string; failed: boolean } | null>(null);
   // The customer record this farmer is linked to, so the header name leads to the one person screen.
   const [linkedCustomerId, setLinkedCustomerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customersReady) void loadCustomers();
+  }, [customersReady, loadCustomers]);
 
   useEffect(() => {
     let active = true;
@@ -552,10 +560,16 @@ export default function FarmerThreadPage() {
         <button
           type="button"
           onClick={() => {
-            // One person, one screen: a linked farmer opens the customer record. Before that, the
-            // short contact page is all there is — who he is, and the action that connects him.
+            // One person, one screen, but only when that customer is visible in this branch. A
+            // shop-wide link can point at a customer whose activity is in another branch; opening
+            // that id here renders "record no longer available". Until the customer list has
+            // answered, use the farmer's own page, which makes the same decision with data.
+            const linkedVisible =
+              linkedCustomerId && customersReady
+                ? customers.some((row) => row.id === linkedCustomerId)
+                : false;
             navigate(
-              linkedCustomerId
+              linkedCustomerId && linkedVisible
                 ? `${base}/customers/${linkedCustomerId}`
                 : `${base}/messages/${farmerId}/profile`,
             );
@@ -784,6 +798,7 @@ export default function FarmerThreadPage() {
           )}
           {!voiceActive && (
             <textarea
+              autoFocus
               value={draft}
               rows={1}
               onChange={(e) => {

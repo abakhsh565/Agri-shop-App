@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import Photo from "@/components/ui/Photo";
 import ListCard from "@/components/ui/ListCard";
@@ -34,8 +34,12 @@ import PersonMoneyCard from "@/components/people/PersonMoneyCard";
 import PersonKhata, { buildKhataEntries } from "@/components/people/PersonKhata";
 import PersonActivity, { type ActivityItem } from "@/components/people/PersonActivity";
 import PersonRequestsCard, { type RequestItem } from "@/components/people/PersonRequestsCard";
+import PersonRequestWidgets from "@/components/people/PersonRequestWidgets";
+import ContactPickButton from "@/components/ui/ContactPickButton";
+import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
 import PersonTransactions from "@/components/people/PersonTransactions";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import { checkFarmerRegistration } from "@/lib/customerFarmer";
 import {
   PersonConnectionSheets,
   usePersonConnection,
@@ -45,8 +49,10 @@ import { Link2 } from "lucide-react";
 import { hasPermission } from "@/lib/tenantContext";
 import type { LocalCreditRequest } from "@/lib/localGroupRegistry";
 import ReminderConfigSheet from "@/components/ui/ReminderConfigSheet";
-import ScheduleVisitSheet from "@/components/customers/ScheduleVisitSheet";
+import ScheduleVisitSheet, { type CustomerVisitDraft } from "@/components/customers/ScheduleVisitSheet";
 import { usePaymentReminderBook } from "@/lib/paymentReminders";
+import { useShopStore } from "@/stores/shopStore";
+import Sheet from "@/components/ui/Sheet";
 import type { ReminderConfig, BusinessSettings, CropConfig } from "@/types";
 
 function initBgColor(name: string | null | undefined) {
@@ -61,6 +67,7 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   const params = useParams();
   const customerId = explicitId ?? params.customerId;
   const navigate = useNavigate();
+  const location = useLocation();
   const base = useShellBase();
   const t = useT();
   const { language } = useThemeStore();
@@ -129,7 +136,8 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   const [reminderConfigs, setReminderConfigs] = useState<ReminderConfig[]>([]);
   const [showEditDueDate, setShowEditDueDate] = useState(false);
   const [editDueDate, setEditDueDate] = useState("");
-  const [showScheduleVisit, setShowScheduleVisit] = useState(false);
+  const visitDraft = (location.state as { visitDraft?: CustomerVisitDraft } | null)?.visitDraft ?? null;
+  const [showScheduleVisit, setShowScheduleVisit] = useState(Boolean(visitDraft));
   const [customerCrops, setCustomerCrops] = useState<string[]>([]);
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ crops: [] });
   // One sheet, two jobs: `set` writes the limit, `request` asks the owner for one (0251).
@@ -141,6 +149,13 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   // looks identical before and after asking — the employee cannot tell whether the request went
   // anywhere, and the owner, opening the same card, cannot see that a decision is waiting on them.
   const [pendingLimitRequest, setPendingLimitRequest] = useState<LocalCreditRequest | null>(null);
+  // The farmer's own asks live on the conversation; this screen reads them from the same thread.
+  // These four hooks are declared before the early return below: a hook after `if (!customer)`
+  // would change the hook order the first time the row arrives from the store.
+  const thread = useFarmerMessagesStore((s) => s.thread);
+  const loadThread = useFarmerMessagesStore((s) => s.loadThread);
+  const subscribeShop = useFarmerMessagesStore((s) => s.subscribeShop);
+  const activeShopId = useShopStore((s) => s.activeShopId);
 
   /**
    * Read back whether this customer has a request waiting. The row is the answer, not the local
@@ -316,8 +331,32 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
    * When the Farmer App knows the number, that is this person's thread. When it does not, there is
    * no thread to open, so the tap lands on Messages and the owner starts one there if they want to.
    */
-  function openChat() {
-    navigate(conn.other ? `${base}/messages/${conn.other.id}` : `${base}/messages`);
+  async function openChat() {
+    if (!customer) return;
+    if (conn.other) {
+      navigate(`${base}/messages/${conn.other.id}`);
+      return;
+    }
+    // A customer is not necessarily on the Farmer App. Ask the registry before opening a thread;
+    // when the number is on this shop's app, its farmer profile is the conversation. When it is
+    // not, the Messages screen opens its add-farmer sheet with these details already filled —
+    // adding a farmer creates the identity, and the same-phone customer then offers Connect.
+    try {
+      const registration = await checkFarmerRegistration(customer.phone);
+      if (registration.registered && registration.farmer_id) {
+        navigate(`${base}/messages/${registration.farmer_id}`);
+        return;
+      }
+      if (registration.reason === "not_in_shop") {
+        addToast(t("chat.notInShopReason", { name: customer.name }), "error");
+        return;
+      }
+      navigate(
+        `${base}/messages?add=1&name=${encodeURIComponent(customer.name)}&phone=${encodeURIComponent(customer.phone)}`,
+      );
+    } catch {
+      addToast(t("chat.checkFailed"), "error");
+    }
   }
 
   async function handleDelete() {
@@ -352,6 +391,36 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
     return () => { active = false; };
   }, [customerId]);
 
+  const linkedFarmerId = conn.other?.id ?? null;
+
+  useEffect(() => {
+    if (linkedFarmerId) void loadThread(linkedFarmerId, { markRead: false });
+  }, [linkedFarmerId, loadThread]);
+
+  /*
+   * The request widgets are live, not a snapshot taken when the screen opened. A request or visit
+   * the farmer adds/changes on his phone arrives on the shop channel; the poll is the fallback for
+   * a socket that could not be opened. Both read the same thread, so they cannot disagree.
+   */
+  useEffect(() => {
+    if (!activeShopId || !linkedFarmerId) return;
+    let stop: (() => Promise<void>) | null = null;
+    void subscribeShop(activeShopId, () => {
+      void loadThread(linkedFarmerId, { markRead: false }).catch(() => undefined);
+    }).then((close) => {
+      stop = close;
+    });
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadThread(linkedFarmerId, { markRead: false }).catch(() => undefined);
+      }
+    }, 20000);
+    return () => {
+      window.clearInterval(poll);
+      void stop?.();
+    };
+  }, [activeShopId, linkedFarmerId, loadThread, subscribeShop]);
+
   if (!customer) {
     return customersReady
       ? <MissingRecord title={t("customerProfile.title")} backTo={`${base}/customers`} />
@@ -365,9 +434,6 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
 
   const lastPaymentAt = payments.length > 0 ? payments[0].createdAt : null;
   const customerSales = sales.filter((s) => s.customerId === customerId);
-  // The farmer's own asks live on the conversation; the second pane reads them from there.
-  const thread = useFarmerMessagesStore((s) => s.thread);
-  const loadThread = useFarmerMessagesStore((s) => s.loadThread);
   const salesCount = customerSales.length;
   // `customer.totalPaid` is the whole of what this person has paid: money taken at the
   // counter on a sale is part of it since migration 0155, so adding the value of every
@@ -415,11 +481,6 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   }
   const khataEntries = buildKhataEntries(customerSales, payments, t);
 
-  const linkedFarmerId = conn.other?.id ?? null;
-  useEffect(() => {
-    if (linkedFarmerId) void loadThread(linkedFarmerId, { markRead: false });
-  }, [linkedFarmerId, loadThread]);
-
   /*
    * The second pane is the FARMER APP SIDE of this person, not the money again: every credit ask
    * and every visit he sent, with where it stands. Khata already owns purchases and payments, so
@@ -462,70 +523,80 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
             testId="customer-actions"
             title={t("customerProfile.title")}
             label={t("common.more")}
-            actions={[
-              // The customer is already chosen, so the sale screen skips the customer step and
-              // goes straight to product selection with this person's draft open.
-              ...(canCreateSale
-                ? [{
-                    icon: ShoppingBag,
-                    label: t("customerProfile.newSale"),
-                    onClick: () => navigate(`${base}/sale?customerId=${customerId}`),
-                    testId: "customer-action-new-sale",
-                  }]
-                : []),
-              // The record's own screens and its one money action, in one place (owner,
-              // 2026-11-18). They used to be a list at the bottom of the page, which meant the page
-              // had to be read to its end before anyone knew the customer had a payment history.
+            groups={[
               {
-                icon: History,
-                label: t("customerProfile.purchaseHistory"),
-                onClick: () => navigate(base + "/customers/" + customerId + "/purchases"),
-                testId: "customer-action-purchases",
+                id: "money",
+                actions: [
+                  ...(canCreateSale
+                    ? [{
+                        icon: ShoppingBag,
+                        label: t("customerProfile.newSale"),
+                        onClick: () => navigate(`${base}/sale?customerId=${customerId}`),
+                        testId: "customer-action-new-sale",
+                      }]
+                    : []),
+                  ...(canRecordPayments
+                    ? [{
+                        icon: Receipt,
+                        label: t("customerProfile.recordPayment"),
+                        onClick: () => navigate(base + "/customers/" + customerId + "/record-payment"),
+                        testId: "customer-action-record-payment",
+                      }]
+                    : []),
+                ],
               },
               {
-                icon: Wallet,
-                label: t("customerProfile.paymentHistory"),
-                onClick: () => navigate(base + "/customers/" + customerId + "/payments"),
-                testId: "customer-action-payments",
+                id: "history",
+                actions: [
+                  {
+                    icon: History,
+                    label: t("customerProfile.purchaseHistory"),
+                    onClick: () => navigate(base + "/customers/" + customerId + "/purchases"),
+                    testId: "customer-action-purchases",
+                  },
+                  {
+                    icon: Wallet,
+                    label: t("customerProfile.paymentHistory"),
+                    onClick: () => navigate(base + "/customers/" + customerId + "/payments"),
+                    testId: "customer-action-payments",
+                  },
+                  {
+                    icon: Bell,
+                    label: t("customerProfile.reminderHistory"),
+                    onClick: () => navigate(base + "/customers/" + customerId + "/reminders"),
+                    testId: "customer-action-reminders",
+                  },
+                ],
               },
               {
-                icon: Bell,
-                label: t("customerProfile.reminderHistory"),
-                onClick: () => navigate(base + "/customers/" + customerId + "/reminders"),
-                testId: "customer-action-reminders",
+                id: "relationship",
+                actions: [
+                  {
+                    icon: CalendarClock,
+                    label: t("customerProfile.scheduleVisit"),
+                    onClick: () => setShowScheduleVisit(true),
+                    testId: "customer-action-schedule-visit",
+                  },
+                  ...(canEditCustomers
+                    ? [{
+                        icon: Pencil,
+                        label: t("customerProfile.editCustomer"),
+                        onClick: startEdit,
+                        testId: "customer-action-edit",
+                      }]
+                    : []),
+                ],
               },
-              ...(canRecordPayments
-                ? [{
-                    icon: Receipt,
-                    label: t("customerProfile.recordPayment"),
-                    onClick: () => navigate(base + "/customers/" + customerId + "/record-payment"),
-                    testId: "customer-action-record-payment",
-                  }]
-                : []),
-              // A visit is the one action on this record that reaches the farmer as well as the
-              // roster: the server writes it into his conversation and his app notification in the
-              // same transaction it assigns the officer.
-              {
-                icon: CalendarClock,
-                label: t("customerProfile.scheduleVisit"),
-                onClick: () => setShowScheduleVisit(true),
-                testId: "customer-action-schedule-visit",
-              },
-              ...(canEditCustomers
-                ? [{
-                    icon: Pencil,
-                    label: t("customerProfile.editCustomer"),
-                    onClick: startEdit,
-                    testId: "customer-action-edit",
-                  }]
-                : []),
               ...(canArchiveCustomers
                 ? [{
-                    icon: Trash2,
-                    label: t("customerProfile.deleteCustomer"),
-                    destructive: true,
-                    onClick: () => setShowDelete(true),
-                    testId: "customer-action-delete",
+                    id: "danger",
+                    actions: [{
+                      icon: Trash2,
+                      label: t("customerProfile.deleteCustomer"),
+                      destructive: true,
+                      onClick: () => setShowDelete(true),
+                      testId: "customer-action-delete",
+                    }],
                   }]
                 : []),
             ]}
@@ -540,6 +611,8 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
           accent: initBg,
           // The pill states the one fact this page is about: whether the two records of this
           // person are one. The credit state lives on the money card, next to the amount.
+          // Only a real connection is worth a badge. A customer with no Farmer App conversation
+          // is complete as they are; "Not connected" read as a missing step that does not exist.
           badge: conn.connected
             ? {
                 label: t("link.connected"),
@@ -547,7 +620,7 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
                 fg: "var(--brand-dark)",
                 dot: "var(--brand-dark)",
               }
-            : { label: t("link.notConnected"), bg: "var(--muted)", fg: "var(--text-secondary)" },
+            : undefined,
           note:
             conn.connected && farmerHalf?.since
               ? t("connect.linkedNote", { date: formatDate(farmerHalf.since) })
@@ -576,13 +649,17 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
             onClick: () => window.open(whatsappShareUrl(customer.phone, ""), "_blank", "noopener"),
             testId: "customer-whatsapp",
           },
-          {
-            icon: Link2,
-            label: conn.connected ? t("link.manageConnection") : t("connect.short"),
-            onClick: conn.connected ? conn.openManage : conn.openConnect,
-            testId: "customer-connect",
-            emphasis: true,
-          },
+          // Connect appears only when a Farmer App conversation has the same phone number. The
+          // rest of the time this is a normal customer record and there is nothing to merge.
+          ...(conn.connected || conn.matched
+            ? [{
+                icon: Link2,
+                label: conn.connected ? t("link.manageConnection") : t("connect.short"),
+                onClick: conn.connected ? conn.openManage : conn.openConnect,
+                testId: "customer-connect",
+                emphasis: true,
+              }]
+            : []),
         ]}
       >
         {canCreateSale && (
@@ -869,6 +946,13 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
                   onOpen={() => farmerHalf && navigate(`${base}/messages/${farmerHalf.id}`)}
                 />
               )}
+              {farmerHalf && (
+                <PersonRequestWidgets
+                  requests={threadRequests}
+                  visits={threadVisits}
+                  farmerId={farmerHalf.id}
+                />
+              )}
               <PersonActivity
                 items={activityItems}
                 title={t("requests.historyTitle")}
@@ -892,9 +976,15 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
         customerName={customer.name}
         customerPhone={customer.phone}
         connected={conn.connected && Boolean(farmerHalf)}
-        onClose={() => setShowScheduleVisit(false)}
+        canConnect={conn.matched}
+        initialDraft={visitDraft}
+        onClose={() => {
+          setShowScheduleVisit(false);
+          if (visitDraft) navigate(location.pathname, { replace: true, state: null });
+        }}
         onConnect={() => {
           setShowScheduleVisit(false);
+          if (visitDraft) navigate(location.pathname, { replace: true, state: null });
           conn.openConnect();
         }}
         onScheduled={() => {
@@ -911,20 +1001,9 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
         />
       )}
 
-      {/* Edit Customer Modal */}
-      {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-          style={{ background: "var(--scrim)" }}
-          onClick={() => setEditing(false)}
-        >
-          <div
-            className="w-full max-w-[400px] rounded-t-2xl sm:rounded-[var(--radius-card)] p-5 flex flex-col gap-4"
-            style={{ background: "var(--tone-sheet)", maxHeight: "90vh" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>{t("common.editCustomer")}</p>
-
+      {/* Edit Customer — the same sheet anatomy as every other form in the app. */}
+      <Sheet open={editing} title={t("common.editCustomer")} onClose={() => setEditing(false)}>
+        <div className="px-5 pb-6 flex flex-col gap-4">
             {/* Image on top */}
             <div className="flex justify-center">
               <ImageUpload bucket="customer-images" value={editImageUrl} onChange={setEditImageUrl} shape="circle" label={t("common.profilePhoto")} />
@@ -941,10 +1020,20 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
                 />
               </div>
               <div>
-                <label className="ds-section-label block mb-1.5" style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</label>
+                <div className="flex items-center justify-between gap-3 mb-1.5">
+                  <label className="ds-section-label" style={{ color: "var(--text-secondary)" }}>{t("addCustomer.phone")}</label>
+                  <ContactPickButton
+                    testId="customer-edit-contact-pick"
+                    onPick={(contact) => {
+                      if (contact.name) setEditName(contact.name);
+                      if (contact.phone) setEditPhone(digitsOnlyPhone(contact.phone));
+                    }}
+                  />
+                </div>
                 <input
+                  {...phoneFieldProps()}
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
+                  onChange={(e) => setEditPhone(digitsOnlyPhone(e.target.value))}
                   className="w-full h-12 rounded-[var(--radius-input)] px-4 text-sm outline-none"
                   style={{ background: "var(--field-bg)", color: "var(--text-primary)" }}
                 />
@@ -984,34 +1073,33 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
               >                  {saving ? t("common.saving") : t("common.save")}
               </button>
             </div>
-          </div>
         </div>
-      )}
+      </Sheet>
 
 
-      {/* Due Date Edit Bottom Sheet */}
-      {showEditDueDate && (
-        <div className="fixed inset-0 z-50 flex items-end" style={{ background: "var(--scrim)" }} onClick={() => setShowEditDueDate(false)}>
-          <div className="w-full max-w-[400px] mx-auto rounded-t-2xl p-5 flex flex-col gap-4" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
-            <div className="flex justify-center pt-1 pb-0"><div className="w-10 h-1 rounded-full" style={{ background: 'var(--divider)' }} /></div>
-            <p className="text-16 font-semibold" style={{ color: 'var(--text-primary)' }}>{t('common.paymentDueDate')}</p>
-            <p className="text-13" style={{ color: 'var(--text-secondary)' }}>{t('common.dueDateDescription')}</p>
-            <div>
-              <label className="ds-section-label block mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('common.dueDate')}</label>
-              <DateField
-                value={editDueDate}
-                min={new Date().toISOString().split("T")[0]}
-                onChange={setEditDueDate}
-                testId="customer-due-date"
-              />
-            </div>
-            <div className="flex gap-3 mt-1">
-              <button onClick={() => setShowEditDueDate(false)} className="flex-1 h-11 rounded-full text-sm font-medium" style={{ background: 'var(--surface-2)', color: 'var(--text-secondary)' }}>{t('common.cancel')}</button>
-              <button onClick={handleSaveDueDate} className="flex-1 h-11 rounded-full text-sm font-bold" style={{ background: 'var(--brand)', color: '#0a0a0a' }}>{t('common.save')}</button>
-            </div>
+      {/* Due date — one field, the shared sheet. */}
+      <Sheet
+        open={showEditDueDate}
+        title={t("common.paymentDueDate")}
+        onClose={() => setShowEditDueDate(false)}
+      >
+        <div className="px-5 pb-6 flex flex-col gap-4">
+          <p className="text-13" style={{ color: 'var(--text-secondary)' }}>{t('common.dueDateDescription')}</p>
+          <div>
+            <label className="ds-section-label block mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('common.dueDate')}</label>
+            <DateField
+              value={editDueDate}
+              min={new Date().toISOString().split("T")[0]}
+              onChange={setEditDueDate}
+              testId="customer-due-date"
+            />
+          </div>
+          <div className="flex gap-3 mt-1">
+            <button onClick={() => setShowEditDueDate(false)} className="flex-1 h-11 rounded-full text-sm font-medium" style={{ background: 'var(--surface-2)', color: 'var(--text-secondary)' }}>{t('common.cancel')}</button>
+            <button onClick={handleSaveDueDate} className="flex-1 h-11 rounded-full text-sm font-bold" style={{ background: 'var(--brand)', color: '#0a0a0a' }}>{t('common.save')}</button>
           </div>
         </div>
-      )}
+      </Sheet>
 
       {/* The credit limit: one field, one save, and a plain statement when the new limit
           leaves the customer over it. */}

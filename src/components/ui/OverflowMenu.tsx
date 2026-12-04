@@ -34,21 +34,36 @@ export interface OverflowAction {
   testId?: string;
 }
 
+/** Related actions stay together; the next card starts after a gap. */
+export interface OverflowGroup {
+  id: string;
+  actions: OverflowAction[];
+}
+
 export default function OverflowMenu({
   actions,
+  groups,
   label,
   title,
   testId,
 }: {
-  actions: OverflowAction[];
+  /** A flat list, drawn as one group. `groups` wins when both are passed. */
+  actions?: OverflowAction[];
+  groups?: OverflowGroup[];
   /** Accessible name for the toggle; falls back to "More". */
   label?: string;
-  /** The sheet's title — the record's own name, so the sheet says what it acts on. */
+  /**
+   * Accessible name of the action list. Kept for assistive technology but never drawn: an action
+   * sheet shows actions, not a heading repeating the screen behind it.
+   */
   title?: string;
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  if (actions.length === 0) return null;
+  const visibleGroups = (groups?.length ? groups : [{ id: "actions", actions: actions ?? [] }]).filter(
+    (group) => group.actions.length > 0,
+  );
+  if (visibleGroups.length === 0) return null;
 
   return (
     <>
@@ -65,26 +80,39 @@ export default function OverflowMenu({
         <MoreVertical size={18} />
       </button>
 
-      <Sheet open={open} title={title ?? label ?? tNow("common.more")} onClose={() => setOpen(false)} closeButton={false}>
-        {/* Grouped, the way a native action sheet groups: one surface, full-bleed separators,
-            destructive actions in the error colour, and a clear tap target per row. */}
-        <div className="px-4 pt-1 pb-2">
-          <ListCard>
-          {actions.map((action) => (
-            <ListRow
-              key={action.label}
-              testId={action.testId}
-              icon={action.icon as never}
-              title={action.label}
-              danger={action.destructive}
-              disabled={action.disabled}
-              onClick={() => {
-                setOpen(false);
-                action.onClick();
-              }}
-            />
+      <Sheet
+        open={open}
+        title={title ?? label ?? tNow("common.more")}
+        onClose={() => setOpen(false)}
+        closeButton={false}
+        hideTitle
+        flush
+      >
+        {/* The reference's action sheet: separate rounded groups with space between them, not
+            one card wrapped in another. Destructive rows keep the error colour. */}
+        <div
+          className="px-4 pt-2 flex flex-col gap-3"
+          style={{ paddingBottom: "calc(16px + var(--safe-bottom))" }}
+          data-testid="overflow-action-groups"
+        >
+          {visibleGroups.map((group) => (
+            <ListCard key={group.id}>
+              {group.actions.map((action) => (
+                <ListRow
+                  key={action.label}
+                  testId={action.testId}
+                  icon={action.icon as never}
+                  title={action.label}
+                  danger={action.destructive}
+                  disabled={action.disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    action.onClick();
+                  }}
+                />
+              ))}
+            </ListCard>
           ))}
-          </ListCard>
         </div>
       </Sheet>
     </>

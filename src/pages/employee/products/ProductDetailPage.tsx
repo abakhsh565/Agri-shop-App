@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import ImageCrop from "@/components/ui/ImageCrop";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import { CategoryChip } from "@/components/ui/Badge";
 import { unitWord } from "@/lib/inventoryView";
 import { useProductsStore } from "@/stores/productsStore";
@@ -250,58 +251,68 @@ export default function ProductDetailPage() {
             testId="product-actions"
             title={t("sale.productDetails")}
             label={t("common.more")}
-            actions={[
-              ...(canCreateSale
-                ? [{
-                    icon: ShoppingBag,
-                    label: t("products.newSale"),
-                    onClick: () => navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } }),
-                    testId: "product-action-new-sale",
-                  }]
-                : []),
-              ...(canViewMovements
-                ? [{
-                    icon: History,
-                    label: t("products.movementHistory"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/movements`),
-                    testId: "product-action-movements",
-                  }]
-                : []),
-              ...(canEditProduct
-                ? [{
-                    icon: Pencil,
-                    label: t("products.editProduct"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
-                    testId: "product-action-edit",
-                  }]
-                : []),
-              ...(canAdjustStock
-                ? [{
-                    icon: TrendingUp,
-                    label: t("products.adjustStock"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
-                    testId: "product-action-adjust",
-                  }]
-                : []),
-              ...(canEditProduct
-                ? [{
-                    icon: Barcode,
-                    label: t("products.generateBarcode"),
-                    disabled: barcodeMinting,
-                    onClick: () =>
-                      product.barcode
-                        ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
-                        : void handleGenerateBarcode(),
-                    testId: "product-barcode-generate",
-                  }]
-                : []),
+            groups={[
+              {
+                id: "sell",
+                actions: [
+                  ...(canCreateSale
+                    ? [{
+                        icon: ShoppingBag,
+                        label: t("products.newSale"),
+                        onClick: () => navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } }),
+                        testId: "product-action-new-sale",
+                      }]
+                    : []),
+                  ...(canAdjustStock
+                    ? [{
+                        icon: TrendingUp,
+                        label: t("products.adjustStock"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
+                        testId: "product-action-adjust",
+                      }]
+                    : []),
+                ],
+              },
+              {
+                id: "manage",
+                actions: [
+                  ...(canViewMovements
+                    ? [{
+                        icon: History,
+                        label: t("products.movementHistory"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/movements`),
+                        testId: "product-action-movements",
+                      }]
+                    : []),
+                  ...(canEditProduct
+                    ? [{
+                        icon: Pencil,
+                        label: t("products.editProduct"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
+                        testId: "product-action-edit",
+                      }, {
+                        icon: Barcode,
+                        label: t("products.generateBarcode"),
+                        disabled: barcodeMinting,
+                        onClick: () =>
+                          product.barcode
+                            ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
+                            : void handleGenerateBarcode(),
+                        testId: "product-barcode-generate",
+                      }]
+                    : []),
+                ],
+              },
               ...(canDeleteProduct
                 ? [{
-                    icon: Trash2,
-                    label: t("products.deleteProduct"),
-                    destructive: true,
-                    onClick: () => setToDelete(true),
-                    testId: "product-action-delete",
+                    id: "danger",
+                    actions: [{
+                      icon: Trash2,
+                      label: t("products.deleteProduct"),
+                      destructive: true,
+                      onClick: () => setToDelete(true),
+                      testId: "product-action-delete",
+                    }],
                   }]
                 : []),
             ]}
@@ -538,20 +549,9 @@ export default function ProductDetailPage() {
 
       </div>
 
-      {/* Edit Product Bottom Sheet */}
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setEditing(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div
-            className="relative w-full max-w-md rounded-t-[24px] p-6 pb-8 animate-slide-up"
-            style={{ background: "var(--tone-sheet)", border: "1px solid var(--divider)", borderBottom: "none" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Handle bar */}
-            <div className="flex justify-center mb-4">
-              <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-            </div>
-            <p className="text-base font-bold text-center mb-5" style={{ color: "var(--text-primary)" }}>{t("products.editProduct")}</p>
+      {/* Edit Product — the shared sheet, so every form keeps the same anatomy. */}
+      <Sheet open={editing} title={t("products.editProduct")} onClose={() => setEditing(false)}>
+          <div className="px-6 pb-8 flex flex-col">
             {/* Image in popup */}
             <div className="flex flex-col items-center mb-5">
               <div className="relative">
@@ -597,8 +597,7 @@ export default function ProductDetailPage() {
               >{saving ? t("common.saving") : t("common.save")}</button>
             </div>
           </div>
-        </div>
-      )}
+      </Sheet>
 
       <ConfirmDialog
         open={toDelete}

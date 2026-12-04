@@ -692,6 +692,11 @@ export default function AddProductPage() {
   }
 
   async function handleSave() {
+    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
+    // `false` and the same product is created twice, opening its stock twice. Checked before
+    // clearing the state: a second tap while the first request is still in flight must not
+    // return the spinner to idle.
+    if (savingRef.current) return;
     setSave({ phase: "idle" });
     if (!name.trim()) {
       setSave({ phase: "failed", message: t("copy.enterProductName") });
@@ -723,9 +728,6 @@ export default function AddProductPage() {
     }
 
 
-    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
-    // `false` and the same product is created twice, opening its stock twice.
-    if (savingRef.current) return;
     savingRef.current = true;
     setSave({ phase: "saving" });
     try {

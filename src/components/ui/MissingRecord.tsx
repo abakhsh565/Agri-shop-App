@@ -24,7 +24,9 @@ export default function MissingRecord({ title, backTo }: { title: string; backTo
   return (
     <div className="flex flex-col w-full min-h-full" style={{ background: "var(--background)" }}>
       <StatusBar />
-      <NavHeader title={title} backTo={backTo} />
+      {/* The arrow always leaves a dead route. `navigateBack` can prefer a history step that no
+          longer exists after a redirect, which is the "back does nothing" the owner reported. */}
+      <NavHeader title={title} backTo={backTo} onBack={() => navigate(backTo, { replace: true })} />
       <EmptyState
         icon={FileQuestion}
         title={t("common.recordUnavailable")}

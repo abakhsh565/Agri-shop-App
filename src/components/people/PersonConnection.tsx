@@ -207,6 +207,14 @@ export function PersonConnectionCard({ conn }: { conn: Controller }) {
   if (conn.state === null) return <Skeleton className="h-[104px] w-full" />;
   if (conn.connected) return null;
 
+  /**
+   * A customer on this screen is already both things. There is nothing to connect until a real
+   * Farmer App conversation exists on the same number — that is the only state that produces
+   * `matched`. Showing "connect to a farmer" on every manually added customer asked the owner to
+   * solve a problem that did not exist, and the picker allowed connecting an unrelated number.
+   */
+  if (conn.mode === "customer" && conn.state !== "matched") return null;
+
   const farmerSide = conn.mode === "customer";
 
   if (conn.state === "matched" && conn.other) {
@@ -518,10 +526,10 @@ export function PersonConnectionSheets({
     return row.name.toLowerCase().includes(q) || row.phone.includes(q) || (row.extra ?? "").toLowerCase().includes(q);
   });
 
-  // A farmer with no record has one action, and it is on the card: add him. There is nothing to
-  // confirm in a sheet, and the old two-choice sheet is exactly what produced the duplicate-key
-  // error. Rendering the match body with no match would ask the owner to confirm nothing.
-  if (mode === "farmer" && !conn.other) return null;
+  // No matched record means no sheet. A farmer with no customer has one action on the card: add
+  // him. A customer with no Farmer App conversation has no action at all. The old picker could
+  // link any number to any profile; connection is now only ever the same-phone match.
+  if (!conn.other) return null;
 
   const primaryClass =
     "h-12 rounded-full text-14 font-semibold w-full ds-pressable disabled:opacity-60";

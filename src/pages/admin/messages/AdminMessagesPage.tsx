@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { MessageSquare, Plus } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { MessageSquare, Plus, Trash2 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -11,6 +11,7 @@ import LogoTile from "@/components/ui/LogoTile";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Skeleton from "@/components/ui/Skeleton";
 import QrCode from "@/components/ui/QrCode";
 import { useT } from "@/lib/i18n";
@@ -21,6 +22,7 @@ import { formatTime } from "@/lib/formatters";
 import { copyText } from "@/lib/clipboard";
 import { useShopStore } from "@/stores/shopStore";
 import { useFarmerMessagesStore, type FarmerThreadRow } from "@/stores/farmerMessagesStore";
+import { useUIStore } from "@/stores/uiStore";
 import ContactPickButton from "@/components/ui/ContactPickButton";
 
 /**
@@ -50,10 +52,13 @@ export default function AdminMessagesPage() {
    */
   const backTo = returnTo ?? `${base}/more`;
   const navigate = useNavigate();
+  const [routeParams] = useSearchParams();
 
   const threads = useFarmerMessagesStore((s) => s.threads);
   const loading = useFarmerMessagesStore((s) => s.threadsLoading);
   const loadThreads = useFarmerMessagesStore((s) => s.loadThreads);
+  const deleteChat = useFarmerMessagesStore((s) => s.deleteChat);
+  const addToast = useUIStore((s) => s.addToast);
   const activeShopId = useShopStore((s) => s.activeShopId);
   const registerFarmer = useFarmerMessagesStore((s) => s.registerFarmer);
   const shopJoinCode = useFarmerMessagesStore((s) => s.shopJoinCode);
@@ -70,6 +75,9 @@ export default function AdminMessagesPage() {
   const [shopBusy, setShopBusy] = useState(false);
   const [shopError, setShopError] = useState("");
   const [shopCopied, setShopCopied] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<FarmerThreadRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const prefilled = useRef(false);
   // The already-loaded code, readable on the same tick as the tap. A state value is still false
   // for a second tap in the same task, which is exactly when a second RPC would be sent.
   const shopCodeCache = useRef<{ code: string; shop_name: string } | null>(null);
@@ -77,6 +85,16 @@ export default function AdminMessagesPage() {
   useEffect(() => {
     void loadThreads("").catch(() => undefined);
   }, [loadThreads]);
+
+  // A Message action on a customer with no Farmer App profile arrives here. The sheet opens on
+  // the same name and number, so the owner confirms one identity instead of retyping it.
+  useEffect(() => {
+    if (prefilled.current || routeParams.get("add") !== "1") return;
+    prefilled.current = true;
+    setName(routeParams.get("name") ?? "");
+    setPhone(digitsOnlyPhone(routeParams.get("phone") ?? ""));
+    setAdding(true);
+  }, [routeParams]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -183,6 +201,21 @@ export default function AdminMessagesPage() {
     }
   }
 
+  async function confirmDeleteChat() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteChat(deleteTarget.farmer_id);
+      addToast(t("messages.deleteChatDone"), "success");
+      setDeleteTarget(null);
+      await loadThreads(search);
+    } catch {
+      addToast(t("messages.deleteChatFailed"), "error");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const hasThreads = ordered.length > 0;
 
   return (
@@ -244,14 +277,27 @@ export default function AdminMessagesPage() {
                   }
                   value={row.last_message_at ? listStamp(row.last_message_at) : undefined}
                   trailing={
-                    row.unread_count > 0 ? (
-                      <span
-                        className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-10 font-semibold shrink-0"
-                        style={{ background: "var(--brand)", color: "var(--brand-fg)" }}
+                    <span className="flex items-center gap-2 shrink-0">
+                      {row.unread_count > 0 && (
+                        <span
+                          className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-10 font-semibold"
+                          style={{ background: "var(--brand)", color: "var(--brand-fg)" }}
+                        >
+                          {row.unread_count}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(row)}
+                        aria-label={t("messages.deleteChat")}
+                        title={t("messages.deleteChat")}
+                        data-testid={`farmer-delete-chat-${row.farmer_id}`}
+                        className="size-9 rounded-full grid place-items-center active:opacity-60"
+                        style={{ color: "var(--text-tertiary)" }}
                       >
-                        {row.unread_count}
-                      </span>
-                    ) : undefined
+                        <Trash2 size={16} strokeWidth={1.6} />
+                      </button>
+                    </span>
                   }
                 >
                   <button
@@ -301,6 +347,18 @@ export default function AdminMessagesPage() {
           action={{ label: t("messages.addFarmer"), onClick: () => setAdding(true) }}
         />
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={t("messages.deleteChatTitle")}
+        message={t("messages.deleteChatBody", { name: deleteTarget?.name ?? "" })}
+        confirmLabel={t("messages.deleteChat")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={() => void confirmDeleteChat()}
+        onCancel={() => setDeleteTarget(null)}
+        destructive
+        loading={deleting}
+      />
 
       <Sheet open={adding} title={t("messages.addFarmer")} onClose={() => setAdding(false)}>
         <div className="px-4 pb-6 flex flex-col gap-3">

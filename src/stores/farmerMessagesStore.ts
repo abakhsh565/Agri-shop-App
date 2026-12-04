@@ -171,6 +171,16 @@ interface FarmerMessagesState {
   /** The shop's printed farmer code, made on first look and stable afterwards. */
   shopJoinCode: () => Promise<{ code: string; shop_name: string }>;
   send: (farmerId: string, body: string, via: "app" | "whatsapp") => Promise<{ delivered_to_app: boolean }>;
+  /** Close one conversation and remove the person from the Messages list. Customer rows stay. */
+  deleteChat: (farmerId: string) => Promise<void>;
+  /** Correct a request only while the shop has not answered it yet (enforced by the RPC). */
+  updateRequest: (
+    kind: "credit" | "visit",
+    id: string,
+    input: { amount?: number | null; note?: string | null; purpose?: string | null },
+  ) => Promise<void>;
+  /** Withdraw a request only while it is still untouched (enforced by the RPC). */
+  deleteRequest: (kind: "credit" | "visit", id: string) => Promise<void>;
   /** Record a voice note: upload the bytes, then let the server write the message. */
   sendVoice: (farmerId: string, blob: Blob, mimeType: string, durationMs: number) => Promise<void>;
   /** Send a photo, with an optional caption. */
@@ -355,6 +365,34 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
       if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 500 * 2 ** attempt));
     }
     fail(lastError);
+  },
+
+  async deleteChat(farmerId) {
+    const { error } = await supabase.rpc("delete_farmer_chat", { p_farmer_id: farmerId });
+    if (error) fail(error);
+    set({
+      threads: get().threads.filter((row) => row.farmer_id !== farmerId),
+      thread: get().thread?.farmer.id === farmerId ? null : get().thread,
+    });
+  },
+
+  async updateRequest(kind, id, input) {
+    const { error } = await supabase.rpc("update_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+      p_amount: input.amount ?? null,
+      p_note: input.note ?? null,
+      p_purpose: input.purpose ?? null,
+    });
+    if (error) fail(error);
+  },
+
+  async deleteRequest(kind, id) {
+    const { error } = await supabase.rpc("delete_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+    });
+    if (error) fail(error);
   },
 
   async sendVoice(farmerId, blob, mimeType, durationMs) {

@@ -312,6 +312,9 @@ export const router = createBrowserRouter([
               { path: "customers/credit-requests", element: <CreditLimitRequestsPage /> },
               { path: "customers/reminders", element: <PaymentRemindersPage /> },
             ] },
+          // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
+          // visit request uses. The draft returns through router state so no typed answer is lost.
+          { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/payments",  element: <CustomerPaymentHistoryPage /> },
@@ -631,6 +634,14 @@ export const router = createBrowserRouter([
       { path: "approvals", element: <CoOwnerApprovalsPage /> },
       { path: "ownership-transfer", element: <CoOwnerOwnershipTransferPage /> },
       { path: "more", element: <CoOwnerMorePage /> },
+      // Messaging is a person action, not an admin-only screen: a co-owner opening a customer's
+      // record must land in the same conversation the owner sees. These routes used to exist only
+      // under /admin, so the Message action navigated to an address this shell did not have.
+      { path: "messages", element: <AdminMessagesPage /> },
+      { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
+      { path: "messages/:farmerId/visit-officer/:visitId", element: <VisitOfficerPage /> },
+      { path: "messages/:farmerId/request/:kind/:requestId", element: <FarmerRequestRedirect /> },
       { path: "settings", element: <CoOwnerSettingsPage /> },
       { element: <PermissionGuard requires="employees.view" fallback="/co-owner/dashboard" />,
         children: [
@@ -673,6 +684,9 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="customers.view" fallback="/co-owner/dashboard" />,
         children: [
           { path: "customers", element: <CustomersListPage /> },
+          // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
+          // visit request uses. The draft returns through router state so no typed answer is lost.
+          { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/reminders", element: <ReminderHistoryPage /> },
@@ -748,6 +762,7 @@ export const router = createBrowserRouter([
       { path: "sales/:saleId/return/success", element: <ReturnSuccessPage /> },
       { path: "customers", element: <CustomersListPage /> },
       { path: "customers/new", element: <AddCustomerPage /> },
+      { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
       { path: "customers/:customerId", element: <CustomerProfilePage /> },
       { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
       { path: "customers/:customerId/payments", element: <CustomerPaymentHistoryPage /> },
@@ -793,6 +808,13 @@ export const router = createBrowserRouter([
       { path: "activity", element: <ActivityLogPage /> },
       { path: "notifications", element: <EmployeeNotificationsPage /> },
       { path: "more", element: <EmployeeMorePage /> },
+      // The customer record's Message action uses this shell's own base. Without these routes the
+      // tap fell through to the catch-all redirect instead of opening the conversation.
+      { path: "messages", element: <AdminMessagesPage /> },
+      { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
+      { path: "messages/:farmerId/visit-officer/:visitId", element: <VisitOfficerPage /> },
+      { path: "messages/:farmerId/request/:kind/:requestId", element: <FarmerRequestRedirect /> },
       { path: "guide", element: <AppGuidePage /> },
       { path: "guide/:kind/:id", element: <GuideDetailPage /> },
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },

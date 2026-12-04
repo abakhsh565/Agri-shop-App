@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, MapPin, UserRound } from "lucide-react";
+import { Check, ChevronRight, MapPin, UserRound } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import LogoTile from "@/components/ui/LogoTile";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import DateField from "@/components/ui/DateField";
 import TimeField from "@/components/ui/TimeField";
-import SelectorField from "@/components/ui/SelectorField";
+
 import Skeleton from "@/components/ui/Skeleton";
 import { useT } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/formatters";
+import { useNavigate } from "react-router-dom";
+import { useShellBase } from "@/lib/useShellBase";
 import { pkToday } from "@/lib/pkDate";
 import { useFarmerMessagesStore, type AssignableOfficer } from "@/stores/farmerMessagesStore";
 import { scheduleCustomerVisit } from "@/lib/customerFarmer";
@@ -27,12 +29,22 @@ import { scheduleCustomerVisit } from "@/lib/customerFarmer";
  * disappear before the owner has read the day and the visitor back, so the sheet states the plan
  * it just made and closes only when the owner says it is right.
  */
+export interface CustomerVisitDraft {
+  officerId: string;
+  day: string;
+  clock: string;
+  note: string;
+  purpose: string;
+}
+
 export default function ScheduleVisitSheet({
   open,
   customerId,
   customerName,
   customerPhone,
   connected,
+  canConnect = false,
+  initialDraft = null,
   onClose,
   onConnect,
   onScheduled,
@@ -43,11 +55,17 @@ export default function ScheduleVisitSheet({
   customerPhone: string;
   /** A farmer profile is linked, so the visit can be sent to him as well as to the officer. */
   connected: boolean;
+  /** A same-phone Farmer App conversation exists, so Connect is a real step. */
+  canConnect?: boolean;
+  /** Answers restored after the officer screen returns to this customer. */
+  initialDraft?: CustomerVisitDraft | null;
   onClose: () => void;
   onConnect: () => void;
   onScheduled: () => void;
 }) {
   const t = useT();
+  const base = useShellBase();
+  const navigate = useNavigate();
   const [officers, setOfficers] = useState<AssignableOfficer[]>([]);
   const [loadingOfficers, setLoadingOfficers] = useState(false);
   const [officerId, setOfficerId] = useState("");
@@ -83,11 +101,11 @@ export default function ScheduleVisitSheet({
     if (!open) return;
     let active = true;
     setSubmit({ phase: "idle" });
-    setOfficerId("");
-    setDay("");
-    setClock("");
-    setPurpose("");
-    setNote("");
+    setOfficerId(initialDraft?.officerId ?? "");
+    setDay(initialDraft?.day ?? "");
+    setClock(initialDraft?.clock ?? "");
+    setPurpose(initialDraft?.purpose ?? "");
+    setNote(initialDraft?.note ?? "");
     setLoadingOfficers(true);
     useFarmerMessagesStore
       .getState()
@@ -107,7 +125,7 @@ export default function ScheduleVisitSheet({
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, initialDraft]);
 
   async function submit() {
     if (busyRef.current) return;
@@ -154,6 +172,17 @@ export default function ScheduleVisitSheet({
       // A success stays on screen; only a request that never resolved falls back to idle.
       setSubmit((current) => (current.phase === "saving" ? { phase: "idle" } : current));
     }
+  }
+
+  const selectedOfficer = officers.find((row) => row.user_id === officerId);
+
+  function chooseOfficer() {
+    navigate(`${base}/customers/${customerId}/visit-officer`, {
+      state: {
+        returnTo: `${base}/customers/${customerId}`,
+        draft: { officerId, day, clock, note, purpose },
+      },
+    });
   }
 
   return (
@@ -208,6 +237,12 @@ export default function ScheduleVisitSheet({
             </div>
           </div>
 
+          <p className="text-12 leading-relaxed mt-3" style={{ color: "var(--text-secondary)" }}>
+            {t("customerProfile.visitInformed", {
+              officer: done.officer || selectedOfficer?.name || "",
+              name: customerName,
+            })}
+          </p>
           <Button fullWidth className="mt-5" onClick={onClose} testId="visit-scheduled-done">
             {t("customerProfile.visitDone")}
           </Button>
@@ -238,14 +273,20 @@ export default function ScheduleVisitSheet({
           </div>
 
           {!connected ? (
-            <>
+            canConnect ? (
+              <>
+                <p className="text-12 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                  {t("customerProfile.visitNeedsConnection")}
+                </p>
+                <Button fullWidth onClick={onConnect} testId="visit-connect-farmer">
+                  {t("customerProfile.visitConnect")}
+                </Button>
+              </>
+            ) : (
               <p className="text-12 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                {t("customerProfile.visitNeedsConnection")}
+                {t("customerProfile.visitNoFarmer")}
               </p>
-              <Button fullWidth onClick={onConnect} testId="visit-connect-farmer">
-                {t("customerProfile.visitConnect")}
-              </Button>
-            </>
+            )
           ) : (
             <>
               <div className="flex flex-col gap-2">
@@ -255,22 +296,21 @@ export default function ScheduleVisitSheet({
                 {loadingOfficers ? (
                   <Skeleton className="h-12 w-full" />
                 ) : (
-                  <SelectorField
-                    value={officerId}
-                    options={officers.map((row) => ({
-                      value: row.user_id,
-                      label: row.name,
-                      meta: row.role,
-                    }))}
-                    placeholder={t("customerProfile.visitOfficerPlaceholder")}
-                    title={t("customerProfile.visitOfficer")}
-                    onChange={(next) => {
-                      setOfficerId(next);
-                      clearError();
-                    }}
-                    searchable
-                    showTile={false}
-                  />
+                  <button
+                    type="button"
+                    onClick={chooseOfficer}
+                    data-testid="customer-visit-officer"
+                    className="w-full h-12 rounded-[var(--radius-field)] border px-3.5 flex items-center justify-between gap-2 text-start active:opacity-70"
+                    style={{ borderColor: "var(--field-border)", background: "var(--field-bg)" }}
+                  >
+                    <span
+                      className="text-13 truncate"
+                      style={{ color: selectedOfficer ? "var(--text-primary)" : "var(--text-tertiary)" }}
+                    >
+                      {selectedOfficer?.name ?? t("customerProfile.visitOfficerPlaceholder")}
+                    </span>
+                    <ChevronRight size={16} className="rtl:rotate-180 shrink-0" style={{ color: "var(--text-tertiary)" }} />
+                  </button>
                 )}
                 {!loadingOfficers && officers.length === 0 && (
                   <p className="text-11" style={{ color: "var(--text-tertiary)" }}>
