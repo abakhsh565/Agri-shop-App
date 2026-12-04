@@ -55,19 +55,34 @@ export default function ScheduleVisitSheet({
   const [clock, setClock] = useState("");
   const [purpose, setPurpose] = useState("");
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  // The state paints the spinner; the ref is what stops a second tap in the same task from
-  // booking the same visit twice.
+  /**
+   * One lifecycle, not three flags.
+   *
+   * `idle → saving → scheduled | failed` are mutually exclusive by construction: a stale error
+   * cannot sit under a success screen, and a spinner cannot outlive the request that owns it.
+   * The ref is what stops a second tap in the same task from booking the same visit twice; the
+   * state is only what the screen paints.
+   */
+  type SubmitState =
+    | { phase: "idle" }
+    | { phase: "saving" }
+    | { phase: "failed"; message: string }
+    | { phase: "scheduled"; when: string; officer: string };
+  const [submission, setSubmit] = useState<SubmitState>({ phase: "idle" });
+  const busy = submission.phase === "saving";
+  const error = submission.phase === "failed" ? submission.message : "";
+  const done = submission.phase === "scheduled" ? submission : null;
   const busyRef = useRef(false);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState<{ when: string; officer: string } | null>(null);
+
+  /** A field edit clears a refusal; it never touches a request that is in flight. */
+  function clearError() {
+    setSubmit((current) => (current.phase === "failed" ? { phase: "idle" } : current));
+  }
 
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setDone(null);
-    setError("");
-    setBusy(false);
+    setSubmit({ phase: "idle" });
     setOfficerId("");
     setDay("");
     setClock("");
@@ -97,25 +112,24 @@ export default function ScheduleVisitSheet({
   async function submit() {
     if (busyRef.current) return;
     if (!connected) {
-      setError(t("customerProfile.visitNeedsConnection"));
+      setSubmit({ phase: "failed", message: t("customerProfile.visitNeedsConnection") });
       return;
     }
     if (!officerId) {
-      setError(t("customerProfile.visitNeedsOfficer"));
+      setSubmit({ phase: "failed", message: t("customerProfile.visitNeedsOfficer") });
       return;
     }
     if (!day || !clock) {
-      setError(t("customerProfile.visitNeedsTime"));
+      setSubmit({ phase: "failed", message: t("customerProfile.visitNeedsTime") });
       return;
     }
     const when = new Date(`${day}T${clock}`);
     if (Number.isNaN(when.getTime())) {
-      setError(t("customerProfile.visitNeedsTime"));
+      setSubmit({ phase: "failed", message: t("customerProfile.visitNeedsTime") });
       return;
     }
     busyRef.current = true;
-    setBusy(true);
-    setError("");
+    setSubmit({ phase: "saving" });
     try {
       const visit = await scheduleCustomerVisit({
         customerId,
@@ -124,16 +138,21 @@ export default function ScheduleVisitSheet({
         purpose: purpose.trim() || null,
         note: note.trim() || null,
       });
-      setDone({
+      setSubmit({
+        phase: "scheduled",
         when: formatDateTime(visit.scheduled_for),
         officer: officers.find((row) => row.user_id === officerId)?.name ?? "",
       });
       onScheduled();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("customerProfile.visitFailed"));
+      setSubmit({
+        phase: "failed",
+        message: e instanceof Error ? e.message : t("customerProfile.visitFailed"),
+      });
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      // A success stays on screen; only a request that never resolved falls back to idle.
+      setSubmit((current) => (current.phase === "saving" ? { phase: "idle" } : current));
     }
   }
 
@@ -247,7 +266,7 @@ export default function ScheduleVisitSheet({
                     title={t("customerProfile.visitOfficer")}
                     onChange={(next) => {
                       setOfficerId(next);
-                      setError("");
+                      clearError();
                     }}
                     searchable
                     showTile={false}
@@ -270,7 +289,7 @@ export default function ScheduleVisitSheet({
                     min={pkToday()}
                     onChange={(next) => {
                       setDay(next);
-                      setError("");
+                      clearError();
                     }}
                     title={t("customerProfile.visitDay")}
                     ariaLabel={t("customerProfile.visitDay")}
@@ -286,7 +305,7 @@ export default function ScheduleVisitSheet({
                     value={clock}
                     onChange={(next) => {
                       setClock(next);
-                      setError("");
+                      clearError();
                     }}
                     title={t("customerProfile.visitTime")}
                     ariaLabel={t("customerProfile.visitTime")}

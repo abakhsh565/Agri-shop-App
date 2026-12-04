@@ -56,16 +56,25 @@ export interface PersonConnectionController {
   /** Add this farmer to the customer book, or connect the customer who already has his number. */
   addAsCustomer: () => Promise<void>;
   refresh: () => Promise<void>;
-  openConnect: () => void;
-  openManage: () => void;
   customerId?: string;
   farmerId?: string;
-  /** Sheet visibility, so the page can render both sheets once and drive them from its actions. */
-  connectOpen: boolean;
-  manageOpen: boolean;
-  setConnectOpen: (open: boolean) => void;
-  setManageOpen: (open: boolean) => void;
+  /**
+   * Which sheet is open, as one value.
+   *
+   * These used to be `connectOpen` and `manageOpen`, so opening one while the other was open
+   * left two sheets mounted and two backdrops in the DOM. A single union makes the choice
+   * explicit: at most one top-level sheet exists, and the picker replaces the connect sheet
+   * rather than stacking on it.
+   */
+  sheet: PersonSheet;
+  openConnect: () => void;
+  openManage: () => void;
+  openPicker: () => void;
+  closeSheet: () => void;
 }
+
+/** The one sheet the connection UI can show at a time. */
+export type PersonSheet = "none" | "connect" | "manage" | "picker";
 
 /**
  * The connection between a customer record and a farmer app profile, as one piece of screen.
@@ -91,8 +100,7 @@ export function usePersonConnection(input: {
   const [other, setOther] = useState<PersonConnectionController["other"]>(null);
   const [farmer, setFarmer] = useState<FarmerSummary | null>(null);
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [manageOpen, setManageOpen] = useState(false);
+  const [sheet, setSheet] = useState<PersonSheet>("none");
   const [addingCustomer, setAddingCustomer] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -177,12 +185,11 @@ export function usePersonConnection(input: {
     addingCustomer,
     addAsCustomer,
     refresh,
-    openConnect: () => setConnectOpen(true),
-    openManage: () => setManageOpen(true),
-    connectOpen,
-    manageOpen,
-    setConnectOpen,
-    setManageOpen,
+    sheet,
+    openConnect: () => setSheet("connect"),
+    openManage: () => setSheet("manage"),
+    openPicker: () => setSheet("picker"),
+    closeSheet: () => setSheet("none"),
   };
 }
 
@@ -375,7 +382,6 @@ export function PersonConnectionSheets({
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   const [confirmUnlink, setConfirmUnlink] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -396,8 +402,8 @@ export function PersonConnectionSheets({
   }, []);
 
   useEffect(() => {
-    if (sheets.connectOpen || sheets.manageOpen) void loadPrefs();
-  }, [sheets.connectOpen, sheets.manageOpen, loadPrefs]);
+    if (sheets.sheet === "connect" || sheets.sheet === "manage") void loadPrefs();
+  }, [sheets.sheet, loadPrefs]);
 
   async function savePrefs(values: Record<string, boolean> = prefs) {
     try {
@@ -427,8 +433,7 @@ export function PersonConnectionSheets({
       await savePrefs();
       // Connecting an archived match revives the customer; the active-only store must see it.
       await useCustomersStore.getState().load().catch(() => undefined);
-      sheets.setConnectOpen(false);
-      setPickerOpen(false);
+      sheets.closeSheet();
       setPendingDifferent(null);
       addToast(t("link.connectedToast"), "success");
       await conn.refresh();
@@ -453,7 +458,7 @@ export function PersonConnectionSheets({
     try {
       await unlinkCustomerFarmer(target);
       setConfirmUnlink(false);
-      sheets.setManageOpen(false);
+      sheets.closeSheet();
       addToast(t("link.disconnectedToast"), "success");
       await conn.refresh();
       // Pages showing this person's other half have to let go too: the farmer's short page comes
@@ -471,7 +476,7 @@ export function PersonConnectionSheets({
   }
 
   async function openPicker() {
-    setPickerOpen(true);
+    sheets.openPicker();
     setSearch("");
     setCandidates([]);
     setLoadingCandidates(true);
@@ -502,7 +507,8 @@ export function PersonConnectionSheets({
       void connect(candidate.id);
       return;
     }
-    setPickerOpen(false);
+    // The confirmation replaces the picker; the connect sheet is what sits behind it.
+    sheets.openConnect();
     setPendingDifferent(candidate);
   }
 
@@ -530,9 +536,9 @@ export function PersonConnectionSheets({
     <>
       {/* ── Connect ─────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={sheets.connectOpen}
+        open={sheets.sheet === "connect"}
         title={t("connect.title")}
-        onClose={() => sheets.setConnectOpen(false)}
+        onClose={sheets.closeSheet}
       >
         <div className="px-4 pb-6 flex flex-col">
           {mode === "customer" && !conn.other ? (
@@ -609,7 +615,7 @@ export function PersonConnectionSheets({
                 type="button"
                 className={primaryClass}
                 style={ghostStyle}
-                onClick={() => sheets.setConnectOpen(false)}
+                onClick={sheets.closeSheet}
               >
                 {t("common.cancel")}
               </button>
@@ -635,9 +641,9 @@ export function PersonConnectionSheets({
 
       {/* ── Manage ──────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={sheets.manageOpen}
+        open={sheets.sheet === "manage"}
         title={t("connect.manageTitle")}
-        onClose={() => sheets.setManageOpen(false)}
+        onClose={sheets.closeSheet}
         centered
       >
         <div className="px-5 pb-6 flex flex-col items-center text-center">
@@ -674,7 +680,7 @@ export function PersonConnectionSheets({
               type="button"
               className={`${primaryClass} mt-2`}
               style={ghostStyle}
-              onClick={() => sheets.setManageOpen(false)}
+              onClick={sheets.closeSheet}
               data-testid="connect-manage-cancel"
             >
               {t("common.cancel")}
@@ -685,9 +691,9 @@ export function PersonConnectionSheets({
 
       {/* ── Pickers ─────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={pickerOpen}
+        open={sheets.sheet === "picker"}
         title={mode === "customer" ? t("connect.chooseFarmer") : t("connect.chooseCustomer")}
-        onClose={() => setPickerOpen(false)}
+        onClose={sheets.openConnect}
       >
         <div className="px-4 pb-6 flex flex-col gap-3">
           <input

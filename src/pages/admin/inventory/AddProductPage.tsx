@@ -162,6 +162,20 @@ interface CreatedProduct {
   unitCount: number;
 }
 
+/**
+ * The form's save lifecycle, as one value.
+ *
+ * `loading`, `error` and `created` used to be three independent pieces of state for one act. A
+ * validation refusal and the confirmation are both terminal outcomes of the same submit, so they
+ * belong in the same union: the screen cannot be saving and showing a created product at once,
+ * and a new attempt necessarily clears the previous refusal.
+ */
+type SaveState =
+  | { phase: "idle" }
+  | { phase: "saving" }
+  | { phase: "failed"; message: string }
+  | { phase: "created"; product: CreatedProduct };
+
 /** The one sheet this screen still opens. */
 
 /** A price moved: restate the markup from the prices, which stay the source of truth. */
@@ -381,10 +395,11 @@ export default function AddProductPage() {
   // One key per product being added. A retry after a lost response must not book the delivery a
   // second time — the server answers an existing key with the bill it already wrote.
   const billKeyRef = useRef(crypto.randomUUID());
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [save, setSave] = useState<SaveState>({ phase: "idle" });
+  const loading = save.phase === "saving";
+  const error = save.phase === "failed" ? save.message : "";
   /** Set only after a create: the form becomes the confirmation, with its own actions. */
-  const [created, setCreated] = useState<CreatedProduct | null>(null);
+  const created = save.phase === "created" ? save.product : null;
   const savingRef = useRef(false);
 
   /**
@@ -677,33 +692,33 @@ export default function AddProductPage() {
   }
 
   async function handleSave() {
-    setError("");
+    setSave({ phase: "idle" });
     if (!name.trim()) {
-      setError(t("copy.enterProductName"));
+      setSave({ phase: "failed", message: t("copy.enterProductName") });
       return;
     }
     if (!company.trim()) {
-      setError(t("copy.selectSupplier"));
+      setSave({ phase: "failed", message: t("copy.selectSupplier") });
       return;
     }
     if (packs.length === 0) {
-      setError(t("copy.addOneUnit"));
+      setSave({ phase: "failed", message: t("copy.addOneUnit") });
       return;
     }
     if (packs.some((p) => !(Number(p.sizeValue) > 0))) {
-      setError(t("copy.enterPackSize"));
+      setSave({ phase: "failed", message: t("copy.enterPackSize") });
       return;
     }
     if (packs.some((p) => !(Number(p.sellingPrice) > 0))) {
-      setError(t("copy.sellingPriceFor", { name: name.trim() }));
+      setSave({ phase: "failed", message: t("copy.sellingPriceFor", { name: name.trim() }) });
       return;
     }
     if (clashes.some(Boolean)) {
-      setError(t("addProduct.packSizeDuplicate"));
+      setSave({ phase: "failed", message: t("addProduct.packSizeDuplicate") });
       return;
     }
     if (billActive && paidNow.trim() !== "" && Number(paidNow) > openingTotal) {
-      setError(t("addProduct.paidTooMuch"));
+      setSave({ phase: "failed", message: t("addProduct.paidTooMuch") });
       return;
     }
 
@@ -712,7 +727,7 @@ export default function AddProductPage() {
     // `false` and the same product is created twice, opening its stock twice.
     if (savingRef.current) return;
     savingRef.current = true;
-    setLoading(true);
+    setSave({ phase: "saving" });
     try {
       const variants = packs.map((p, i) => ({
         id: p.id,
@@ -791,31 +806,37 @@ export default function AddProductPage() {
             },
           });
           await useCompaniesStore.getState().load();
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: result.purchase?.id ?? null,
-            total: result.billTotal ?? openingTotal,
-            paid: result.amountPaid ?? paidAmount,
-            payable: result.outstandingPayable ?? payableNow,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: result.purchase?.id ?? null,
+              total: result.billTotal ?? openingTotal,
+              paid: result.amountPaid ?? paidAmount,
+              payable: result.outstandingPayable ?? payableNow,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         } else {
           const result = await rpcCreateProduct(productPayload);
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: null,
-            total: 0,
-            paid: 0,
-            payable: 0,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: null,
+              total: 0,
+              paid: 0,
+              payable: 0,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         }
         await useProductsStore.getState().load();
@@ -834,10 +855,14 @@ export default function AddProductPage() {
       clearNav();
       navigate(returnTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.saveProductFailed"));
+      setSave({
+        phase: "failed",
+        message: err instanceof Error ? err.message : t("errors.saveProductFailed"),
+      });
     } finally {
       savingRef.current = false;
-      setLoading(false);
+      // A created product stays on screen; only a request that never resolved returns to idle.
+      setSave((current) => (current.phase === "saving" ? { phase: "idle" } : current));
     }
   }
 
@@ -1028,8 +1053,7 @@ export default function AddProductPage() {
    * answer as a replay of this one.
    */
   function addAnotherProduct() {
-    setCreated(null);
-    setError("");
+    setSave({ phase: "idle" });
     setName("");
     setBarcode("");
     setImageUrl(null);
