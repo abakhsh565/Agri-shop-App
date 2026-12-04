@@ -20,7 +20,7 @@ import { useShellBase } from "@/lib/useShellBase";
 import { useProductsStore } from "@/stores/productsStore";
 import { useSalesStore } from "@/stores/salesStore";
 import { fetchPurchases } from "@/lib/db";
-import { useInventoryMovements, type MovementType } from "@/lib/inventoryMovements";
+import { useProductMovements, type MovementType } from "@/lib/inventoryMovements";
 import { signedQty, unitWord } from "@/lib/inventoryView";
 import { formatCurrency, formatSmartDateTime } from "@/lib/formatters";
 import { useCurrentTime } from "@/lib/useCurrentTime";
@@ -64,7 +64,7 @@ export default function ProductMovementHistoryPage() {
   const productsReady = useProductsStore((s) => s.ready);
   const product = useProductsStore((s) => s.products.find((p) => p.id === productId));
   const sales = useSalesStore((s) => s.sales);
-  const { movements, ready } = useInventoryMovements(productId);
+  const { movements, ready, hasMore, loadingMore, loadMore } = useProductMovements(productId);
   const [purchasesById, setPurchasesById] = useState<Record<string, Purchase>>({});
 
   useEffect(() => {
@@ -153,7 +153,7 @@ export default function ProductMovementHistoryPage() {
               {t("moves.productHistoryHint")}
             </p>
             <p className="text-11 mt-1" style={{ color: "var(--text-tertiary)" }}>
-              {t("moves.entryCount", { count: String(movements.length) })}
+              {t(hasMore ? "moves.entryCountMore" : "moves.entryCount", { count: String(movements.length) })}
               {lastActivity ? ` · ${lastActivity}` : ""}
             </p>
           </div>
@@ -239,6 +239,24 @@ export default function ProductMovementHistoryPage() {
               );
             })}
           </ListCard>
+          {hasMore && (
+            <div className="px-4 mt-3">
+              <button
+                type="button"
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                className="w-full h-11 rounded-[var(--radius-card)] text-13 font-semibold disabled:opacity-60"
+                style={{
+                  background: "var(--surface)",
+                  border: "1px solid var(--border-light)",
+                  color: "var(--text-primary)",
+                }}
+                data-testid="product-movements-load-older"
+              >
+                {loadingMore ? t("common.loading") : t("moves.loadOlder")}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,11 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useScopedRows } from "@/lib/scopedRead";
+import {
+  captureDataContext,
+  isDataContextCurrent,
+  whenDataContextConfirmed,
+} from "@/lib/localCache";
 
 /**
  * The stock ledger, as the database keeps it.
@@ -49,6 +55,26 @@ interface MovementRow {
   created_at: string;
 }
 
+function mapMovement(r: MovementRow): InventoryMovement {
+  return {
+    id: r.id,
+    variantId: r.variant_id ?? "",
+    productId: r.product_id ?? "",
+    type: r.movement_type,
+    qtyBefore: Number(r.qty_before ?? 0),
+    qtyChange: Number(r.qty_change ?? 0),
+    qtyAfter: Number(r.qty_after ?? 0),
+    referenceType: r.reference_type ?? "",
+    referenceId: r.reference_id ?? "",
+    unitCost: r.unit_cost == null ? null : Number(r.unit_cost),
+    notes: r.notes ?? "",
+    createdAt: r.created_at,
+  };
+}
+
+const MOVEMENT_COLUMNS =
+  "id, variant_id, product_id, movement_type, qty_before, qty_change, qty_after, reference_type, reference_id, unit_cost, notes, created_at";
+
 /**
  * Newest first, capped at the most recent 200 movements — the same window the other ledgers use.
  *
@@ -73,20 +99,130 @@ export function useInventoryMovements(productId?: string): {
     if (productId) query = query.eq("product_id", productId);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    return (data as MovementRow[] ?? []).map((r) => ({
-      id: r.id,
-      variantId: r.variant_id ?? "",
-      productId: r.product_id ?? "",
-      type: r.movement_type,
-      qtyBefore: Number(r.qty_before ?? 0),
-      qtyChange: Number(r.qty_change ?? 0),
-      qtyAfter: Number(r.qty_after ?? 0),
-      referenceType: r.reference_type ?? "",
-      referenceId: r.reference_id ?? "",
-      unitCost: r.unit_cost == null ? null : Number(r.unit_cost),
-      notes: r.notes ?? "",
-      createdAt: r.created_at,
-    }));
+    return (data as MovementRow[] ?? []).map(mapMovement);
   }, productId ?? null);
   return { movements: rows, ready, refresh };
+}
+
+/** How many rows one page of a product's ledger holds. */
+export const PRODUCT_MOVEMENTS_PAGE_SIZE = 100;
+
+/**
+ * One product's complete ledger, read a page at a time.
+ *
+ * The shop-wide screen can stop at the newest two hundred rows because it is a recent-activity
+ * feed. A product's own history is a ledger: a busy shop can move one product more than two
+ * hundred times a month, and the entries that explain today's quantity are then the ones a fixed
+ * window drops. This read asks the database for that product's rows (`eq`, not a filter over a
+ * global window), carries a stable `(created_at, id)` order across pages, and appends one page at
+ * a time as the reader asks for older entries.
+ */
+export function useProductMovements(productId?: string): {
+  movements: InventoryMovement[];
+  ready: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
+  refresh: () => void;
+} {
+  const pageSize = PRODUCT_MOVEMENTS_PAGE_SIZE;
+  const [movements, setMovements] = useState<InventoryMovement[]>([]);
+  const [ready, setReady] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const subject = useRef(productId);
+  const liveProduct = useRef(productId);
+  liveProduct.current = productId;
+  const mounted = useRef(true);
+
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
+
+  const readPage = useCallback(async (from: number) => {
+    if (!productId) return { rows: [] as InventoryMovement[], more: false };
+    const { data, error } = await supabase
+      .from("inventory_movements")
+      .select(MOVEMENT_COLUMNS)
+      .eq("product_id", productId)
+      // The id tiebreak keeps the boundary between pages stable when two movements share a
+      // timestamp (a sale and its return can be written in the same transaction).
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      // One extra row is the cheapest exact answer to "is there another page?".
+      .range(from, from + pageSize);
+    if (error) throw new Error(error.message);
+    const rows = (data as MovementRow[] ?? []).map(mapMovement);
+    return { rows: rows.slice(0, pageSize), more: rows.length > pageSize };
+  }, [productId, pageSize]);
+
+  useEffect(() => {
+    let active = true;
+    if (subject.current !== productId) {
+      subject.current = productId;
+      setMovements([]);
+      setHasMore(false);
+      setReady(false);
+    }
+    if (!productId) {
+      setMovements([]);
+      setHasMore(false);
+      setReady(true);
+      return () => {
+        active = false;
+      };
+    }
+    (async () => {
+      if (!isDataContextCurrent(captureDataContext()) && !(await whenDataContextConfirmed())) {
+        if (active) setReady(true);
+        return;
+      }
+      const context = captureDataContext();
+      try {
+        const page = await readPage(0);
+        if (!active) return;
+        if (!isDataContextCurrent(context)) {
+          if (attempt < 3) setAttempt((n) => n + 1);
+          else setReady(true);
+          return;
+        }
+        setMovements(page.rows);
+        setHasMore(page.more);
+        setReady(true);
+      } catch {
+        if (active) setReady(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [attempt, productId, readPage]);
+
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+
+  const loadMore = useCallback(async () => {
+    if (!productId || loadingMore || !hasMore) return;
+    const requestedFor = productId;
+    setLoadingMore(true);
+    try {
+      if (!isDataContextCurrent(captureDataContext())) return;
+      const context = captureDataContext();
+      const page = await readPage(movements.length);
+      if (!mounted.current || liveProduct.current !== requestedFor) return;
+      if (!isDataContextCurrent(context)) return;
+      setMovements((current) => {
+        if (liveProduct.current !== requestedFor) return current;
+        const seen = new Set(current.map((movement) => movement.id));
+        return [...current, ...page.rows.filter((movement) => !seen.has(movement.id))];
+      });
+      setHasMore(page.more);
+    } catch {
+      // The page already on screen stays; the reader can ask again.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [productId, loadingMore, hasMore, movements.length, readPage]);
+
+  return { movements, ready, hasMore, loadingMore, loadMore, refresh };
 }
