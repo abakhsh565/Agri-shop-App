@@ -76,21 +76,101 @@ export function translateNotification(
   kind: string, title: string, body: string | null,
   t: TranslateFn,
 ): { title: string; body: string | null } {
-  const amt = (s: string) => s.replace(/Rs\.\s*/g, '').replace(/,/g, '').trim();
+  const amt = (s: string) => s.replace(/Rs\.?\s*/gi, '').trim();
+  // Stored notification text is English. The reader may have changed language after the row was
+  // written, so every kind the app writes has to be rebuilt in the language on screen now — a row
+  // that falls through to `default` is the bug that made Urdu still read English.
+  const statusLabel = (raw: string) =>
+    /credit|unpaid|due/i.test(raw) ? t('notif.statusCredit') : t('notif.statusPaid');
+  const actorName = (raw: string) => (/^you$/i.test(raw.trim()) ? t('notif.you') : raw.trim());
+  const saleLine = (raw: string | null | undefined) => {
+    const line = raw?.match(/^(.*?)\s*·\s*Rs\.?\s*([\d,.]+)\s*·\s*(Paid|Credit|Unpaid)\s*$/i);
+    if (!line) return null;
+    return t('notif.saleLine', {
+      customer: line[1].trim(),
+      amount: line[2],
+      status: statusLabel(line[3]),
+    });
+  };
   switch (kind) {
     case 'sale': {
-      const num = title.replace(/^New sale\s*/i, '').replace(/^Sale voided\s*/i, '').trim();
       if (/voided/i.test(title)) {
+        const num = title.replace(/^Sale voided\s*/i, '').trim();
         const a = amt(body?.split('voided')?.[1] ?? '');
         const actor = body?.split('voided')?.[0]?.trim() ?? '';
         return { title: t('notif.saleVoided', { number: num }), body: t('notif.voidedBody', { actor, amount: a }) };
       }
-      // Two writers exist: the old one wrote "<actor> sold to <customer> Rs. <amount>" and needs
-      // the word order changed for some languages; the current one writes a complete sentence of
-      // its own. Parsing the second shape as if it were the first produced rows reading
-      // "QA Customer B — sold by You sold to Rs." — the words were rearranged and the amount was
-      // lost. A body that is not the old shape is already readable and is passed through.
-      if (!body || !/sold to/i.test(body)) return { title, body };
+      // The app writes "New sale: Rs. 500 (Paid)" + "<customer> — sold by <actor>". The SQL
+      // fan-out writes "<actor> made a sale" + "<customer> · Rs 500 · Paid". Both are handled
+      // here so the newest rows localize too, not just the older "<actor> sold to ..." shape.
+      const newSale = title.match(/^New sale:\s*Rs\.?\s*([\d,.]+)\s*\((Paid|Credit|Unpaid)\)\s*$/i);
+      if (newSale) {
+        const soldBy = body?.match(/^(.*?)\s+—\s+sold by\s+(.*)$/i);
+        return {
+          title: t('notif.saleAmount', {
+            amount: newSale[1],
+            status: statusLabel(newSale[2]),
+          }),
+          body: saleLine(body) ?? (soldBy
+            ? t('notif.saleBodyNew', {
+                customer: soldBy[1].trim(),
+                actor: actorName(soldBy[2]),
+              })
+            : body),
+        };
+      }
+      const made = title.match(/^(.*?)\s+made a sale\s*$/i);
+      if (made) {
+        const reference = body?.match(/^Sale\s+(\S+)\s*·\s*Rs\.?\s*([\d,.]+)\s*$/i);
+        return {
+          title: t('notif.saleMadeBy', { actor: actorName(made[1]) }),
+          body: saleLine(body) ?? (reference
+            ? t('notif.saleLineNoStatus', { number: reference[1], amount: reference[2] })
+            : body),
+        };
+      }
+      const branchSale = title.match(/^(.*?)\s+—\s+sale recorded\s*$/i);
+      if (branchSale) {
+        // Before 0368 the customer's receipt was also written to the staff feed. Those rows are
+        // history and are still on the screen, so the sentence has to be rebuilt here rather than
+        // left as the one English paragraph in an otherwise Urdu list.
+        const receipt = body?.match(
+          /^Assalam-o-Alaikum\s+(.*?)\.\s+You bought\s+(.*?)\s+at\s+(.*?)\.\s+Total\s+Rs\.?\s*([\d,.]+);\s*(.*?)\.(?:\s+Balance with\s+(.*?):\s*Rs\.?\s*([\d,.]+)\.)?\s*Thank you\.?$/i,
+        );
+        if (!receipt) {
+          return {
+            title: t('notif.branchSaleRecorded', { branch: branchSale[1].trim() }),
+            body,
+          };
+        }
+        const [, name, items, branch, amount, money, , balanceAmount] = receipt;
+        const partly = money.match(/^paid\s+Rs\.?\s*([\d,.]+);\s*Rs\.?\s*([\d,.]+)\s+on the account$/i);
+        const status = /^paid in full$/i.test(money.trim())
+          ? t('notif.paidInFull')
+          : partly
+            ? t('notif.partlyOnAccount', { paid: partly[1], due: partly[2] })
+            : money.trim();
+        return {
+          title: t('notif.branchSaleRecorded', { branch: branchSale[1].trim() }),
+          body: t(
+            balanceAmount ? 'notif.branchSaleBody' : 'notif.branchSaleBodyNoBalance',
+            {
+              name: name.trim(),
+              items: items.trim(),
+              branch: branch.trim(),
+              amount,
+              status,
+              ...(balanceAmount ? { balance: balanceAmount } : {}),
+            },
+          ),
+        };
+      }
+      const num = title.replace(/^New sale\s*:?\s*/i, '').trim();
+      // Two older writers exist: one wrote "<actor> sold to <customer> Rs. <amount>" and needs the
+      // word order changed; the other wrote a complete sentence already and is passed through.
+      if (!body || !/sold to/i.test(body)) {
+        return { title: t('notif.newSale', { number: num }), body };
+      }
       const parts = body.split('sold to');
       const actor = parts[0]?.trim() ?? '';
       const rest = parts[1]?.trim() ?? '';
@@ -106,16 +186,41 @@ export function translateNotification(
     }
     case 'stock_adjust': {
       const product = title.replace(/^Stock adjusted:\s*/i, '').trim();
-      return { title: t('notif.stockAdjusted', { product }), body: t('notif.stockAdjBody', { product, type: '', change: '', after: '' }) };
+      const numbers = body?.match(/^(.+?)\s+([\d,.]+)\s*(?:→|to)\s*([\d,.]+)/i);
+      // The stored body names the pack before the two numbers ("add: 60 to 65" or
+      // "QA Product B add 60 → 65"). Keep that pack name; dropping it turns two variants of the
+      // same product into identical-looking rows.
+      const pack = numbers && product
+        ? numbers[1].replace(product, '').replace(/^[\s:·-]+/, '').trim()
+        : '';
+      return {
+        title: t('notif.stockAdjusted', { product }),
+        body: numbers
+          ? t('notif.stockAdjBody', {
+              product,
+              variant: pack ? ` · ${pack}` : '',
+              change: numbers[2],
+              after: numbers[3],
+            })
+          : body,
+      };
     }
     case 'payment': {
       const a = amt(title.replace(/^Payment received:\s*/i, ''));
-      const customer = body?.split('paid')?.[0]?.trim() ?? '';
-      return { title: t('notif.paymentReceived', { amount: a }), body: t('notif.paymentBody', { customer, amount: a }) };
+      const recordedBy = body?.match(/\s*—\s*recorded by\s+(.+)$/i);
+      const paid = body?.replace(/\s*—\s*recorded by.*$/i, '') ?? '';
+      const customer = paid.split('paid')?.[0]?.trim() ?? '';
+      return {
+        title: t('notif.paymentReceived', { amount: a }),
+        body: body
+          ? t('notif.paymentBody', { customer, amount: a }) +
+            (recordedBy ? ` · ${t('notif.recordedBy', { actor: actorName(recordedBy[1]) })}` : '')
+          : body,
+      };
     }
     case 'return': {
       const customer = title.replace(/^Return from\s*/i, '').trim();
-      const a = amt(body ?? '');
+      const a = amt((body ?? '').split(/\brefund\b/i)[0] ?? '');
       return { title: t('notif.returnFrom', { customer }), body: t('notif.returnBody', { amount: a }) };
     }
     case 'low_stock': {
@@ -123,9 +228,83 @@ export function translateNotification(
       if (/out of stock/i.test(title)) {
         return { title: t('notif.outOfStock', { product }), body: t('notif.outOfStockBody', { product }) };
       }
-      const count = body?.match(/(\d+)\s*units/)?.[1] ?? '';
-      const threshold = body?.match(/threshold:\s*(\d+)/)?.[1] ?? '';
+      // The current writer says "<product> has 3 left (warns at 5)"; older rows said "3 units" and
+      // "threshold: 5". Both shapes have to fill the Urdu sentence.
+      const count = body?.match(/(\d+)\s*(?:units|left)/i)?.[1] ?? '';
+      const threshold = body?.match(/(?:threshold:|warns at)\s*(\d+)/i)?.[1] ?? '';
       return { title: t('notif.lowStock', { product }), body: t('notif.lowStockBody', { product, count, threshold }) };
+    }
+    case 'employee_access_request':
+      return { title: t('notif.accessRequest'), body: t('notif.accessRequestBody') };
+    case 'visit_assigned': {
+      const name = title.replace(/^Visit scheduled:\s*/i, '').trim();
+      return { title: t('notif.visitScheduledFor', { name }), body };
+    }
+    case 'visit_status': {
+      const visit = title.match(/^(.*?)\s+—\s+visit\s+(started|completed|cancelled|updated)\s*$/i);
+      if (!visit) return { title, body };
+      const statusKey: Record<string, string> = {
+        started: 'notif.visitStarted',
+        completed: 'notif.visitCompleted',
+        cancelled: 'notif.visitCancelled',
+        updated: 'notif.visitUpdated',
+      };
+      const status = t(statusKey[visit[2].toLowerCase()]);
+      return {
+        title: t('notif.visitStatusTitle', { name: visit[1].trim(), status }),
+        body: body?.replace(/visit\s+(started|completed|cancelled|updated)/i, status) ?? body,
+      };
+    }
+    case 'farmer_credit': {
+      const name = title.replace(/^Credit request from\s*/i, '').trim();
+      return { title: t('notif.creditRequestFrom', { name }), body };
+    }
+    case 'farmer_accepted': {
+      const name = title.replace(/\s+accepted your offer\s*$/i, '').trim();
+      return { title: t('notif.acceptedOffer', { name }), body };
+    }
+    case 'farmer_declined': {
+      const name = title.replace(/\s+declined your offer\s*$/i, '').trim();
+      return { title: t('notif.declinedOffer', { name }), body };
+    }
+    case 'farmer_joined': {
+      const name = title.replace(/\s+joined your shop\s*$/i, '').trim();
+      return { title: t('notif.joinedShop', { name }), body };
+    }
+    case 'farmer_message': {
+      const name = title.replace(/^New message from\s*/i, '').trim();
+      return { title: t('notif.newMessageFrom', { name }), body };
+    }
+    case 'farmer_visit': {
+      const name = title.replace(/\s+asked for a field visit\s*$/i, '').trim();
+      return { title: t('notif.visitRequested', { name }), body };
+    }
+    case 'payment_reminder': {
+      const reminder = title.replace(/^Payment reminder:\s*/i, '').trim();
+      return { title: t('notif.paymentReminder', { title: reminder }), body };
+    }
+    case 'invoice': {
+      const number = title.replace(/^Bill\s*/i, '').trim();
+      return {
+        title: t('notif.bill', { number }),
+        body: body?.replace(/·\s*due\s+/i, `· ${t('notif.dueOn')} `) ?? body,
+      };
+    }
+    case 'scheduled_money': {
+      const scheduled = title.match(/^Scheduled\s+(income|expense|drawing)\s+recorded:\s*Rs\.?\s*([\d,.]+)\s*$/i);
+      if (!scheduled) return { title, body };
+      const kindKey: Record<string, string> = {
+        income: 'notif.kindIncome',
+        expense: 'notif.kindExpense',
+        drawing: 'notif.kindDrawing',
+      };
+      return {
+        title: t('notif.scheduledMoney', {
+          kind: t(kindKey[scheduled[1].toLowerCase()]),
+          amount: scheduled[2],
+        }),
+        body,
+      };
     }
     default:
       return { title, body };

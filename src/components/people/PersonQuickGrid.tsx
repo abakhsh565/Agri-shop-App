@@ -28,18 +28,19 @@ export default function PersonQuickGrid({ actions }: { actions: PersonQuickActio
           type="button"
           onClick={action.onClick}
           data-testid={action.testId}
-          className="flex-1 min-w-0 flex flex-col items-center gap-1.5 py-2.5 rounded-[var(--radius-tile)] ds-pressable"
-
+          className="flex-1 min-w-0 flex flex-col items-center gap-2 py-1 rounded-[var(--radius-tile)] ds-pressable"
         >
+          {/* 64px is the owner's floor for the four person actions: a thumb-width target that
+              reads as the toolbar it is, not as four links under the hero. */}
           <span
-            className="flex size-9 items-center justify-center rounded-[12px]"
+            className="flex size-16 items-center justify-center rounded-[18px]"
             style={
               action.emphasis
                 ? { background: "var(--brand-tint)", color: "var(--brand-dark)" }
                 : { background: "var(--surface-2)", color: "var(--text-primary)" }
             }
           >
-            <action.icon size={17} strokeWidth={1.6} />
+            <action.icon size={24} strokeWidth={1.6} />
           </span>
           <span
             className="text-10 font-medium text-center px-1 leading-tight"

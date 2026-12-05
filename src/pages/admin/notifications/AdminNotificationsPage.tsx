@@ -16,56 +16,13 @@ import { branchIdentity, branchKind, branchNameOnly } from "@/lib/branchKind";
 import { formatSmartDateTime, translateNotification } from "@/lib/formatters";
 import { pkDate, pkDateFromISO, pkToday, pkYesterday } from "@/lib/pkDate";
 import { useShellBase } from "@/lib/useShellBase";
+import { notificationRoute } from "@/lib/notificationRoute";
 import { useReturnTo } from "@/lib/useReturnTo";
 import {
   Bell, ShoppingCart, CreditCard, RotateCcw, Package,
   AlertTriangle, Users, Truck, Info, MessageSquare, Wallet, MapPin, UserPlus,
-  Send, ChevronRight, Settings,
+  Send, ChevronRight, Settings, CalendarClock,
 } from "lucide-react";
-
-/** Map notification kind + entity_id → the correct route in the active shell. */
-function notificationRoute(n: AppNotification, base: "/admin" | "/employee" | "/co-owner"): string | null {
-  const team = base === "/co-owner" ? `${base}/team` : `${base}/employees`;
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return `${base}/sales/${n.entity_id}`;
-      case "return": return `${base}/sales/${n.entity_id}`;
-      case "purchase": return `${base}/purchases/${n.entity_id}`;
-      case "employee": return `${team}/${n.entity_id}`;
-      // Both name a product, so both open it. A stock adjustment that landed on the catalogue
-      // list made the person find the same product again to see what the row was about.
-      case "low_stock":
-      case "stock_adjust": return `${base}/products/${n.entity_id}`;
-      case "payment": return base === "/co-owner" ? `${base}/customers` : `${base}/payments`;
-      // A farmer's ask is answered in the conversation it came from, never on a list of asks:
-      // that is where the offer, the visit and the reply buttons already live.
-      case "farmer_message":
-      case "farmer_credit":
-      case "farmer_visit":
-      case "farmer_accepted":
-      case "farmer_declined":
-      case "farmer_joined":
-        return `${base}/messages/${n.entity_id}`;
-      default: return null;
-    }
-  }
-  switch (n.kind) {
-    case "sale": return `${base}/sales`;
-    case "return": return `${base}/sales`;
-    case "payment": return base === "/co-owner" ? `${base}/customers` : `${base}/payments`;
-    case "purchase": return `${base}/purchases`;
-    case "low_stock": case "stock_adjust": return `${base}/products`;
-    case "employee": return team;
-    // Alerts that name a book rather than a record still have to land on the screen that acts
-    // on them. Without these a reminder row was a dead tap that only marked itself read.
-    case "payment_reminder": return `${base}/alerts/reminders`;
-    case "credit_request": return `${base}/customers/credit-requests`;
-    case "farmer_message": case "farmer_credit": case "farmer_visit":
-    case "farmer_accepted": case "farmer_declined": case "farmer_joined":
-      return `${base}/messages`;
-    default: return null;
-  }
-}
 
 const KIND_ICON: Record<string, any> = {
   sale: ShoppingCart,
@@ -85,6 +42,9 @@ const KIND_ICON: Record<string, any> = {
   farmer_joined: UserPlus,
   farmer_accepted: MessageSquare,
   farmer_declined: MessageSquare,
+  // A visit assigned to a person, and a visit somebody moved.
+  visit_assigned: CalendarClock,
+  visit_status: CalendarClock,
 };
 
 /** Group notifications by time period */

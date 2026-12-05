@@ -36,8 +36,9 @@ const PIN = '4321';
 const OWNER_PHONE = '03001234567';    // Shop Owner  -> 923001234567 (owner membership)
 // The Sales Employee fixture (role template "Sales Employee"). Its id is read from the database
 // in beforeAll rather than pinned to one seeding's uuid: the QA seed recreates this user, and a
-// stale id made every deep link land on the employee page's "not found" state.
-const QA_EMPLOYEE_PHONE = '923001122334';
+// stale id made every deep link land on the employee page's "not found" state. 923001122334 is a
+// legacy account nothing reseeds; the declared employee fixture is 923008888888.
+const QA_EMPLOYEE_PHONE = '923008888888';
 let QA_EMPLOYEE_ID = '';
 
 const NEW_NAME = 'UX Check Employee';

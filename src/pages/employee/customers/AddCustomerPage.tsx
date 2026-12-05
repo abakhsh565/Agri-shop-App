@@ -27,6 +27,12 @@ function normalizePhone(p: string): string {
   return p.replace(/[\s\-()]/g, "").replace(/^\+?92/, "0");
 }
 
+/** `03001234567`, `+923001234567` and `923001234567` are one number. */
+function phoneKey(raw: string): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  return digits.replace(/^(?:0092|92)/, "");
+}
+
 function isValidPakistaniPhone(raw: string): boolean {
   // Accepts: 03001234567, 923001234567, +923001234567
   return /^(0\d{10}|92\d{10}|\+92\d{10})$/.test(raw);
@@ -43,6 +49,7 @@ export default function AddCustomerPage() {
   const { user } = useAuthStore();
   const customers = useCustomersStore((s) => s.customers);
   const createCustomer = useCustomersStore((s) => s.createCustomer);
+  const loadCustomers = useCustomersStore((s) => s.load);
   const canSetCreditLimit = hasPermission("customers.credit_limit");
 
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -85,8 +92,7 @@ export default function AddCustomerPage() {
         errs.phone = t("inline.enter_a_valid_phone_number_e_g_03001234567_o");
       } else {
         const existing = customers.find((c) => {
-          const cp = normalizePhone(c.phone);
-          return cp === raw && !c.isArchived;
+          return phoneKey(c.phone) === phoneKey(raw) && !c.isArchived;
         });
         if (existing) {
           // The same sentence already exists for this case; a second wording here
@@ -113,6 +119,19 @@ export default function AddCustomerPage() {
         createdBy: user?.id,
         place,
       });
+      // The number already belongs to this shop's customer book. Open that record; never write a
+      // second person over an existing one, and never add the new form's photo or reminders to it.
+      if (newCustomer.wasExisting) {
+        addToast(
+          t("addCustomer.existingOpened", { name: newCustomer.name ?? name }),
+          "success",
+        );
+        clearNav();
+        navigate(withCreatedId(returnTo, `${base}/customers`, "customerId", newCustomer.id), {
+          replace: true,
+        });
+        return;
+      }
       // Persist image if uploaded
       if (imageUrl && newCustomer.id) {
         const { updateCustomerImage } = useCustomersStore.getState();
@@ -140,8 +159,25 @@ export default function AddCustomerPage() {
         { replace: true },
       );
     } catch (e: any) {
-      const msg = e?.message || e?.error?.message || (typeof e === 'string' ? e : String(e));
-      setErrors({ phone: msg });
+      // A unique-key refusal is not something the person adding a customer can act on. Re-read the
+      // book and point at the record that owns the number; every other failure gets one plain line.
+      const msg = String(e?.message || e?.error?.message || e || "");
+      if (/duplicate|unique|phone/i.test(msg)) {
+        await loadCustomers().catch(() => undefined);
+        const existing = useCustomersStore
+          .getState()
+          .customers.find((c) => phoneKey(c.phone) === phoneKey(phone) && !c.isArchived);
+        if (existing) {
+          setErrors({
+            phone: t("customerProfile.phoneAlreadyRegistered", { name: existing.name }),
+          });
+          setExistingCustomerId(existing.id);
+        } else {
+          setErrors({ phone: t("addCustomer.phoneConflictRetry") });
+        }
+      } else {
+        setErrors({ phone: t("addCustomer.saveFailed") });
+      }
     } finally {
       setLoading(false);
     }

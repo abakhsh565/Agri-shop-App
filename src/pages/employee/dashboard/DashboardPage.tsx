@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import Photo from "@/components/ui/Photo";
-import { useNotificationStore, type AppNotification } from "@/stores/notificationStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { notificationRoute } from "@/lib/notificationRoute";
 import { useSalesStore } from "@/stores/salesStore";
 import { useShopStore } from "@/stores/shopStore";
 import PullToRefresh from "@/components/ui/PullToRefresh";
@@ -31,25 +32,6 @@ function initBgColor(name: string | null | undefined) {
   return colors[hash % colors.length];
 }
 
-/** Employee notifications — always go to specific detail when entity_id exists */
-function employeeNotifRoute(n: AppNotification): string | null {
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return "/employee/sales/" + n.entity_id;
-      case "return": return "/employee/sales/" + n.entity_id;
-      case "payment": return "/employee/sales"; // payment links to sales list
-      case "low_stock": return "/employee/products"; // general alert
-      case "stock_adjust": return "/employee/products"; // general alert
-      default: return null;
-    }
-  }
-  // No entity_id → list page
-  switch (n.kind) {
-    case "sale": case "return": case "payment": return "/employee/sales";
-    case "low_stock": case "stock_adjust": return "/employee/products";
-    default: return null;
-  }
-}
 
 /** The five windows the owner's Home offers, named the same way here. */
 type SalesPeriod = "all" | "today" | "yesterday" | "this_week" | "this_month";
@@ -234,7 +216,15 @@ export default function DashboardPage() {
                   return (
                     <button
                       key={n.id}
-                      onClick={() => { markOneRead(n.id); setShowNotifs(false); }}
+                      onClick={() => {
+                        // The employee's bell used to close without going anywhere, and its two
+                        // stock kinds pointed at the catalogue. One shared resolver now opens
+                        // the product, sale or visit the row is about.
+                        const route = notificationRoute(n, "/employee");
+                        markOneRead(n.id);
+                        setShowNotifs(false);
+                        if (route) navigate(route);
+                      }}
                       className="w-full text-start px-4 py-3 active:bg-black/5 transition-colors"
                       style={{ borderBottom: "1px solid var(--divider)", opacity: n.read ? 0.72 : 1 }}
                     >

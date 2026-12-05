@@ -68,7 +68,7 @@ signed-in session for its own features.
 | `farmer_api_thread` | `p_token`, `p_shop_id` (null = his only shop) | The conversation: `messages` (last 200), open credit asks with `request_lines`, visit asks, the branch's public profile (`shop`), and `realtime_topic`. Marks the branch as read. |
 | `farmer_api_send_message` | `p_token`, `p_body`, `p_shop_id`, **`p_client_id`** | Writes one chat message **and** notifies the shop in the same transaction. Returns `{ id, duplicate }`. A repeated `p_client_id` returns the first row with `duplicate: true` and writes nothing. `p_body` is 1–2000 characters. |
 | `farmer_api_send_attachment` | `p_token`, `p_kind` (`voice`/`image`), `p_storage_path`, `p_mime_type`, `p_size_bytes`, `p_duration_ms`, `p_body`, `p_shop_id` | Records a message for a file already uploaded through `farmer-media`. **Has no `p_client_id` yet** — a retried attachment is still a second message (see *Known gap* below). |
-| `farmer_api_create_credit_request` | `p_token`, `p_amount`, `p_note`, `p_shop_id`, `p_branch_id`, `p_lines` | A credit or products ask. Since `0371`, `p_lines` is the product list `[{name, qty, unit, price}]`; when it is present the note is optional and the thread shows a "Products request". Appears in the shop's thread as one event, not a message beside a request. |
+| `farmer_api_create_credit_request` | `p_token`, `p_amount`, `p_note`, `p_shop_id`, `p_branch_id`, `p_lines`, `p_payment_type`, `p_pay_now`, `p_delivery_option` | The order. Since `0371`, `p_lines` is the product list `[{name, qty, unit, price}]`; when it is present the note is optional and the thread shows a "Products request". Since `0373` it also carries how the farmer will pay (`full` or `credit`), what he pays at the counter (`p_pay_now`, defaulting to the whole total on `full` and to zero on `credit`), and the delivery he picked (e.g. `Standard`). The dealer sees those three plus the products and answers with **one tap — accept or reject**; there is no offer to wait for. |
 | `farmer_api_request_visit` | `p_token`, `p_purpose`, `p_window`, `p_shop_id`, `p_branch_id` | A field-visit ask. |
 | `farmer_api_answer_offer` | `p_token`, `p_request_id`, `p_accept`, `p_note` | Accept or decline the shop's offer. The owner is told immediately. |
 | `farmer_api_report_credit_score` | `p_token`, `p_score` | Stores the farmer's credit score, **0–900** since `0371`. Null until reported. |
@@ -77,6 +77,17 @@ signed-in session for its own features.
 | `farmer_api_contact_shop` | `p_token`, `p_shop_id` | Opens the conversation with one branch the farmer discovered — **no shop code** (`0338`). Needs the credential and a branch that opted into the marketplace; creates at most one link and one "Started a conversation from the marketplace." line per branch, and answers `is_new_link: false` when it already existed. It never rotates a credential and never creates a second link. The shop code stays as an optional way in, never the only one. |
 | `farmer_api_shops` | `p_token` | The dealers he can see: every shop that opted into the marketplace, plus every shop he is already linked to (`is_linked`). Public profile only — name, city, address, phone, WhatsApp, type, logo, coordinates rounded to ~11 m, owner display name, `is_verified`. No staff code, email or documents. |
 | `farmer_api_products` | `p_token`, `p_shop_id` (null = his own shop), `p_search`, `p_limit` (1–100, default 50), `p_offset` | That shop's active catalogue: `product_id`, name, category, base unit, image, `featured`, `price_from`/`price_to`, and `variants[]` with `price`, `in_stock`, `low_stock`. Answers `count` so the app can page. |
+
+### The dealer's answer is one tap
+
+An order is not negotiated. `farmer_api_create_credit_request` already states the products, the
+total, the payment (`full` or `credit`), what the farmer pays now and the delivery; the dealer's
+screen shows exactly that and answers with `decide_farmer_credit_request` (accept or reject) from
+the shop's own session. That answer is written into the conversation as an owner message, so the
+farmer learns it through the path that already exists — the `message` notification, its push, and
+the `message` broadcast on his realtime topic. There is nothing new to poll and no offer to answer:
+pull `farmer_api_thread`, read the request's `status` (`accepted` / `declined`), and show the
+message the dealer's answer produced.
 
 ### Idempotency, exactly
 

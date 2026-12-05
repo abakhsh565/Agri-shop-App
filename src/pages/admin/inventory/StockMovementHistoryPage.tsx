@@ -10,6 +10,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
+import HistoryPeriodTabs, {
+  HISTORY_PERIOD_DAYS,
+  historyDaysAgo,
+  type HistoryPeriodId,
+} from "@/components/ui/HistoryPeriodTabs";
 import { csvFileName, exportCsv, exportText, toCsv } from "@/lib/exportData";
 import { useUIStore } from "@/stores/uiStore";
 import StatusBar from "@/components/ui/StatusBar";
@@ -25,6 +31,7 @@ import { fetchPurchases } from "@/lib/db";
 import { useInventoryMovements, type MovementType } from "@/lib/inventoryMovements";
 import { signedQty, unitWord } from "@/lib/inventoryView";
 import { formatSmartDateTime } from "@/lib/formatters";
+import { pkDateFromISO, pkToday } from "@/lib/pkDate";
 import { useCurrentTime } from "@/lib/useCurrentTime";
 import type { BaseUnit } from "@/types";
 
@@ -92,6 +99,21 @@ export default function StockMovementHistoryPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { addToast } = useUIStore();
 
+  /**
+   * The window this screen is reading — the same six choices the History screen offers.
+   *
+   * The screen used to show the whole ledger with no date filter while a second, duplicate
+   * "Stock movement history" screen had the strip the owner wanted. The duplicate is gone and
+   * its strip lives here, so the shelf's own screen can be read by a day, a week or a year.
+   */
+  const today = pkToday();
+  const [period, setPeriod] = useState<HistoryPeriodId>("1m");
+  const [customFrom, setCustomFrom] = useState(today);
+  const [customTo, setCustomTo] = useState(today);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const from = period === "custom" ? customFrom : historyDaysAgo(HISTORY_PERIOD_DAYS[period]);
+  const to = period === "custom" ? customTo : today;
+
   useEffect(() => {
     let active = true;
     fetchPurchases()
@@ -108,10 +130,15 @@ export default function StockMovementHistoryPage() {
     };
   }, []);
 
-  /** What this screen is about: the shelf's own movements, newest first. */
+  /** What this screen is about: the shelf's own movements in the chosen window, newest first. */
   const movements = useMemo(
-    () => ledger.filter((movement) => !HIDDEN_TYPES.has(movement.type)),
-    [ledger],
+    () =>
+      ledger.filter((movement) => {
+        if (HIDDEN_TYPES.has(movement.type)) return false;
+        const day = pkDateFromISO(movement.createdAt);
+        return day >= from && day <= to;
+      }),
+    [ledger, from, to],
   );
 
   /** The pack a movement is about, from the catalogue the app already holds. */
@@ -230,7 +257,14 @@ export default function StockMovementHistoryPage() {
         ]}
       />
 
-      <div className="px-4 pt-1">
+      <HistoryPeriodTabs
+        value={period}
+        onChange={setPeriod}
+        onCustom={() => setRangeOpen(true)}
+        testIdPrefix="movements"
+      />
+
+      <div className="px-4 pt-2">
         <div
           className="rounded-[var(--radius-card)] p-4"
           style={{ background: "var(--surface)", border: "1px solid var(--border-light)" }}
@@ -266,7 +300,7 @@ export default function StockMovementHistoryPage() {
         <div className="px-4 py-14 flex flex-col items-center gap-2">
           <Package size={26} style={{ color: "var(--text-tertiary)" }} />
           <p className="text-13 font-semibold text-center" style={{ color: "var(--text-primary)" }}>
-            {t("admin.noStockMovements")}
+            {t("history.nothing")}
           </p>
           <p className="text-11 text-center" style={{ color: "var(--text-secondary)" }}>
             {t("moves.appearAfter")}
@@ -321,6 +355,24 @@ export default function StockMovementHistoryPage() {
           </ListCard>
         </div>
       )}
+
+      <DateRangeSheet
+        open={rangeOpen}
+        from={customFrom}
+        to={customTo}
+        max={today}
+        onClose={() => setRangeOpen(false)}
+        onApply={(nextFrom, nextTo) => {
+          setCustomFrom(nextFrom);
+          setCustomTo(nextTo);
+          setPeriod("custom");
+          setRangeOpen(false);
+        }}
+        onClear={() => {
+          setRangeOpen(false);
+          setPeriod("1m");
+        }}
+      />
     </div>
   );
 }

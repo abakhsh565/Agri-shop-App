@@ -343,7 +343,7 @@ export const FEATURES: Feature[] = [
   { id: "sales",     titleKey: "edu.f.sales.title",     whatKey: "edu.f.sales.what",     whyKey: "edu.f.sales.why",     icon: ShoppingBag,  requires: "sales.view",     adminPath: "/sales",              employeePath: "/sales" },
   { id: "stock",     titleKey: "edu.f.stock.title",     whatKey: "edu.f.stock.what",     whyKey: "edu.f.stock.why",     icon: Package,      requires: "products.view",  adminPath: "/products",           employeePath: "/products" },
   { id: "customers", titleKey: "edu.f.customers.title", whatKey: "edu.f.customers.what", whyKey: "edu.f.customers.why", icon: UserCheck,    requires: "customers.view", adminPath: "/customers",          employeePath: "/customers" },
-  { id: "purchases", titleKey: "edu.f.purchases.title", whatKey: "edu.f.purchases.what", whyKey: "edu.f.purchases.why", icon: ShoppingCart, requires: "purchases.view", adminPath: "/purchases" },
+  { id: "purchases", titleKey: "edu.f.purchases.title", whatKey: "edu.f.purchases.what", whyKey: "edu.f.purchases.why", icon: ShoppingCart, requires: "purchases.view", adminPath: "/history/purchases" },
   // The payment list, the recorded-money ledger and the statement became ONE money book
   // (owner, 2026-10-31), and Business overview merged into the Finance screen (2026-11-12).
   // The guide names the screen that exists now, not the two it replaced.

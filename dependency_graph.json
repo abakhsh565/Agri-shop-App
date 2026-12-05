@@ -1,292 +1,13 @@
 {
   "tables": {
-    "users": [
+    "notifications": [
       {
-        "file": "src/lib/auth.ts",
-        "evidence": "from_call",
+        "file": "src/lib/appPermissions.ts",
+        "evidence": "sql_reference",
         "layer": "lib"
       },
       {
-        "file": "src/stores/employeesStore.ts",
-        "evidence": "sql_reference",
-        "layer": "store"
-      },
-      {
-        "file": "src/pages/admin/settings/ProfileDetailsPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/settings/SettingsPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/accessUx.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/branchFlowCorrections.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/branchResponsibility.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/crossScreenSync.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/helpers.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/imageSync.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/roleInUseDeletion.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/splitPayment.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/customerDeletionSecurity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/destructiveSafety.test.ts",
-        "evidence": "from_call",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/employeeInviteLifecycle.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/employeePermissions.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/placeLocation.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacEnforcement.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/securityAudit.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/securityMatrix.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/backupRlsFidelityGuard.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eSharedRowRestore.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/fixtureIdCollision.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/integrationCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/migrationReplayability.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/pinSurfaceParity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/preAuthRequestPrivacy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaClientLazy.test.ts",
-        "evidence": "from_call",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaExcessCriteria.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaTenantFixture.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/releaseFlowGuard.test.ts",
-        "evidence": "from_call",
-        "layer": "test"
-      }
-    ],
-    "customer_payments": [
-      {
-        "file": "src/lib/db.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/money.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/paymentLedger.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/pages/admin/finance/AdminFinanceSectionPage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/dashboardScope.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/doubleTapSafety.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/customerDeletionSecurity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/destructiveSafety.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/employeePermissions.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/financialIntegrity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/frontendImpact.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/impactIntelligence.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/paymentIdempotency.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/securityMatrix.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/splitPayments.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/moneyInConsistency.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "companies": [
-      {
-        "file": "src/lib/db.ts",
+        "file": "src/lib/appSearchIndex.ts",
         "evidence": "sql_reference",
         "layer": "lib"
       },
@@ -296,7 +17,12 @@
         "layer": "lib"
       },
       {
-        "file": "src/lib/paymentLedger.ts",
+        "file": "src/lib/notifications.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/offlineQueue.ts",
         "evidence": "from_call",
         "layer": "lib"
       },
@@ -306,271 +32,7 @@
         "layer": "lib"
       },
       {
-        "file": "src/lib/roleTemplates.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/stores/companiesStore.ts",
-        "evidence": "from_call",
-        "layer": "store"
-      },
-      {
-        "file": "src/stores/productsStore.ts",
-        "evidence": "from_call",
-        "layer": "store"
-      },
-      {
-        "file": "src/stores/useBootstrapData.ts",
-        "evidence": "sql_reference",
-        "layer": "store"
-      },
-      {
-        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
-      },
-      {
-        "file": "src/pages/admin/people/CoOwnerWizardPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/adminFullAccess.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/adminMicrocopy.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/coOwner.local.spec.ts",
-        "evidence": "from_call",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/crossScreenSync.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/dependencyContinuity.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/doubleTapSafety.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/helpers.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/imageSync.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/setupCompletion.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/securityAudit.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/securityMatrix.test.ts",
-        "evidence": "from_call",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchLateResponse.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eWorkerCleanup.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/fixtureIdCollision.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/integrationCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/localDevDatabaseOrdering.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaBaselinePolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaExcessCriteria.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/supplierPayableFreshness.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "returns": [
-      {
-        "file": "src/lib/db.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/permissionLabels.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/roleTemplates.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/salesActivity.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/settingsHub.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/components/sales/SaleDetailView.tsx",
-        "evidence": "from_call",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/sales/SalesActivitySheet.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
-      },
-      {
-        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/sales/AdminSalesSectionPage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/reports/MyReportsPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/agentTelemetry.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/destructiveSafety.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/employeePermissions.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/financialIntegrity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/inventoryIntegrity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "purchases": [
-      {
-        "file": "src/lib/db.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/employeeWorkspace.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/i18n.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/navigation.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/permissionLabels.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/roleTemplates.ts",
+        "file": "src/lib/push.ts",
         "evidence": "sql_reference",
         "layer": "lib"
       },
@@ -580,33 +42,13 @@
         "layer": "lib"
       },
       {
-        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/employee/dashboard/PersonaWidgets.tsx",
+        "file": "src/stores/notificationStore.ts",
         "evidence": "from_call",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/layout/EmployeeLayout.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
+        "layer": "store"
       },
       {
         "file": "src/pages/admin/more/MorePage.tsx",
         "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/purchases/AdminPurchasesSectionPage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/purchases/PurchaseDetailPage.tsx",
-        "evidence": "from_call",
         "layer": "page"
       },
       {
@@ -620,131 +62,17 @@
         "layer": "test"
       },
       {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/assistantCrossModule.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/employeePersonas.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/localDevDatabaseOrdering.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "stock_adjustments": [
-      {
-        "file": "src/lib/db.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/customerDeletionSecurity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/draftIsolation.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacLifecycleAndSessions.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/shopScopedPolicyGuard.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/tenantBoundarySweep.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "supplier_payments": [
-      {
-        "file": "src/lib/db.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/paymentLedger.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
         "file": "tests/e2e/doubleTapSafety.spec.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
       {
-        "file": "tests/integration/financialIntegrity.test.ts",
+        "file": "tests/e2e/notificationsBranchTabs.spec.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
       {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "file": "tests/integration/tenantBoundarySweep.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
@@ -762,16 +90,26 @@
         "file": "tests/unit/qaExcessCriteria.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
-      },
-      {
-        "file": "tests/unit/supplierPayableFreshness.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
       }
     ],
     "customers": [
       {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/customerFarmer.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
         "file": "src/lib/employeeWorkspace.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
         "evidence": "sql_reference",
         "layer": "lib"
       },
@@ -851,6 +189,16 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/customers/CreditLimitRequestsPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/more/MorePage.tsx",
         "evidence": "sql_reference",
         "layer": "page"
@@ -858,6 +206,11 @@
       {
         "file": "src/pages/admin/people/CoOwnerWizardPage.tsx",
         "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "sql_reference",
         "layer": "page"
       },
       {
@@ -1064,9 +417,19 @@
         "file": "tests/unit/qaExcessCriteria.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
+      },
+      {
+        "file": "tests/unit/realtimeReplicaIdentity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
       }
     ],
     "sales": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
       {
         "file": "src/lib/employeeWorkspace.ts",
         "evidence": "sql_reference",
@@ -1131,6 +494,16 @@
         "file": "src/components/shop/BranchPerformance.tsx",
         "evidence": "sql_reference",
         "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
       },
       {
         "file": "src/pages/admin/people/RoleEditorPage.tsx",
@@ -1370,6 +743,11 @@
     ],
     "products": [
       {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
         "file": "src/lib/employeeWorkspace.ts",
         "evidence": "sql_reference",
         "layer": "lib"
@@ -1437,6 +815,11 @@
       {
         "file": "src/pages/employee/products/ProductDetailPage.tsx",
         "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/sale/CartPage.tsx",
+        "evidence": "sql_reference",
         "layer": "page"
       },
       {
@@ -1590,7 +973,1020 @@
         "layer": "test"
       },
       {
+        "file": "tests/unit/realtimeReplicaIdentity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
         "file": "tests/unit/shopSwitchReset.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "companies": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/navigation.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/paymentLedger.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/permissionLabels.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/roleTemplates.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/stores/companiesStore.ts",
+        "evidence": "from_call",
+        "layer": "store"
+      },
+      {
+        "file": "src/stores/productsStore.ts",
+        "evidence": "from_call",
+        "layer": "store"
+      },
+      {
+        "file": "src/stores/useBootstrapData.ts",
+        "evidence": "sql_reference",
+        "layer": "store"
+      },
+      {
+        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/people/CoOwnerWizardPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/adminFullAccess.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/adminMicrocopy.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/coOwner.local.spec.ts",
+        "evidence": "from_call",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/crossScreenSync.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/dependencyContinuity.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/doubleTapSafety.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/helpers.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/imageSync.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/setupCompletion.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/securityAudit.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/securityMatrix.test.ts",
+        "evidence": "from_call",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchLateResponse.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eWorkerCleanup.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/fixtureIdCollision.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/integrationCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/localDevDatabaseOrdering.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaBaselinePolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaExcessCriteria.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/supplierPayableFreshness.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "employees": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/navigation.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/permissionLabels.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/roleTemplates.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/settingsHub.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/stores/employeesStore.ts",
+        "evidence": "sql_reference",
+        "layer": "store"
+      },
+      {
+        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/dashboardScope.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchLateResponse.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "purchases": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/employeeWorkspace.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/i18n.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/navigation.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/permissionLabels.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/roleTemplates.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/settingsHub.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/employee/dashboard/PersonaWidgets.tsx",
+        "evidence": "from_call",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/layout/EmployeeLayout.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/people/PersonMoneyCard.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/purchases/AdminPurchasesSectionPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/purchases/PurchaseDetailPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/more/MorePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/productOpeningStock.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/assistantCrossModule.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/employeePersonas.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/localDevDatabaseOrdering.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "shops": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/stores/shopStore.ts",
+        "evidence": "sql_reference",
+        "layer": "store"
+      },
+      {
+        "file": "src/components/shop/BranchEditor.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/invoices/InvoicePrintPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/settings/BusinessProfilePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "tests/integration/branchPlaceRead.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/customerDeletionSecurity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/marketplaceContract.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/placeLocation.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/tenantBoundarySweep.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/tenantIsolationOps.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/farmerJoinContract.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/integrationCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/locationPicked.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/marketplaceContractGuard.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/migrationReplayability.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "users": [
+      {
+        "file": "src/lib/auth.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/stores/employeesStore.ts",
+        "evidence": "sql_reference",
+        "layer": "store"
+      },
+      {
+        "file": "src/pages/admin/settings/ProfileDetailsPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/settings/SettingsPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/accessUx.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/branchFlowCorrections.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/branchResponsibility.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/crossScreenSync.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/helpers.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/imageSync.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/roleInUseDeletion.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/splitPayment.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/customerDeletionSecurity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/destructiveSafety.test.ts",
+        "evidence": "from_call",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/employeeInviteLifecycle.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/employeePermissions.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/placeLocation.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacEnforcement.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/securityAudit.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/securityMatrix.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/backupRlsFidelityGuard.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eSharedRowRestore.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/fixtureIdCollision.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/integrationCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/migrationReplayability.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/pinSurfaceParity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/preAuthRequestPrivacy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaClientLazy.test.ts",
+        "evidence": "from_call",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaExcessCriteria.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaTenantFixture.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/releaseFlowGuard.test.ts",
+        "evidence": "from_call",
+        "layer": "test"
+      }
+    ],
+    "customer_payments": [
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/money.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/paymentLedger.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/pages/admin/finance/AdminFinanceSectionPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/dashboardScope.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/doubleTapSafety.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/customerDeletionSecurity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/destructiveSafety.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/employeePermissions.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/financialIntegrity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/frontendImpact.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/impactIntelligence.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/paymentIdempotency.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/securityMatrix.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/splitPayments.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/appObjectsExistInMigrations.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/moneyInConsistency.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "returns": [
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/permissionLabels.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/roleTemplates.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/salesActivity.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/settingsHub.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
+        "file": "src/components/sales/SaleDetailView.tsx",
+        "evidence": "from_call",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/sales/SalesActivitySheet.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/sales/AdminSalesSectionPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/reports/MyReportsPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/agentTelemetry.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/destructiveSafety.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/employeePermissions.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/financialIntegrity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/inventoryIntegrity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/assistantCrossModule.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "stock_adjustments": [
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/customerDeletionSecurity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/draftIsolation.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacLifecycleAndSessions.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/shopScopedPolicyGuard.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/tenantBoundarySweep.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
+    "supplier_payments": [
+      {
+        "file": "src/lib/db.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/globalSearch.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/paymentLedger.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/doubleTapSafety.spec.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/financialIntegrity.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/branchIdentityBoundary.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/e2eCleanupOwnership.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/productionDataPolicy.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/qaExcessCriteria.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/supplierPayableFreshness.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
       }
@@ -1692,6 +2088,33 @@
         "layer": "test"
       }
     ],
+    "business_settings": [
+      {
+        "file": "src/lib/invoiceSettings.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/reminderEngine.ts",
+        "evidence": "from_call",
+        "layer": "lib"
+      },
+      {
+        "file": "src/components/ui/BusinessSettingsSheet.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
+        "file": "tests/integration/rbacInvariants.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/harvestPeriodsDoorGuard.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      }
+    ],
     "credit_limit_requests": [
       {
         "file": "src/lib/localGroupRegistry.ts",
@@ -1786,135 +2209,6 @@
         "layer": "test"
       }
     ],
-    "employees": [
-      {
-        "file": "src/lib/navigation.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/permissionLabels.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/roleTemplates.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/settingsHub.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/components/dashboard/MoreWithHisabPay.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
-      },
-      {
-        "file": "src/pages/admin/more/MorePage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/dashboardScope.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchIdentityBoundary.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/branchLateResponse.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "notifications": [
-      {
-        "file": "src/lib/navigation.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/notifications.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/offlineQueue.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/permissionLabels.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/lib/settingsHub.ts",
-        "evidence": "sql_reference",
-        "layer": "lib"
-      },
-      {
-        "file": "src/stores/notificationStore.ts",
-        "evidence": "from_call",
-        "layer": "store"
-      },
-      {
-        "file": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
-        "evidence": "from_call",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/more/MorePage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/more/MorePage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "tests/e2e/cleanupOwnership.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/doubleTapSafety.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/e2e/notificationsBranchTabs.spec.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/tenantBoundarySweep.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/e2eCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/qaExcessCriteria.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
     "customer_crops": [
       {
         "file": "src/lib/recommendationEngine.ts",
@@ -1964,6 +2258,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
         "file": "tests/e2e/cleanupOwnership.ts",
         "evidence": "sql_reference",
         "layer": "test"
@@ -1997,18 +2296,6 @@
       },
       {
         "file": "tests/unit/productionDataPolicy.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
-    "business_settings": [
-      {
-        "file": "src/lib/reminderEngine.ts",
-        "evidence": "from_call",
-        "layer": "lib"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
       }
@@ -2125,73 +2412,6 @@
         "layer": "test"
       }
     ],
-    "shops": [
-      {
-        "file": "src/stores/shopStore.ts",
-        "evidence": "sql_reference",
-        "layer": "store"
-      },
-      {
-        "file": "src/pages/admin/settings/BusinessProfilePage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
-        "file": "tests/integration/branchPlaceRead.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/customerDeletionSecurity.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/marketplaceContract.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/placeLocation.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/rbacInvariants.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/tenantBoundarySweep.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/integration/tenantIsolationOps.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/integrationCleanupOwnership.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/locationPicked.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/marketplaceContractGuard.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      },
-      {
-        "file": "tests/unit/migrationReplayability.test.ts",
-        "evidence": "sql_reference",
-        "layer": "test"
-      }
-    ],
     "return_items": [
       {
         "file": "src/components/sales/SaleDetailView.tsx",
@@ -2242,6 +2462,16 @@
     "cash_reconciliations": [
       {
         "file": "src/pages/admin/payments/CashPositionPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/CashRecordDetailPage.tsx",
+        "evidence": "from_call",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/RecordCashPage.tsx",
         "evidence": "from_call",
         "layer": "page"
       },
@@ -2445,6 +2675,11 @@
     "purchase_items": [
       {
         "file": "tests/e2e/cleanupOwnership.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/e2e/productOpeningStock.spec.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
@@ -2765,6 +3000,11 @@
         "layer": "lib"
       },
       {
+        "file": "src/lib/reminderEngine.ts",
+        "evidence": "direct_import",
+        "layer": "lib"
+      },
+      {
         "file": "src/lib/stockAlerts.ts",
         "evidence": "direct_import",
         "layer": "lib"
@@ -2875,12 +3115,12 @@
         "layer": "component"
       },
       {
-        "file": "src/components/shop/ShopSwitcherSheet.tsx",
+        "file": "src/components/shop/ShopOverviewCard.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/components/ui/BusinessSettingsSheet.tsx",
+        "file": "src/components/shop/ShopSwitcherSheet.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -2935,17 +3175,7 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/finance/PaymentRemindersBookPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/admin/finance/RecordMoneyPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -2970,6 +3200,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/payments/CashRecordDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/people/AdminEmployeesDirectoryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -2981,6 +3216,26 @@
       },
       {
         "file": "src/pages/admin/people/CoOwnerDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCustomerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3212,6 +3467,11 @@
         "layer": "component"
       },
       {
+        "file": "src/components/people/PersonProfileScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/sales/SaleDetailView.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -3233,6 +3493,11 @@
       },
       {
         "file": "src/components/ui/PaymentReminderCard.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/SearchBar.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3367,6 +3632,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/notifications/NotificationDeliveryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3393,6 +3663,11 @@
       },
       {
         "file": "src/pages/admin/purchases/RecordPurchasePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3502,6 +3777,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/employee/search/SearchPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3522,9 +3802,76 @@
         "layer": "page"
       }
     ],
+    "notificationStore": [
+      {
+        "file": "src/lib/notificationRoute.ts",
+        "evidence": "direct_import",
+        "layer": "lib"
+      },
+      {
+        "file": "src/stores/shopStore.ts",
+        "evidence": "direct_import",
+        "layer": "store"
+      },
+      {
+        "file": "src/stores/useBootstrapData.ts",
+        "evidence": "direct_import",
+        "layer": "store"
+      },
+      {
+        "file": "src/components/layout/AdminLayout.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/shop/ShopSwitcherSheet.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/notifications/AdminNotificationsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/dashboard/DashboardPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/notifications/EmployeeNotificationsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/settings/SettingsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "tests/unit/notificationScope.test.ts",
+        "evidence": "direct_import",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/shopSwitchReset.test.ts",
+        "evidence": "direct_import",
+        "layer": "test"
+      }
+    ],
     "shopStore": [
       {
         "file": "src/lib/notifications.ts",
+        "evidence": "direct_import",
+        "layer": "lib"
+      },
+      {
+        "file": "src/lib/reminderEngine.ts",
         "evidence": "direct_import",
         "layer": "lib"
       },
@@ -3674,6 +4021,26 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/invoices/InvoiceFormPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/invoices/InvoicePrintPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/invoices/InvoiceSettingsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/AdminMessagesPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/more/BranchDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3685,6 +4052,16 @@
       },
       {
         "file": "src/pages/admin/payments/CashPositionPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/CashRecordDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/RecordCashPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3704,7 +4081,17 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/people/AdminPeopleHubPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/purchases/AdminPurchasesSectionPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reports/AdminProfitReportPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3759,6 +4146,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/employee/settings/SettingsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3792,6 +4184,11 @@
       },
       {
         "file": "src/components/employee/dashboard/PersonaWidgets.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/payments/RecordPaymentTargetSheet.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3836,7 +4233,17 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/inventory/AddProductPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3846,12 +4253,12 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
+        "file": "src/pages/admin/invoices/InvoiceFormPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
+        "file": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3871,12 +4278,22 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/purchases/SelectSupplierPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/admin/purchases/SupplierPaymentsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3901,7 +4318,17 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/employee/search/SearchPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/search/SearchPersonPickerPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3939,6 +4366,11 @@
       },
       {
         "file": "src/components/sales/SaleDetailView.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/BootGate.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4014,6 +4446,26 @@
       },
       {
         "file": "src/pages/admin/finance/RecordMoneyPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/invoices/InvoiceFormPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4098,7 +4550,17 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/employee/search/SearchPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/search/SearchPersonPickerPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4146,6 +4608,11 @@
       },
       {
         "file": "src/components/shop/BranchPerformance.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/BootGate.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4215,6 +4682,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/inventory/ReorderSuggestionsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4226,6 +4698,11 @@
       },
       {
         "file": "src/pages/admin/inventory/StockMovementHistoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/invoices/InvoiceFormPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4302,12 +4779,22 @@
         "layer": "store"
       },
       {
+        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/employee/reports/MyReportsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/employee/sale/BrowseProductsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/sale/CartDraftsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4328,6 +4815,11 @@
       },
       {
         "file": "tests/unit/cartAccountScope.test.ts",
+        "evidence": "direct_import",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/cartDiscount.test.ts",
         "evidence": "direct_import",
         "layer": "test"
       },
@@ -4372,6 +4864,11 @@
         "file": "src/pages/employee/products/ProductsListPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/sale/BrowseProductsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
       }
     ],
     "employeesStore": [
@@ -4384,6 +4881,11 @@
         "file": "src/stores/useBootstrapData.ts",
         "evidence": "direct_import",
         "layer": "store"
+      },
+      {
+        "file": "src/components/shop/ShopOverviewCard.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
       },
       {
         "file": "src/components/shop/ShopSwitcherSheet.tsx",
@@ -4431,6 +4933,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/invoices/InvoiceFormPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/more/BranchDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4461,12 +4968,22 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/settings/BusinessProfilePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/settings/ProfileDetailsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/co-owner/CoOwnerTeamPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4479,58 +4996,6 @@
         "file": "src/pages/employee/team/TeamPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
-      },
-      {
-        "file": "tests/unit/shopSwitchReset.test.ts",
-        "evidence": "direct_import",
-        "layer": "test"
-      }
-    ],
-    "notificationStore": [
-      {
-        "file": "src/stores/shopStore.ts",
-        "evidence": "direct_import",
-        "layer": "store"
-      },
-      {
-        "file": "src/stores/useBootstrapData.ts",
-        "evidence": "direct_import",
-        "layer": "store"
-      },
-      {
-        "file": "src/components/shop/ShopSwitcherSheet.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
-        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/notifications/AdminNotificationsPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/dashboard/DashboardPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/notifications/EmployeeNotificationsPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/settings/SettingsPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "tests/unit/notificationScope.test.ts",
-        "evidence": "direct_import",
-        "layer": "test"
       },
       {
         "file": "tests/unit/shopSwitchReset.test.ts",
@@ -4617,6 +5082,11 @@
         "layer": "component"
       },
       {
+        "file": "src/components/ui/BootGate.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/pages/admin/alerts/CreditOverridesPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4637,12 +5107,27 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/inventory/StockMovementHistoryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/admin/payments/CashPositionPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/RecordCashPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4739,6 +5224,11 @@
         "layer": "hook"
       },
       {
+        "file": "src/hooks/useConnectivityToasts.ts",
+        "evidence": "direct_import",
+        "layer": "hook"
+      },
+      {
         "file": "src/components/admin/InviteLinkCard.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -4749,12 +5239,32 @@
         "layer": "component"
       },
       {
+        "file": "src/components/finance/StatementMovementSheet.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/layout/AdminLayout.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
         "file": "src/components/layout/EmployeeLayout.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/payments/RecordCashForm.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/people/FarmerCustomerBanner.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/people/PersonConnection.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4785,6 +5295,16 @@
       },
       {
         "file": "src/components/ui/BackButtonHandler.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/BusinessSettingsSheet.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/ContactPickButton.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4854,12 +5374,12 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/finance/PaymentRemindersBookPage.tsx",
+        "file": "src/pages/admin/finance/RecordMoneyPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/finance/RecordMoneyPage.tsx",
+        "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4894,12 +5414,27 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/invoices/InvoiceSettingsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/more/BranchDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/notifications/NotificationDeliveryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/payments/CashPositionPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/payments/CashRecordDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4935,6 +5470,26 @@
       },
       {
         "file": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/ReminderCustomerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5059,6 +5614,18 @@
         "layer": "page"
       }
     ],
+    "offlineStore": [
+      {
+        "file": "src/hooks/useConnectivityToasts.ts",
+        "evidence": "direct_import",
+        "layer": "hook"
+      },
+      {
+        "file": "src/components/layout/EmployeeLayout.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      }
+    ],
     "accessCatalogStore": [
       {
         "file": "src/components/admin/DashboardEligibility.tsx",
@@ -5145,16 +5712,56 @@
         "layer": "page"
       }
     ],
-    "offlineStore": [
+    "farmerMessagesStore": [
       {
         "file": "src/components/layout/AdminLayout.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/components/layout/EmployeeLayout.tsx",
+        "file": "src/components/people/FarmerCustomerBanner.tsx",
         "evidence": "direct_import",
         "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/AdminMessagesPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/FarmerContactPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/FarmerProfilePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/FarmerThreadPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/VisitOfficerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/customers/CustomerProfilePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/visits/MyVisitsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
       }
     ],
     "useBootstrapData": [
@@ -5201,6 +5808,23 @@
         "layer": "page"
       }
     ],
+    "searchFiltersStore": [
+      {
+        "file": "src/pages/employee/search/SearchFiltersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/search/SearchPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/search/SearchPersonPickerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      }
+    ],
     "shopRequestsStore": [
       {
         "file": "src/pages/register/RegisterOTPPage.tsx",
@@ -5225,6 +5849,475 @@
     ]
   },
   "routes": {
+    "/dashboard": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/assistant": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/sale": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/sales": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/invoices": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/invoices/new": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/invoices/settings": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/purchases": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/purchases/new": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/companies": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/purchases/payments": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/customers": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/customers/new": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/customers/outstanding": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/customers/payments": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/customers/reminders": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/products": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/new": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/catalogue": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/categories": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/stockvalues": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/movements": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/reorder": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/inventory/barcodes": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/payments": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/finance/record": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reports": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reports/profit": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/employees": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/activity": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/roles": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/branches": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/business": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/security": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/preferences": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/profile": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/finance": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/sales": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/inventory": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/customers": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/purchases": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/people": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/hub/people/co-owners": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders/all": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders/credit": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders/customer": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders/supplier": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/reminders/general": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/overview/customers": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/overview/suppliers": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/sale/carts": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/settings/permissions": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/messages": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/alerts/reminders": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/notifications": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/guide": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/team": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/more": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/sales": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/invoices": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/returns": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/customer-payments": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/supplier-payments": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
+    "/history/money": [
+      {
+        "file": "src/lib/appSearchIndex.ts",
+        "evidence": "route_definition",
+        "layer": "lib"
+      }
+    ],
     "/admin/dashboard": [
       {
         "file": "src/components/layout/AdminLayout.tsx",
@@ -5476,6 +6569,13 @@
         "layer": "page"
       }
     ],
+    "/employee/visits": [
+      {
+        "file": "src/pages/employee/more/MorePage.tsx",
+        "evidence": "route_definition",
+        "layer": "page"
+      }
+    ],
     "/employee/notifications": [
       {
         "file": "src/pages/employee/more/MorePage.tsx",
@@ -5619,10 +6719,17 @@
     "/admin/dashboard": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
     "/admin/assistant": "src/pages/assistant/AssistantPage.tsx",
     "/admin/messages": "src/pages/admin/messages/AdminMessagesPage.tsx",
+    "/admin/messages/:farmerId": "src/pages/admin/messages/FarmerThreadPage.tsx",
+    "/admin/messages/:farmerId/profile": "src/pages/admin/messages/FarmerContactPage.tsx",
+    "/admin/messages/:farmerId/visit-officer/:visitId": "src/pages/admin/messages/VisitOfficerPage.tsx",
+    "/admin/history": "src/pages/admin/history/AdminHistoryPage.tsx",
+    "/admin/history/:kind": "src/pages/admin/history/AdminHistoryListPage.tsx",
     "/admin/guide": "src/pages/shared/AppGuidePage.tsx",
     "/admin/guide/:kind/:id": "src/pages/shared/GuideDetailPage.tsx",
     "/admin/guide/step/:workflowId/:step": "src/pages/shared/GuideDetailPage.tsx",
     "/admin/search": "src/pages/employee/search/SearchPage.tsx",
+    "/admin/search/filters": "src/pages/employee/search/SearchFiltersPage.tsx",
+    "/admin/search/filters/people": "src/pages/employee/search/SearchPersonPickerPage.tsx",
     "/admin/customers": "src/pages/employee/customers/CustomersListPage.tsx",
     "/admin/customers/new": "src/pages/employee/customers/AddCustomerPage.tsx",
     "/admin/customers/outstanding": "src/pages/admin/customers/OutstandingCreditPage.tsx",
@@ -5644,6 +6751,7 @@
     "/admin/inventory/categories/:categoryId": "src/pages/admin/inventory/CategoryFormPage.tsx",
     "/admin/inventory/:productId/edit": "src/pages/admin/inventory/AddProductPage.tsx",
     "/admin/inventory/:productId/adjust": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
+    "/admin/inventory/:productId/movements": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
     "/admin/inventory/stockvalues": "src/pages/admin/inventory/StockManagementPage.tsx",
     "/admin/inventory/movements": "src/pages/admin/inventory/StockMovementHistoryPage.tsx",
     "/admin/inventory/reorder": "src/pages/admin/inventory/ReorderSuggestionsPage.tsx",
@@ -5652,13 +6760,20 @@
     "/admin/sale/products": "src/pages/employee/sale/BrowseProductsPage.tsx",
     "/admin/sale/products/:productId": "src/pages/employee/sale/VariantSelectorPage.tsx",
     "/admin/sale/cart": "src/pages/employee/sale/CartPage.tsx",
+    "/admin/sale/carts": "src/pages/employee/sale/CartDraftsPage.tsx",
     "/admin/sale/success": "src/pages/employee/sale/SaleSuccessPage.tsx",
     "/admin/sales": "src/pages/admin/sales/AdminSalesListPage.tsx",
     "/admin/sales/:saleId": "src/components/sales/SaleDetailView.tsx",
+    "/admin/invoices": "src/pages/admin/invoices/InvoiceListPage.tsx",
+    "/admin/invoices/new": "src/pages/admin/invoices/InvoiceFormPage.tsx",
+    "/admin/invoices/settings": "src/pages/admin/invoices/InvoiceSettingsPage.tsx",
+    "/admin/invoices/:invoiceId": "src/pages/admin/invoices/InvoiceDetailPage.tsx",
+    "/admin/invoices/:invoiceId/edit": "src/pages/admin/invoices/InvoiceFormPage.tsx",
+    "/admin/invoices/:invoiceId/print": "src/pages/admin/invoices/InvoicePrintPage.tsx",
     "/admin/sales/:saleId/return": "src/pages/admin/returns/AdminReturnSelectItemsPage.tsx",
     "/admin/sales/:saleId/return/confirm": "src/pages/admin/returns/AdminReturnConfirmPage.tsx",
     "/admin/sales/:saleId/return/success": "src/pages/admin/returns/AdminReturnSuccessPage.tsx",
-    "/admin/purchases": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
+    "/admin/purchases/party": "src/pages/admin/purchases/SelectSupplierPage.tsx",
     "/admin/purchases/new": "src/pages/admin/purchases/RecordPurchasePage.tsx",
     "/admin/purchases/payments": "src/pages/admin/purchases/SupplierPaymentsPage.tsx",
     "/admin/purchases/payments/:paymentId": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
@@ -5666,6 +6781,8 @@
     "/admin/payments": "src/pages/admin/finance/MoneyStatementPage.tsx",
     "/admin/payments/supplier/:companyId": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
     "/admin/payments/daily-cash": "src/pages/admin/payments/CashPositionPage.tsx",
+    "/admin/payments/daily-cash/record": "src/pages/admin/payments/RecordCashPage.tsx",
+    "/admin/payments/daily-cash/records/:id": "src/pages/admin/payments/CashRecordDetailPage.tsx",
     "/admin/companies": "src/pages/admin/companies/CompaniesListPage.tsx",
     "/admin/companies/new": "src/pages/admin/companies/AddCompanyPage.tsx",
     "/admin/companies/:companyId": "src/pages/admin/companies/CompanyDetailPage.tsx",
@@ -5684,6 +6801,7 @@
     "/admin/settings": "src/pages/admin/settings/AdminSettingsPage.tsx",
     "/admin/settings/profile": "src/pages/admin/settings/ProfileDetailsPage.tsx",
     "/admin/settings/security": "src/pages/admin/settings/SecuritySettingsPage.tsx",
+    "/admin/settings/permissions": "src/pages/admin/settings/AppPermissionsPage.tsx",
     "/admin/settings/preferences": "src/pages/admin/settings/PreferencesPage.tsx",
     "/admin/settings/hub/branches": "src/pages/admin/settings/AdminBranchesSectionPage.tsx",
     "/admin/settings/hub/people": "src/pages/admin/people/AdminPeopleHubPage.tsx",
@@ -5705,7 +6823,6 @@
     "/admin/settings/hub/finance": "src/pages/admin/finance/AdminFinanceSectionPage.tsx",
     "/admin/settings/hub/finance/record": "src/pages/admin/finance/RecordMoneyPage.tsx",
     "/admin/settings/hub/finance/money": "src/pages/admin/finance/MoneyStatementPage.tsx",
-    "/admin/settings/hub/finance/reminders": "src/pages/admin/finance/PaymentRemindersBookPage.tsx",
     "/admin/settings/hub/:sectionId": "src/pages/admin/settings/SectionHubPage.tsx",
     "/admin/settings/overview/customers": "src/pages/admin/settings/CustomerReceivablePage.tsx",
     "/admin/settings/overview/suppliers": "src/pages/admin/settings/SupplierPayablePage.tsx",
@@ -5717,6 +6834,14 @@
     "/admin/co-owner-approvals": "src/pages/co-owner/CoOwnerApprovalsPage.tsx",
     "/admin/ownership-transfer": "src/pages/co-owner/CoOwnerOwnershipTransferPage.tsx",
     "/admin/notifications": "src/pages/admin/notifications/AdminNotificationsPage.tsx",
+    "/admin/notifications/delivery": "src/pages/admin/notifications/NotificationDeliveryPage.tsx",
+    "/admin/reminders": "src/pages/admin/reminders/RemindersHubPage.tsx",
+    "/admin/reminders/customer": "src/pages/admin/reminders/ReminderCustomerPage.tsx",
+    "/admin/reminders/payment": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
+    "/admin/reminders/recurring": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
+    "/admin/reminders/recurring/new": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
+    "/admin/reminders/recurring/:ruleId": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
+    "/admin/reminders/:kind": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
     "/admin/alerts/credit-overrides": "src/pages/admin/alerts/CreditOverridesPage.tsx",
     "/admin/alerts/credit-overrides/:customerId": "src/pages/admin/alerts/CreditOverrideDetailPage.tsx",
     "/admin/alerts/reminders": "src/pages/admin/alerts/RemindersOverviewPage.tsx",
@@ -5738,6 +6863,7 @@
     "/co-owner/sale/products": "src/pages/employee/sale/BrowseProductsPage.tsx",
     "/co-owner/sale/products/:productId": "src/pages/employee/sale/VariantSelectorPage.tsx",
     "/co-owner/sale/cart": "src/pages/employee/sale/CartPage.tsx",
+    "/co-owner/sale/carts": "src/pages/employee/sale/CartDraftsPage.tsx",
     "/co-owner/sale/success": "src/pages/employee/sale/SaleSuccessPage.tsx",
     "/co-owner/sales": "src/pages/admin/sales/AdminSalesListPage.tsx",
     "/co-owner/sales/:saleId": "src/components/sales/SaleDetailView.tsx",
@@ -5750,6 +6876,7 @@
     "/co-owner/inventory/new": "src/pages/admin/inventory/AddProductPage.tsx",
     "/co-owner/inventory/:productId/edit": "src/pages/admin/inventory/AddProductPage.tsx",
     "/co-owner/inventory/:productId/adjust": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
+    "/co-owner/inventory/:productId/movements": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
     "/co-owner/customers": "src/pages/employee/customers/CustomersListPage.tsx",
     "/co-owner/customers/:customerId": "src/pages/employee/customers/CustomerProfilePage.tsx",
     "/co-owner/customers/:customerId/purchases": "src/pages/employee/customers/CustomerPurchaseHistoryPage.tsx",
@@ -5759,6 +6886,7 @@
     "/co-owner/customers/:customerId/record-payment": "src/pages/employee/customers/RecordCustomerPaymentPage.tsx",
     "/co-owner/purchases": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
     "/co-owner/purchases/:purchaseId": "src/pages/admin/purchases/PurchaseDetailPage.tsx",
+    "/co-owner/purchases/party": "src/pages/admin/purchases/SelectSupplierPage.tsx",
     "/co-owner/purchases/new": "src/pages/admin/purchases/RecordPurchasePage.tsx",
     "/co-owner/companies": "src/pages/admin/companies/CompaniesListPage.tsx",
     "/co-owner/companies/:companyId": "src/pages/admin/companies/CompanyDetailPage.tsx",
@@ -5771,12 +6899,16 @@
     "/co-owner/team/activity/:employeeId": "src/pages/admin/people/AdminEmployeeActivityDetailPage.tsx",
     "/co-owner/settings/hub/people/activity/:employeeId": "src/pages/admin/people/AdminEmployeeActivityDetailPage.tsx",
     "/co-owner/search": "src/pages/employee/search/SearchPage.tsx",
+    "/co-owner/search/filters": "src/pages/employee/search/SearchFiltersPage.tsx",
+    "/co-owner/search/filters/people": "src/pages/employee/search/SearchPersonPickerPage.tsx",
     "/employee/dashboard": "src/pages/employee/dashboard/DashboardPage.tsx",
+    "/employee/visits": "src/pages/employee/visits/MyVisitsPage.tsx",
     "/employee/assistant": "src/pages/assistant/AssistantPage.tsx",
     "/employee/sale": "src/pages/employee/sale/SelectCustomerPage.tsx",
     "/employee/sale/products": "src/pages/employee/sale/BrowseProductsPage.tsx",
     "/employee/sale/products/:productId": "src/pages/employee/sale/VariantSelectorPage.tsx",
     "/employee/sale/cart": "src/pages/employee/sale/CartPage.tsx",
+    "/employee/sale/carts": "src/pages/employee/sale/CartDraftsPage.tsx",
     "/employee/sale/success": "src/pages/employee/sale/SaleSuccessPage.tsx",
     "/employee/sales": "src/pages/employee/sales/SalesListPage.tsx",
     "/employee/sales/:saleId": "src/components/sales/SaleDetailView.tsx",
@@ -5796,8 +6928,10 @@
     "/employee/inventory/:productId/edit": "src/pages/admin/inventory/AddProductPage.tsx",
     "/employee/inventory/barcodes": "src/pages/admin/inventory/BarcodeGeneratePage.tsx",
     "/employee/inventory/:productId/adjust": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
+    "/employee/inventory/:productId/movements": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
     "/employee/finance": "src/pages/admin/finance/MoneyStatementPage.tsx",
     "/employee/purchases": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
+    "/employee/purchases/party": "src/pages/admin/purchases/SelectSupplierPage.tsx",
     "/employee/purchases/new": "src/pages/admin/purchases/RecordPurchasePage.tsx",
     "/employee/purchases/payments": "src/pages/admin/purchases/SupplierPaymentsPage.tsx",
     "/employee/purchases/payments/:paymentId": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
@@ -5807,6 +6941,8 @@
     "/employee/companies/:companyId": "src/pages/admin/companies/CompanyDetailPage.tsx",
     "/employee/stock": "src/pages/admin/inventory/StockManagementPage.tsx",
     "/employee/search": "src/pages/employee/search/SearchPage.tsx",
+    "/employee/search/filters": "src/pages/employee/search/SearchFiltersPage.tsx",
+    "/employee/search/filters/people": "src/pages/employee/search/SearchPersonPickerPage.tsx",
     "/employee/settings": "src/pages/employee/settings/SettingsPage.tsx",
     "/employee/reports": "src/pages/employee/reports/MyReportsPage.tsx",
     "/employee/activity": "src/pages/employee/activity/ActivityLogPage.tsx",
@@ -5815,6 +6951,6 @@
     "/employee/guide/:kind/:id": "src/pages/shared/GuideDetailPage.tsx",
     "/employee/guide/step/:workflowId/:step": "src/pages/shared/GuideDetailPage.tsx"
   },
-  "scannedAt": "2026-11-16T00:43:51.973Z",
-  "fileCount": 573
+  "scannedAt": "2026-12-04T19:48:47.919Z",
+  "fileCount": 695
 }

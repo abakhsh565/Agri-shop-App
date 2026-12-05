@@ -38,7 +38,7 @@ const ADMIN_MODULES: Record<string, string> = {
   inventory: "/admin/inventory/catalogue",
   sale: "/admin/sale",
   sales: "/admin/sales",
-  purchases: "/admin/purchases",
+  purchases: "/admin/history/purchases",
   payments: "/admin/payments",
   companies: "/admin/companies",
   employees: "/admin/employees",
@@ -202,7 +202,9 @@ export function resolveParentRoute(
     case "companies":
       return `${base}/companies`;
     case "purchases":
-      return `${base}/purchases`;
+      // The owner shell has one purchases screen, the History ledger; the other shells keep
+      // their own delivery list at `/purchases`.
+      return base === "/admin" ? `${base}/history/purchases` : `${base}/purchases`;
     case "sales": {
       const list = `${base}/sales`;
       if (s.length >= 4 && s[1] && s[2] === "return" && s[3] === "confirm") {

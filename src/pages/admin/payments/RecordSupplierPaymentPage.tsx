@@ -10,6 +10,7 @@ import { useThemeStore } from "@/stores/themeStore";
 import type { PaymentMethod } from "@/types";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
+import MissingRecord from "@/components/ui/MissingRecord";
 import { useReturnTo } from "@/lib/useReturnTo";
 
 export default function RecordSupplierPaymentPage() {
@@ -40,7 +41,9 @@ export default function RecordSupplierPaymentPage() {
   const submittingRef = useRef(false);
   const submissionKeyRef = useRef<string | null>(null);
 
-  if (!company) return null;
+  if (!company) {
+    return <MissingRecord title={t("supplier.paySupplier")} backTo={`${base}/companies`} />;
+  }
 
   const paid = Number(amount) || 0;
   const newPayable = Math.max(0, company.outstandingPayable - paid);

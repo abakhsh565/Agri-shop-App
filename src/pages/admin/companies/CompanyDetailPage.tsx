@@ -11,6 +11,7 @@ import PaymentReminderSheet from "@/components/ui/PaymentReminderSheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import LogoTile from "@/components/ui/LogoTile";
 import { useCompaniesStore } from "@/stores/companiesStore";
 import { useProductsStore } from "@/stores/productsStore";
@@ -43,7 +44,6 @@ import {
   Plus,
   Pencil,
   Archive,
-  X,
   MoreVertical,
   Printer,
   Share,
@@ -840,8 +840,6 @@ function EditSupplierSheet({
   onClose: () => void;
 }) {
   const t = useT();
-  const { language } = useThemeStore();
-  const isUrdu = language === "ur";
   const fieldStyle = {
     background: "var(--field-bg)",
     color: "var(--text-primary)",
@@ -849,24 +847,8 @@ function EditSupplierSheet({
   const labelCls = "ds-section-label mb-2";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end"
-      style={{ background: "var(--scrim)" }}
-      onClick={() => !saving && onClose()}
-    >
-      <div
-        className="w-full max-h-[90vh] overflow-y-auto rounded-t-[22px] p-5 pb-7"
-        style={{ background: "var(--tone-sheet)", direction: isUrdu ? "rtl" : "ltr" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>{t("company.editSupplier")}</p>
-          <button onClick={onClose} disabled={saving} style={{ color: "var(--text-secondary)" }}>
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-4">
+    <Sheet open title={t("company.editSupplier")} onClose={() => !saving && onClose()}>
+        <div className="px-5 pb-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <ImageUpload bucket="company-logos" value={logo} onChange={setLogo} shape="square" label={t("company.addLogo")} />
           </div>
@@ -904,17 +886,15 @@ function EditSupplierSheet({
           </div>
 
           {error && <p className="text-xs" style={{ color: "var(--error)" }}>{error}</p>}
+          <button
+            onClick={onSave}
+            disabled={saving}
+            className="w-full h-12 mt-1 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+            style={{ background: "var(--brand)", color: "#0a0a0a" }}
+          >
+            {saving ? t("common.saving") : t("common.save")}
+          </button>
         </div>
-
-        <button
-          onClick={onSave}
-          disabled={saving}
-          className="w-full h-12 mt-5 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-          style={{ background: "var(--brand)", color: "#0a0a0a" }}
-        >
-          {saving ? t("common.saving") : t("common.save")}
-        </button>
-      </div>
-    </div>
+    </Sheet>
   );
 }

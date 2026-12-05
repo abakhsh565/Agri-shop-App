@@ -5,9 +5,11 @@ import NavHeader from "@/components/ui/NavHeader";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import Photo from "@/components/ui/Photo";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Button from "@/components/ui/Button";
 import ImageCrop from "@/components/ui/ImageCrop";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import { CategoryChip } from "@/components/ui/Badge";
 import { unitWord } from "@/lib/inventoryView";
 import { useProductsStore } from "@/stores/productsStore";
@@ -18,7 +20,7 @@ import { referenceCode } from "@/lib/referenceCode";
 import { useShellBase } from "@/lib/useShellBase";
 import { hasPermission } from "@/lib/tenantContext";
 import { rpcDeleteProduct, rpcDeleteProductBarcode, rpcPreviewProductBarcode, rpcSetProductBarcode } from "@/lib/db";
-import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell } from "lucide-react";
+import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell, ShoppingBag, History } from "lucide-react";
 import { getRecommendationsForProduct, type CustomerCropRecord } from "@/lib/recommendationEngine";
 import { loadCustomerCropRows } from "@/lib/reminderEngine";
 import RecommendationReasonLine from "@/components/recommendations/RecommendationReason";
@@ -31,6 +33,7 @@ import { useT } from "@/lib/i18n";
 import { useCatalogueStore } from "@/stores/catalogueStore";
 import { categoryDisplayName } from "@/lib/catalogue";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
 
 // Pesticide and spray are one shelf (0162): a row still stored under the old name reads as
 // the same word a person would say, rather than as undefined.
@@ -63,6 +66,8 @@ export default function ProductDetailPage() {
   // employee side too, and an ungranted one must not be offered at all.
   const canEditProduct = hasPermission("products.edit");
   const canAdjustStock = hasPermission("inventory.adjust");
+  const canCreateSale = hasPermission("sales.create");
+  const canViewMovements = hasPermission("inventory.view");
   const canDeleteProduct = hasPermission("products.delete");
   // The pack's unit word comes from `lib/inventoryView`, the same one the stock screens say a
   // quantity in — so a pack reads the same here as it does on the shelf it sits on.
@@ -203,7 +208,9 @@ export default function ProductDetailPage() {
           : `${product.name} deleted`,
         "success"
       );
-      navigate(`${base}/products`);
+      // `replace`: the deleted product must not stay in the history, or Back lands on this
+      // screen again with no record to show.
+      navigate(`${base}/products`, { replace: true });
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Could not delete.", "error");
     } finally {
@@ -212,7 +219,11 @@ export default function ProductDetailPage() {
     }
   }
 
-  if (!product) return productsReady ? null : <SkeletonList rows={4} />;
+  if (!product) {
+    return productsReady
+      ? <MissingRecord title={t("sale.productDetails")} backTo={`${base}/products`} />
+      : <SkeletonList rows={4} />;
+  }
   const bg = initBgColor(product.name);
 
   // Compute stock status
@@ -240,42 +251,68 @@ export default function ProductDetailPage() {
             testId="product-actions"
             title={t("sale.productDetails")}
             label={t("common.more")}
-            actions={[
-              ...(canEditProduct
-                ? [{
-                    icon: Pencil,
-                    label: t("products.editProduct"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
-                    testId: "product-action-edit",
-                  }]
-                : []),
-              ...(canAdjustStock
-                ? [{
-                    icon: TrendingUp,
-                    label: t("products.adjustStock"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
-                    testId: "product-action-adjust",
-                  }]
-                : []),
-              ...(canEditProduct
-                ? [{
-                    icon: Barcode,
-                    label: t("products.generateBarcode"),
-                    disabled: barcodeMinting,
-                    onClick: () =>
-                      product.barcode
-                        ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
-                        : void handleGenerateBarcode(),
-                    testId: "product-barcode-generate",
-                  }]
-                : []),
+            groups={[
+              {
+                id: "sell",
+                actions: [
+                  ...(canCreateSale
+                    ? [{
+                        icon: ShoppingBag,
+                        label: t("products.newSale"),
+                        onClick: () => navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } }),
+                        testId: "product-action-new-sale",
+                      }]
+                    : []),
+                  ...(canAdjustStock
+                    ? [{
+                        icon: TrendingUp,
+                        label: t("products.adjustStock"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
+                        testId: "product-action-adjust",
+                      }]
+                    : []),
+                ],
+              },
+              {
+                id: "manage",
+                actions: [
+                  ...(canViewMovements
+                    ? [{
+                        icon: History,
+                        label: t("products.movementHistory"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/movements`),
+                        testId: "product-action-movements",
+                      }]
+                    : []),
+                  ...(canEditProduct
+                    ? [{
+                        icon: Pencil,
+                        label: t("products.editProduct"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
+                        testId: "product-action-edit",
+                      }, {
+                        icon: Barcode,
+                        label: t("products.generateBarcode"),
+                        disabled: barcodeMinting,
+                        onClick: () =>
+                          product.barcode
+                            ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
+                            : void handleGenerateBarcode(),
+                        testId: "product-barcode-generate",
+                      }]
+                    : []),
+                ],
+              },
               ...(canDeleteProduct
                 ? [{
-                    icon: Trash2,
-                    label: t("products.deleteProduct"),
-                    destructive: true,
-                    onClick: () => setToDelete(true),
-                    testId: "product-action-delete",
+                    id: "danger",
+                    actions: [{
+                      icon: Trash2,
+                      label: t("products.deleteProduct"),
+                      destructive: true,
+                      onClick: () => setToDelete(true),
+                      testId: "product-action-delete",
+                    }],
                   }]
                 : []),
             ]}
@@ -367,6 +404,22 @@ export default function ProductDetailPage() {
             </p>
           </div>
         </div>
+
+        {/* The product is already chosen, so a sale started here opens its pack counters
+            directly. Starting a walk-in draft first means the item cannot land in another
+            customer's half-finished sale (the cart keeps several). */}
+        {canCreateSale && (
+          <Button
+            fullWidth
+            onClick={() =>
+              navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } })
+            }
+            testId="product-new-sale"
+          >
+            <ShoppingBag size={16} className="me-2" />
+            {t("products.newSale")}
+          </Button>
+        )}
 
         {/* ── BARCODE (inside product card if exists) ── */}
         {product.barcode && (
@@ -496,20 +549,9 @@ export default function ProductDetailPage() {
 
       </div>
 
-      {/* Edit Product Bottom Sheet */}
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setEditing(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div
-            className="relative w-full max-w-md rounded-t-[24px] p-6 pb-8 animate-slide-up"
-            style={{ background: "var(--tone-sheet)", border: "1px solid var(--divider)", borderBottom: "none" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Handle bar */}
-            <div className="flex justify-center mb-4">
-              <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-            </div>
-            <p className="text-base font-bold text-center mb-5" style={{ color: "var(--text-primary)" }}>{t("products.editProduct")}</p>
+      {/* Edit Product — the shared sheet, so every form keeps the same anatomy. */}
+      <Sheet open={editing} title={t("products.editProduct")} onClose={() => setEditing(false)}>
+          <div className="px-6 pb-8 flex flex-col">
             {/* Image in popup */}
             <div className="flex flex-col items-center mb-5">
               <div className="relative">
@@ -555,8 +597,7 @@ export default function ProductDetailPage() {
               >{saving ? t("common.saving") : t("common.save")}</button>
             </div>
           </div>
-        </div>
-      )}
+      </Sheet>
 
       <ConfirmDialog
         open={toDelete}

@@ -52,7 +52,7 @@ const SCREENS: Screen[] = [
   {
     file: 'src/pages/admin/purchases/RecordPurchasePage.tsx',
     write: 'rpcCreatePurchase(',
-    then: 'navigate("/admin/purchases"',
+    then: 'navigate("/admin/history/purchases"',
   },
   {
     file: 'src/pages/admin/payments/RecordSupplierPaymentPage.tsx',

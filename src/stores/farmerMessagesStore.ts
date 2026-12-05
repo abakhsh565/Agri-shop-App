@@ -52,6 +52,12 @@ export interface CreditRequest {
   requested_note: string | null;
   /** The products the farmer picked in the app; one or more, same shape as offer_lines. */
   request_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
+  /** How he said he will pay. Null on a request made before 0373. */
+  payment_type: "full" | "credit" | null;
+  /** What he pays at the counter now; the rest is the credit part. */
+  pay_now: number | null;
+  /** The delivery he picked in the app (e.g. Standard). */
+  delivery_option: string | null;
   offer_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
   offer_total: number | null;
   offer_due_on: string | null;
@@ -165,6 +171,16 @@ interface FarmerMessagesState {
   /** The shop's printed farmer code, made on first look and stable afterwards. */
   shopJoinCode: () => Promise<{ code: string; shop_name: string }>;
   send: (farmerId: string, body: string, via: "app" | "whatsapp") => Promise<{ delivered_to_app: boolean }>;
+  /** Close one conversation and remove the person from the Messages list. Customer rows stay. */
+  deleteChat: (farmerId: string) => Promise<void>;
+  /** Correct a request only while the shop has not answered it yet (enforced by the RPC). */
+  updateRequest: (
+    kind: "credit" | "visit",
+    id: string,
+    input: { amount?: number | null; note?: string | null; purpose?: string | null },
+  ) => Promise<void>;
+  /** Withdraw a request only while it is still untouched (enforced by the RPC). */
+  deleteRequest: (kind: "credit" | "visit", id: string) => Promise<void>;
   /** Record a voice note: upload the bytes, then let the server write the message. */
   sendVoice: (farmerId: string, blob: Blob, mimeType: string, durationMs: number) => Promise<void>;
   /** Send a photo, with an optional caption. */
@@ -172,14 +188,14 @@ interface FarmerMessagesState {
   /** The conversation's files, keyed by message id. Called with the thread. */
   loadMedia: (farmerId: string) => Promise<void>;
   markRead: (farmerId: string) => Promise<void>;
-  reviseOffer: (input: {
-    requestId: string;
-    lines: Array<{ name: string; qty: number; unit: string; price: number }>;
-    total: number;
-    dueOn?: string | null;
-    note?: string | null;
-  }) => Promise<void>;
-  closeRequest: (requestId: string) => Promise<void>;
+  /**
+   * The shop's answer, in one tap: accept or reject the order the farmer sent.
+   *
+   * There is no offer to compose any more — the farmer already stated the products, the payment
+   * and the delivery, so the dealer's decision is one word. The server writes the answer into the
+   * conversation, which is what tells the farmer and rings his phone (0329/0373).
+   */
+  decideRequest: (requestId: string, accept: boolean) => Promise<void>;
   scheduleVisit: (input: {
     visitId: string;
     employeeId: string;
@@ -351,6 +367,34 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
     fail(lastError);
   },
 
+  async deleteChat(farmerId) {
+    const { error } = await supabase.rpc("delete_farmer_chat", { p_farmer_id: farmerId });
+    if (error) fail(error);
+    set({
+      threads: get().threads.filter((row) => row.farmer_id !== farmerId),
+      thread: get().thread?.farmer.id === farmerId ? null : get().thread,
+    });
+  },
+
+  async updateRequest(kind, id, input) {
+    const { error } = await supabase.rpc("update_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+      p_amount: input.amount ?? null,
+      p_note: input.note ?? null,
+      p_purpose: input.purpose ?? null,
+    });
+    if (error) fail(error);
+  },
+
+  async deleteRequest(kind, id) {
+    const { error } = await supabase.rpc("delete_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+    });
+    if (error) fail(error);
+  },
+
   async sendVoice(farmerId, blob, mimeType, durationMs) {
     const uploaded = await uploadChatMedia({
       farmerId,
@@ -416,21 +460,11 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
     await supabase.rpc("mark_farmer_thread_read", { p_farmer_id: farmerId });
   },
 
-  async reviseOffer(input) {
-    const { error } = await supabase.rpc("revise_farmer_credit_request", {
-      p_request_id: input.requestId,
-      p_lines: input.lines,
-      p_total: input.total,
-      p_due_on: input.dueOn ?? null,
-      p_note: input.note ?? null,
-    });
-    if (error) fail(error);
-  },
-
-  async closeRequest(requestId) {
-    const { error } = await supabase.rpc("close_farmer_credit_request", {
+  async decideRequest(requestId, accept) {
+    const { error } = await supabase.rpc("decide_farmer_credit_request", {
       p_request_id: requestId,
-      p_reason: null,
+      p_accept: accept,
+      p_note: null,
     });
     if (error) fail(error);
   },
