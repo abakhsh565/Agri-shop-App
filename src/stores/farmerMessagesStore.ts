@@ -173,6 +173,7 @@ interface FarmerMessagesState {
   send: (farmerId: string, body: string, via: "app" | "whatsapp") => Promise<{ delivered_to_app: boolean }>;
   /** Close one conversation and remove the person from the Messages list. Customer rows stay. */
   deleteChat: (farmerId: string) => Promise<void>;
+  removeMessage: (farmerId: string, messageId: string) => Promise<void>;
   /** Correct a request only while the shop has not answered it yet (enforced by the RPC). */
   updateRequest: (
     kind: "credit" | "visit",
@@ -374,6 +375,14 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
       threads: get().threads.filter((row) => row.farmer_id !== farmerId),
       thread: get().thread?.farmer.id === farmerId ? null : get().thread,
     });
+  },
+
+  async removeMessage(farmerId, messageId) {
+    const { error } = await supabase.rpc("delete_farmer_message", { p_message_id: messageId });
+    if (error) fail(error);
+    // The transcript is the server's answer, not a local splice: reload it so a delete the server
+    // refused cannot look like a delete on this phone.
+    await get().loadThread(farmerId, { markRead: false });
   },
 
   async updateRequest(kind, id, input) {

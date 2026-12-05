@@ -17,6 +17,7 @@ import {
   Star,
   Copy,
   Forward,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -192,6 +193,9 @@ export default function FarmerThreadPage() {
   const [starsOpen, setStarsOpen] = useState(false);
   const [forwardOpen, setForwardOpen] = useState(false);
   const [forwardBusy, setForwardBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<FarmerMessage | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const removeMessage = useFarmerMessagesStore((s) => s.removeMessage);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const atBottomRef = useRef(true);
@@ -224,6 +228,26 @@ export default function FarmerThreadPage() {
         ].slice(0, 200);
     setStarred(next);
     writeStarred(farmerId, next);
+  }
+
+  /** Remove one message for both sides, after the confirm sheet has asked. */
+  async function deleteMessage() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setError("");
+    try {
+      await removeMessage(farmerId, deleteTarget.id);
+      // A kept message that no longer exists is not kept anywhere: drop its bookmark too.
+      const next = starred.filter((row) => row.id !== deleteTarget.id);
+      setStarred(next);
+      writeStarred(farmerId, next);
+      setDeleteTarget(null);
+      addToast(t("chat.deleted"), "success");
+    } catch {
+      setError(t("chat.actionFailed"));
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   async function copyMessage(message: FarmerMessage) {
@@ -1364,8 +1388,50 @@ export default function FarmerThreadPage() {
                   },
                 ],
               },
+              {
+                id: "delete",
+                title: "",
+                actions: [
+                  {
+                    id: "delete-message",
+                    icon: Trash2,
+                    title: t("chat.delete"),
+                    danger: true,
+                    onClick: () => {
+                      if (actionMessage) setDeleteTarget(actionMessage);
+                      setActionMessage(null);
+                    },
+                  },
+                ],
+              },
             ] as SheetActionGroup[]}
           />
+        </Sheet>
+
+        {/* Deleting is the one action that cannot be taken back, so it gets its own question
+            instead of one tap in a list. */}
+        <Sheet
+          open={deleteTarget !== null}
+          title={t("chat.deleteTitle")}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <div className="px-4 pb-6 flex flex-col gap-3">
+            <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+              {t("chat.deleteBody")}
+            </p>
+            <Button
+              variant="danger"
+              fullWidth
+              loading={deleteBusy}
+              onClick={() => void deleteMessage()}
+              testId="chat-delete-confirm"
+            >
+              {t("chat.delete")}
+            </Button>
+            <Button variant="ghost" fullWidth disabled={deleteBusy} onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
         </Sheet>
 
         {/* The kept messages, apart from the stream: the owner does not have to scroll back to
