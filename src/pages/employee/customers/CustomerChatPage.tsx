@@ -250,7 +250,7 @@ export default function CustomerChatPage() {
           className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
           data-testid="customer-chat-open-profile"
         >
-          <LogoTile name={customer.name} size={38} />
+          <LogoTile name={customer.name} src={customer.imageUrl} size={38} />
           <span className="min-w-0 flex flex-col">
             <span className="text-16 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
               {customer.name}

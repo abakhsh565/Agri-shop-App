@@ -3,6 +3,7 @@ import { ContactRound } from "lucide-react";
 import {
   canListContacts,
   pickContact,
+  requestContactAccess,
   ContactPickError,
   type PickedContact,
 } from "@/lib/contacts";
@@ -48,6 +49,14 @@ export default function ContactPickButton({
     // Contact Picker API only opens the system chooser; use that path rather than pretending a
     // list can be read from it.
     if (canListContacts()) {
+      // ASK FIRST, THEN OPEN (owner, 2026-12-05). The full screen used to open and only then ask,
+      // so the OS dialog appeared over a list that had already painted its empty state. Asking on
+      // the tap makes the permission the first thing the reader sees, and the screen only opens
+      // once the answer is known.
+      const access = await requestContactAccess();
+      if (access === "blocked" || access === "denied") {
+        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
+      }
       setScreenOpen(true);
       return;
     }
@@ -118,7 +127,7 @@ export default function ContactPickButton({
         border: "1px solid var(--divider)",
       }}
     >
-      <ContactRound size={12} /> {t("contacts.pick")}
+      <ContactRound size={12} /> {t("contact.pick")}
     </button>
     {screen}
     </>

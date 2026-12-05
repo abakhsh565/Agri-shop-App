@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, ContactRound, Mic, Square } from "lucide-react";
+import { ArrowLeft, Check, Mic, Square } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import Button from "@/components/ui/Button";
 import DateField from "@/components/ui/DateField";
@@ -14,7 +14,7 @@ import { useThemeStore } from "@/stores/themeStore";
 import { navigateBack } from "@/lib/navContext";
 import { useUIStore } from "@/stores/uiStore";
 import { useCustomersStore } from "@/stores/customersStore";
-import { canPickContact, pickContact } from "@/lib/contacts";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import { pkToday } from "@/lib/pkDate";
 import { formatCurrency } from "@/lib/formatters";
 import { listen } from "@/lib/assistant";
@@ -800,31 +800,18 @@ export default function RecordMoneyPage() {
                     aria-label={t("finance.counterparty")}
                   />
                 </div>
-                {/* The phone's contact picker is offered only where the platform actually has
-                    one. Before this, the button was drawn everywhere and a WebView without the
-                    Contact Picker API answered a tap with an error toast — a control that could
-                    only fail. A device that cannot pick contacts simply does not show it. */}
-                {canPickContact() && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const contact = await pickContact();
-                        if (contact?.name) setCounterparty(contact.name);
-                      } catch {
-                        // A refused permission is the reader's choice, not an error to shout about.
-                      }
-                    }}
-                    disabled={saving}
-                    aria-label={t("contacts.pick")}
-                    title={t("contacts.pick")}
-                    data-testid="record-counterparty-contact"
-                    className="size-12 rounded-full flex items-center justify-center shrink-0 active:opacity-70 disabled:opacity-45"
-                    style={{ background: "var(--surface-2)", color: "var(--text-secondary)", border: "1px solid var(--divider)" }}
-                  >
-                    <ContactRound size={17} />
-                  </button>
-                )}
+                {/* One contact control for the whole app (owner, 2026-12-05): this screen used
+                    to call the system picker itself, so it never opened the address-book screen
+                    the forms use and never explained a refused permission. The shared control
+                    asks for access on the tap and lists the book inside the app. */}
+                <ContactPickButton
+                  variant="icon"
+                  disabled={saving}
+                  testId="record-counterparty-contact"
+                  onPick={(contact) => {
+                    if (contact.name) setCounterparty(contact.name);
+                  }}
+                />
               </div>
               {/* A saved customer is a suggestion, not a lock: the field still accepts a name
                   typed by hand. The contact button is the same native picker the customer form

@@ -31,7 +31,7 @@ export default function SelectCustomerPage() {
       c.phone.includes(search))
   );
 
-  function continueWith(customer: Customer | null) {
+  function continueWith(customer: Customer | null, replace = false) {
     // Changing the customer of the sale already on screen is an edit, not a new sale; arriving
     // fresh from "New sale" starts a draft of its own, so an earlier customer's goods stay
     // exactly where they were (owner, 2026-11-17).
@@ -41,7 +41,7 @@ export default function SelectCustomerPage() {
       navigate(`${base}/sale/cart`, { replace: true });
     } else {
       startSale(customer);
-      navigate(`${base}/sale/products`);
+      navigate(`${base}/sale/products`, replace ? { replace: true } : undefined);
     }
   }
 
@@ -58,7 +58,11 @@ export default function SelectCustomerPage() {
     const c = customers.find((x) => x.id === preselectedId);
     if (!c) return;
     pickedRef.current = true;
-    select(c);
+    // REPLACED, not pushed. A customer record opens the sale with `?customerId=…`; pushing the
+    // product screen left the chooser underneath, and its own effect forwarded straight back to
+    // the products list on the next Back — a loop with no way out of the sale. Replacing the
+    // chooser entry makes Back return to the record the sale started from.
+    continueWith(c, true);
     // `select` is stable for this purpose: it only reads the cart setter and history.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselectedId, customers]);

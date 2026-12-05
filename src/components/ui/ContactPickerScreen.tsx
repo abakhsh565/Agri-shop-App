@@ -25,6 +25,9 @@ type ScreenState =
   | { phase: "ready"; rows: ContactEntry[] }
   | { phase: "unavailable"; reason: "blocked" | "unsupported" | "failed" };
 
+/** A permission dialog the reader never answered must not leave the screen shimmering forever. */
+const LOAD_TIMEOUT_MS = 12000;
+
 /**
  * The phone's address book, as its own screen.
  *
@@ -57,16 +60,29 @@ export default function ContactPickerScreen({
   const [manualName, setManualName] = useState("");
   const [manualPhone, setManualPhone] = useState("");
   const [manualError, setManualError] = useState("");
+  // Bumped by "Try again": the load effect re-runs when the phone's permission has changed.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     setQuery("");
     setSelected(new Set());
     setManualName("");
     setManualPhone("");
     setManualError("");
     setState({ phase: "loading" });
+
+    // The OS permission dialog is answered outside this app. If it is dismissed, blocked by a
+    // policy, or never resolved, the promise would hang and the screen would show its skeleton
+    // for ever — the "empty screen with a light shimmer" the owner saw. A timeout is the only
+    // thing that can tell "still waiting" from "never coming".
+    timer = setTimeout(() => {
+      // Cleared as soon as the list settles, so reaching here means the read never answered.
+      if (alive) setState({ phase: "unavailable", reason: "failed" });
+    }, LOAD_TIMEOUT_MS);
+
     listContacts()
       .then((rows) => {
         if (alive) setState({ phase: "ready", rows });
@@ -78,11 +94,16 @@ export default function ContactPickerScreen({
           phase: "unavailable",
           reason: code === "blocked" ? "blocked" : code === "unsupported" ? "unsupported" : "failed",
         });
+      })
+      .finally(() => {
+        if (timer) clearTimeout(timer);
       });
+
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [open]);
+  }, [open, attempt]);
 
   const filtered = useMemo(() => {
     if (state.phase !== "ready") return [];
@@ -165,6 +186,7 @@ export default function ContactPickerScreen({
               setManualError("");
             }}
             onUse={useManual}
+            onRetry={() => setAttempt((value) => value + 1)}
           />
         ) : filtered.length === 0 ? (
           <EmptyState
@@ -242,6 +264,7 @@ function ManualFallback({
   onName,
   onPhone,
   onUse,
+  onRetry,
 }: {
   reason: "blocked" | "unsupported" | "failed";
   name: string;
@@ -250,6 +273,7 @@ function ManualFallback({
   onName: (value: string) => void;
   onPhone: (value: string) => void;
   onUse: () => void;
+  onRetry: () => void;
 }) {
   const t = useT();
   return (
@@ -268,6 +292,12 @@ function ManualFallback({
           {t(`contact.unavailable.${reason}Body`)}
         </p>
       </div>
+
+      {reason !== "unsupported" && (
+        <Button fullWidth onClick={onRetry} testId="contact-picker-retry">
+          {t("contact.tryAgain")}
+        </Button>
+      )}
 
       <div className="ds-card p-4 flex flex-col gap-3">
         <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
