@@ -99,7 +99,12 @@ describe('DeleteTargetSheet — the branch half archives, and says so', () => {
     expect(storeCode, 'the store still offers an erased/deleted payload').not.toMatch(/\.(deleted|erased)\b/);
 
     expect(sheetCode).toMatch(/if \(!result\.ok \|\| !result\.archived\)/);
-    expect(sheetCode).toMatch(/setDone\(\{ name: result\.archived\.name, fallbackName: result\.archived\.fallbackName \}\)/);
+    // The result and the step it belongs to arrive as ONE phase, so the sheet cannot show
+    // step 4 without a result or carry a stale result into step 3.
+    expect(sheetCode).not.toMatch(/setDone\s*\(/);
+    expect(sheetCode).toMatch(
+      /setPhase\(\{\s*step: 4,\s*result: \{ name: result\.archived\.name, fallbackName: result\.archived\.fallbackName \},\s*\}\)/,
+    );
     // The success screen names the branch that closed and the branch the account landed in.
     expect(storeCode).toMatch(/return \{ ok: true, archived: \{ name: archivedName, fallbackName \} \}/);
     expect(storeCode).toMatch(/rpc\("archive_operating_branch"/);

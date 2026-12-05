@@ -25,7 +25,7 @@ import ListRow from "@/components/ui/ListRow";
 import Sheet from "@/components/ui/Sheet";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { SkeletonList } from "@/components/ui/Skeleton";
-import { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import {
@@ -293,7 +293,9 @@ export default function EmployeeDetailPage() {
         await removeAction(emp!.id);
         addToast(t("empDetail.deletePermanentlyDone", { name: emp!.name }), "success");
         setConfirmAction(null);
-        navigate(employeesParent);
+        // `replace`: the removed person no longer exists, so Back must not return to this
+        // screen and render a person the directory no longer holds.
+        navigate(employeesParent, { replace: true });
         return;
       }
       await updateStatus(confirmAction === "reactivate");
@@ -601,90 +603,122 @@ export default function EmployeeDetailPage() {
         </div>
       </Sheet>
 
-      <Sheet
+      <SectionActionsSheet
         open={actionsOpen}
         title={t("empDetail.actions")}
         onClose={() => setActionsOpen(false)}
-        closeButton={false}
-      >
-        <div className="px-4 pt-1">
-          <ListRow
-            icon={ShieldCheck}
-            title={t("empDetail.manageAccess")}
-            onClick={() => closeAndGo(`${base}/employees/${emp.id}/role`)}
-          />
-          <ListRow
-            icon={Store}
-            title={t("empDetail.manageBranches")}
-            onClick={() => closeAndGo(`${base}/employees/${emp.id}/branches`)}
-          />
-          {canSeeSalary && (
-            <ListRow
-              icon={Wallet}
-              title={t("employeeSalary.title")}
-              onClick={() => closeAndGo(`${base}/employees/${emp.id}/salary`)}
-            />
-          )}
-          {isInvited && (
-            <ListRow
-              icon={Mail}
-              title={t("empDetail.resendInvitation")}
-              onClick={() => closeAndGo(`${base}/employees/${emp.id}/invitation`)}
-            />
-          )}
-          {canViewActivity && (
-            <ListRow
-              icon={History}
-              title={t("empDetail.viewAccessHistory")}
-              onClick={() => closeAndGo(`${base}/settings/hub/people/activity/${emp.id}`)}
-            />
-          )}
-          <ListRow
-            icon={Download}
-            title={t("empDetail.exportDetails")}
-            onClick={exportDetails}
-          />
-          {!emp.isOriginalOwner && isActive && (
-            <ListRow
-              icon={UserX}
-              danger
-              title={isInvited ? t("empDetail.cancelInvite") : t("empDetail.deactivateShort")}
-              onClick={() => {
-                setActionsOpen(false);
-                setConfirmAction(isInvited ? "cancelInvite" : "deactivate");
-              }}
-            />
-          )}
-          {!emp.isOriginalOwner && !isActive && (
-            <ListRow
-              icon={UserCheck}
-              title={t("empDetail.reactivateShort")}
-              onClick={() => {
-                setActionsOpen(false);
-                setConfirmAction("reactivate");
-              }}
-            />
-          )}
-          {canEditAccess && (
-            <ListRow
-              icon={Trash2}
-              danger
-              title={t("empDetail.deletePermanently")}
-              onClick={() => {
-                setActionsOpen(false);
-                setConfirmAction("remove");
-              }}
-            />
-          )}
-          {canEditAccess && (
-            <ListRow
-              icon={UserCheck}
-              title={t("empDetail.customize")}
-              onClick={() => closeAndGo(`${base}/employees/${emp.id}/role?customize=1`)}
-            />
-          )}
-        </div>
-      </Sheet>
+        groups={[
+          {
+            id: "access",
+            title: "",
+            actions: [
+              {
+                id: "access",
+                icon: ShieldCheck,
+                title: t("empDetail.manageAccess"),
+                onClick: () => closeAndGo(`${base}/employees/${emp.id}/role`),
+              },
+              {
+                id: "branches",
+                icon: Store,
+                title: t("empDetail.manageBranches"),
+                onClick: () => closeAndGo(`${base}/employees/${emp.id}/branches`),
+              },
+              ...(canSeeSalary
+                ? [{
+                    id: "salary",
+                    icon: Wallet,
+                    title: t("employeeSalary.title"),
+                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/salary`),
+                  }]
+                : []),
+              ...(isInvited
+                ? [{
+                    id: "resend",
+                    icon: Mail,
+                    title: t("empDetail.resendInvitation"),
+                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/invitation`),
+                  }]
+                : []),
+            ],
+          },
+          {
+            id: "history",
+            title: "",
+            actions: [
+              ...(canViewActivity
+                ? [{
+                    id: "access-history",
+                    icon: History,
+                    title: t("empDetail.viewAccessHistory"),
+                    onClick: () => closeAndGo(`${base}/settings/hub/people/activity/${emp.id}`),
+                  }]
+                : []),
+              {
+                id: "export",
+                icon: Download,
+                title: t("empDetail.exportDetails"),
+                onClick: exportDetails,
+              },
+              ...(canEditAccess
+                ? [{
+                    id: "customize",
+                    icon: UserCheck,
+                    title: t("empDetail.customize"),
+                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/role?customize=1`),
+                  }]
+                : []),
+            ],
+          },
+          {
+            id: "status",
+            title: "",
+            actions: [
+              ...(!emp.isOriginalOwner && !isActive
+                ? [{
+                    id: "reactivate",
+                    icon: UserCheck,
+                    title: t("empDetail.reactivateShort"),
+                    onClick: () => {
+                      setActionsOpen(false);
+                      setConfirmAction("reactivate");
+                    },
+                  }]
+                : []),
+            ],
+          },
+          {
+            id: "danger",
+            title: "",
+            actions: [
+              ...(!emp.isOriginalOwner && isActive
+                ? [{
+                    id: "deactivate",
+                    icon: UserX,
+                    danger: true,
+                    title: isInvited ? t("empDetail.cancelInvite") : t("empDetail.deactivateShort"),
+                    onClick: () => {
+                      setActionsOpen(false);
+                      setConfirmAction(isInvited ? "cancelInvite" : "deactivate");
+                    },
+                  }]
+                : []),
+              ...(canEditAccess
+                ? [{
+                    id: "delete",
+                    icon: Trash2,
+                    danger: true,
+                    title: t("empDetail.deletePermanently"),
+                    onClick: () => {
+                      setActionsOpen(false);
+                      setConfirmAction("remove");
+                    },
+                  }]
+                : []),
+            ],
+          },
+        ]}
+      />
 
       <ConfirmDialog
         open={confirmAction !== null}

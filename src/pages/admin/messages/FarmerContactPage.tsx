@@ -8,6 +8,7 @@ import {
   usePersonConnection,
 } from "@/components/people/PersonConnection";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import { useCustomersStore } from "@/stores/customersStore";
 import { useShellBase } from "@/lib/useShellBase";
 import { useT } from "@/lib/i18n";
 import { whatsappShareUrl } from "@/lib/appInvite";
@@ -32,10 +33,17 @@ export default function FarmerContactPage() {
   const thread = useFarmerMessagesStore((s) => s.thread);
   const threads = useFarmerMessagesStore((s) => s.threads);
   const loadThread = useFarmerMessagesStore((s) => s.loadThread);
+  const customers = useCustomersStore((s) => s.customers);
+  const customersReady = useCustomersStore((s) => s.ready);
+  const loadCustomers = useCustomersStore((s) => s.load);
 
   useEffect(() => {
     if (farmerId) void loadThread(farmerId, { markRead: false });
   }, [farmerId, loadThread]);
+
+  useEffect(() => {
+    if (!customersReady) void loadCustomers();
+  }, [customersReady, loadCustomers]);
 
   const farmer = thread && thread.farmer.id === farmerId ? thread.farmer : null;
   const conn = usePersonConnection({
@@ -76,11 +84,24 @@ export default function FarmerContactPage() {
     return () => window.removeEventListener("person-connection-changed", onChange);
   }, [conn]);
 
-  // Connected, this is the same person the customer book holds — so the screen becomes that
-  // record in place, with its money, Khata and tabs. No extra route, no second design: the short
-  // page only exists for the gap before the link. Disconnecting drops back to it.
-  if (conn.connected && conn.other?.id) {
-    return <CustomerProfilePage customerId={conn.other.id} />;
+  // Connected AND visible in the branch being worked in, this is the customer record itself. The
+  // link is shop-wide but customer rows are branch-scoped (0241): a link to a customer with no
+  // activity in this branch cannot be opened here. Sending that id to CustomerProfilePage produced
+  // the "record is no longer available" dead end the owner reported; keep the farmer's own page and
+  // say which branch the customer belongs to instead.
+  const linkedCustomer =
+    conn.connected && conn.other?.id ? customers.find((row) => row.id === conn.other!.id) ?? null : null;
+
+  if (conn.connected && conn.other?.id && !customersReady) {
+    return (
+      <div className="pt-4 px-4">
+        <Skeleton className="h-[104px] w-full" />
+      </div>
+    );
+  }
+
+  if (linkedCustomer) {
+    return <CustomerProfilePage customerId={linkedCustomer.id} />;
   }
 
   if (!farmer) {
@@ -127,14 +148,34 @@ export default function FarmerContactPage() {
         },
         {
           icon: Link2,
-          label: conn.connected ? t("link.manageConnection") : t("connect.short"),
-          onClick: conn.connected ? conn.openManage : conn.openConnect,
+          // None of the three doors asks a question it can answer itself: connected manages,
+          // a phone match opens the one-tap confirmation, and no record adds the farmer directly.
+          label: conn.connected
+            ? t("link.manageConnection")
+            : conn.matched
+              ? t("connect.short")
+              : t("link.addAsCustomer"),
+          onClick: conn.connected
+            ? conn.openManage
+            : conn.matched
+              ? conn.openConnect
+              : () => void conn.addAsCustomer(),
           emphasis: true,
           testId: "farmer-contact-connect",
         },
       ]}
     >
       <div className="px-4 flex flex-col gap-3.5">
+        {conn.connected && conn.other?.id && !linkedCustomer && (
+          <div className="ds-card p-4 flex flex-col gap-1" data-testid="customer-other-branch">
+            <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+              {t("connect.otherBranchTitle")}
+            </p>
+            <p className="text-11 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {t("connect.otherBranchBody")}
+            </p>
+          </div>
+        )}
         <PersonConnectionCard conn={conn} />
       </div>
       {requestItems.length > 0 && (

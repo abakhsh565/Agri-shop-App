@@ -15,7 +15,8 @@
  *   2. Offering only the tools that account holds. The list is computed from the same
  *      `get_my_permissions()` the app's screens use.
  *   3. Keeping nothing. There is no store here, no table write, no log of the conversation: the
- *      transcript lives in the app's memory and comes back as context with the next question.
+ *      transcript lives in the app's session storage and comes back as context with the next
+ *      question, so moving between screens keeps it and closing the app clears it.
  */
 import { makeClient, TOOLS_BY_NAME, toolsFor } from "./tools.mjs";
 import { ask } from "./providers.mjs";

@@ -1,7 +1,5 @@
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
-import ListCard from "@/components/ui/ListCard";
-import ListRow from "@/components/ui/ListRow";
 import SheetActionGroups, { type SheetActionGroup } from "@/components/ui/SheetActionGroups";
 
 export type { SheetActionGroup };
@@ -19,7 +17,7 @@ export interface SectionAction {
 interface SectionActionsSheetProps {
   open: boolean;
   onClose: () => void;
-  /** Sheet title — the screen's own name, so the sheet always says where it came from. */
+  /** Accessible name for the action list; the sheet itself draws no heading. */
   title: string;
   /** A flat list. Screens with more than three actions should pass `groups` instead. */
   actions?: SectionAction[];
@@ -39,27 +37,17 @@ interface SectionActionsSheetProps {
  * has the same height, insets and icons as Settings, the customer hub and the sales overflow.
  */
 export default function SectionActionsSheet({ open, onClose, title, actions, groups }: SectionActionsSheetProps) {
+  // A flat action list is still grouped: ordinary actions together, then the one destructive
+  // action on a card of its own, so "delete" never sits shoulder-to-shoulder with "share".
+  const flat = actions ?? [];
+  const derivedGroups: SheetActionGroup[] = [
+    { id: "actions", title: "", actions: flat.filter((action) => !action.danger) },
+    { id: "danger", title: "", actions: flat.filter((action) => action.danger) },
+  ].filter((group) => group.actions.length > 0);
+
   return (
-    <Sheet open={open} title={title} onClose={onClose} closeButton={false}>
-      {groups ? (
-        <SheetActionGroups groups={groups} />
-      ) : (
-        <div className="px-4 pt-1">
-          <ListCard>
-            {(actions ?? []).map((action) => (
-              <ListRow
-                key={action.id}
-                testId={`section-action-${action.id}`}
-                icon={action.icon}
-                title={action.title}
-                description={action.description}
-                danger={action.danger}
-                onClick={action.onClick}
-              />
-            ))}
-          </ListCard>
-        </div>
-      )}
+    <Sheet open={open} title={title} onClose={onClose} closeButton={false} hideTitle flush>
+      <SheetActionGroups groups={groups ?? derivedGroups} />
     </Sheet>
   );
 }

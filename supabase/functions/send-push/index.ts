@@ -159,8 +159,9 @@ function androidNotification(body: string | null) {
     // silently, and a cut-off sentence is worse than a short one.
     ...(body ? { body } : {}),
     icon: "ic_stat_agrishop",
-    // The brand green of `resources/Brand logo.svg`, which the drawable is built from.
-    color: "#70B20B",
+    // The brand green of the current mark (`resources/logo-badge.svg`), which the drawable is
+    // built from. #70B20B was the retired four-blade logo's fill and made the shade look off-brand.
+    color: "#84CC16",
   };
 }
 

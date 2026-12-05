@@ -8,6 +8,11 @@ import ListRow from "@/components/ui/ListRow";
 import { pkDate, pkDateFromISO, pkMonthStart, pkWeekStart, pkYesterday } from "@/lib/pkDate";
 import Button from "@/components/ui/Button";
 import DateRangeSheet from "@/components/ui/DateRangeSheet";
+import HistoryPeriodTabs, {
+  HISTORY_PERIOD_DAYS,
+  historyDaysAgo,
+  type HistoryPeriodId,
+} from "@/components/ui/HistoryPeriodTabs";
 import EmptyState from "@/components/ui/EmptyState";
 import Photo from "@/components/ui/Photo";
 import SearchBar from "@/components/ui/SearchBar";
@@ -36,8 +41,7 @@ export type HistoryKind =
   | "returns"
   | "customer-payments"
   | "supplier-payments"
-  | "money"
-  | "stock";
+  | "money";
 
 interface KindInfo {
   labelKey: I18nKey;
@@ -52,26 +56,6 @@ export const HISTORY_KINDS: Record<HistoryKind, KindInfo> = {
   "customer-payments": { labelKey: "history.customerPayments", permission: "payments.view" },
   "supplier-payments": { labelKey: "history.supplierPayments", permission: "purchases.view" },
   money: { labelKey: "history.money", permission: "payments.view" },
-  stock: { labelKey: "history.stock", permission: "products.view" },
-};
-
-type PeriodId = "1d" | "1w" | "1m" | "3m" | "1y" | "custom";
-
-const PERIODS: Array<{ id: PeriodId; labelKey: I18nKey }> = [
-  { id: "1d", labelKey: "history.period1d" },
-  { id: "1w", labelKey: "history.period1w" },
-  { id: "1m", labelKey: "history.period1m" },
-  { id: "3m", labelKey: "history.period3m" },
-  { id: "1y", labelKey: "history.period1y" },
-  { id: "custom", labelKey: "history.custom" },
-];
-
-const PERIOD_DAYS: Record<Exclude<PeriodId, "custom">, number> = {
-  "1d": 0,
-  "1w": 6,
-  "1m": 29,
-  "3m": 89,
-  "1y": 364,
 };
 
 interface TxDetailRow {
@@ -115,15 +99,6 @@ function related(row: Record<string, unknown>, key: string): Record<string, unkn
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-function isoDay(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function daysAgo(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return isoDay(date);
-}
 
 function statusPill(
   status: string,
@@ -391,37 +366,9 @@ async function loadTransactions(
     });
   }
 
-  const { data, error } = await supabase
-    .from("stock_adjustments")
-    .select("id,product_name,variant_name,adjustment_type,qty_change,qty_before,qty_after,reason,adjusted_by,created_at")
-    .gte("created_at", start)
-    .lte("created_at", end)
-    .order("created_at", { ascending: false });
-  // A failed read must reach the caller as a failure: `(data ?? [])` alone turns "the server
-  // could not be reached" into "this range is empty".
-  if (error) throw error;
-  return ((data ?? []) as Record<string, unknown>[]).map((row) => {
-    const change = money(row.qty_change);
-    const product = text(row.product_name) || text(row.variant_name) || t("history.stock");
-    return {
-      id: text(row.id),
-      title: product,
-      meta: when(text(row.created_at)),
-        at: text(row.created_at),
-      sub: [text(row.adjustment_type), text(row.adjusted_by)].filter(Boolean).join(" · "),
-      amount: null,
-      quantity: `${change > 0 ? "+" : ""}${change}`,
-      detail: [
-        { label: t("history.stock"), value: product },
-        { label: t("history.date"), value: when(text(row.created_at)) },
-        { label: t("history.adjustment"), value: text(row.adjustment_type) },
-        { label: t("history.qtyBefore"), value: String(money(row.qty_before)) },
-        { label: t("history.qtyAfter"), value: String(money(row.qty_after)) },
-        { label: t("history.recordedBy"), value: text(row.adjusted_by) },
-        { label: t("history.notes"), value: text(row.reason) },
-      ].filter((detail) => detail.value),
-    };
-  });
+  // Every remaining kind has its own branch above. A kind added without one fails here rather
+  // than silently reading the stock table, which is no longer part of this screen.
+  throw new Error(`Unknown history kind: ${kind}`);
 }
 
 /**
@@ -444,7 +391,7 @@ export default function AdminHistoryListPage() {
   const info = HISTORY_KINDS[kind];
   const today = pkToday();
 
-  const [period, setPeriod] = useState<PeriodId>("1m");
+  const [period, setPeriod] = useState<HistoryPeriodId>("1m");
   const [customFrom, setCustomFrom] = useState(today);
   const [customTo, setCustomTo] = useState(today);
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -474,7 +421,7 @@ export default function AdminHistoryListPage() {
 
   const photoFor = (name: string) => imageByName.get(name.trim().toLowerCase());
 
-  const from = period === "custom" ? customFrom : daysAgo(PERIOD_DAYS[period]);
+  const from = period === "custom" ? customFrom : historyDaysAgo(HISTORY_PERIOD_DAYS[period]);
   const to = period === "custom" ? customTo : today;
 
   const allowed = hasPermission(info.permission);
@@ -657,37 +604,14 @@ export default function AdminHistoryListPage() {
         }
       />
 
-      {/* The range, as the reference's tabs: one row, the active period underlined. */}
-      <div className="px-4" data-testid="history-periods">
-        <div className="flex items-stretch justify-between" style={{ borderBottom: "1px solid var(--divider)" }}>
-          {PERIODS.map((option) => {
-            const active = period === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => {
-                  if (option.id === "custom") setRangeOpen(true);
-                  else setPeriod(option.id);
-                }}
-                aria-pressed={active}
-                className="relative flex-1 h-11 text-13 font-semibold"
-                style={{ color: active ? "var(--text-primary)" : "var(--text-secondary)" }}
-                data-testid={`history-period-${option.id}`}
-              >
-                {t(option.labelKey)}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-2 bottom-0 h-[2px] rounded-full"
-                    style={{ background: "var(--text-primary)" }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* The range, as the reference's tabs: one row, the active period underlined, and a
+          sideways flick moves it to the next period. */}
+      <HistoryPeriodTabs
+        value={period}
+        onChange={setPeriod}
+        onCustom={() => setRangeOpen(true)}
+        testIdPrefix="history"
+      />
 
       {/* Custom is the one period that needs a decision, so it asks in the sheet the app already
           uses for a date range instead of parking two fields under the tabs every day. */}

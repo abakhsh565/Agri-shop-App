@@ -25,7 +25,11 @@ export interface SheetActionGroup {
 export default function SheetActionGroups({ groups }: { groups: SheetActionGroup[] }) {
   const visible = groups.filter((group) => group.actions.length > 0);
   return (
-    <div className="px-4 pt-1 flex flex-col gap-3" data-testid="sheet-action-groups">
+    <div
+      className="px-4 pt-2 flex flex-col gap-3"
+      style={{ paddingBottom: "calc(16px + var(--safe-bottom))" }}
+      data-testid="sheet-action-groups"
+    >
       {visible.map((group) => (
         <ListCard key={group.id}>
           {group.actions.map((action) => (

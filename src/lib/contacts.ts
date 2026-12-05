@@ -34,6 +34,11 @@ export class ContactPickError extends Error {
   }
 }
 
+/** One selectable phone number from the address book. */
+export interface ContactEntry extends PickedContact {
+  id: string;
+}
+
 interface RawContact {
   name?: string[];
   tel?: string[];
@@ -140,6 +145,60 @@ export async function requestContactAccess(): Promise<ContactAccess> {
     return status.contacts === "denied" ? "blocked" : "denied";
   } catch {
     return "denied";
+  }
+}
+
+/**
+ * Can this shell list the address book inside our own screen?
+ *
+ * Only the installed app can: the browser's Contact Picker API opens the system chooser but does
+ * not expose the list. On the web the same button falls back to that system chooser.
+ */
+export function canListContacts(): boolean {
+  return nativeContactsAvailable();
+}
+
+/**
+ * The whole address book, one row per phone number.
+ *
+ * A person with a mobile and an office number is two choices, because the number is what the form
+ * stores. Asking for the permission here is deliberate: the picker screen is opened by a tap, and
+ * this is the moment the app can explain why it needs the address book.
+ */
+export async function listContacts(): Promise<ContactEntry[]> {
+  const contacts = await nativeContacts();
+  if (!contacts) throw new ContactPickError("unsupported");
+
+  const access = await requestContactAccess();
+  if (access === "blocked" || access === "denied") throw new ContactPickError("blocked");
+  if (access === "unsupported") throw new ContactPickError("unsupported");
+
+  try {
+    const result = await contacts.getContacts({ projection: { name: true, phones: true } });
+    const rows: ContactEntry[] = [];
+    const seen = new Set<string>();
+    for (const contact of result.contacts ?? []) {
+      const name = String(contact.name?.display ?? "").trim();
+      (contact.phones ?? []).forEach((phone, index) => {
+        const number = String(phone.number ?? "").trim();
+        if (!number) return;
+        const key = number.replace(/\D/g, "");
+        if (!key || seen.has(`${name}|${key}`)) return;
+        seen.add(`${name}|${key}`);
+        rows.push({
+          id: `${contact.contactId}:${index}`,
+          name: name || number,
+          phone: number,
+        });
+      });
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name));
+  } catch (error) {
+    const message = String((error as { message?: string })?.message ?? "").toLowerCase();
+    if (message.includes("denied") || message.includes("permission")) {
+      throw new ContactPickError("blocked");
+    }
+    throw new ContactPickError("failed");
   }
 }
 

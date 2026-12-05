@@ -54,9 +54,9 @@ const GATED: Array<[file: string, gate: RegExp, howItWaits: string]> = [
   // ── Employee ─────────────────────────────────────────────────────────────
   ["src/pages/employee/sales/SalesListPage.tsx", /\{!ready \? \(/, "waits for salesStore.ready"],
   ["src/pages/employee/products/ProductsListPage.tsx", /!ready \? \(/, "waits for productsStore.ready"],
-  ["src/pages/employee/products/ProductDetailPage.tsx", /productsReady \? null : <SkeletonList/, "waits before claiming 'not found'"],
+  ["src/pages/employee/products/ProductDetailPage.tsx", /productsReady\s*\?\s*<MissingRecord[\s\S]{0,200}?<SkeletonList/, "waits before claiming 'not found'"],
   ["src/pages/employee/customers/CustomersListPage.tsx", /\{!ready \? \(/, "waits for customersStore.ready"],
-  ["src/pages/employee/customers/CustomerProfilePage.tsx", /customersReady \? null : <SkeletonList/, "waits before rendering a blank screen"],
+  ["src/pages/employee/customers/CustomerProfilePage.tsx", /customersReady\s*\?\s*<MissingRecord[\s\S]{0,200}?<SkeletonList/, "waits before rendering a blank screen"],
   ["src/pages/employee/customers/CustomerPaymentHistoryPage.tsx", /loading \? \(\s*<SkeletonList/, "replaced a lone spinner"],
   ["src/pages/employee/customers/CustomerPurchaseHistoryPage.tsx", /\{!ready \? \(/, "waits for sales + customers"],
   ["src/pages/employee/notifications/EmployeeNotificationsPage.tsx", /\{loading && !ready \? \(/, "waits for notificationStore"],
@@ -64,7 +64,7 @@ const GATED: Array<[file: string, gate: RegExp, howItWaits: string]> = [
   ["src/pages/employee/activity/ActivityLogPage.tsx", /\{!ready && <SkeletonList/, "waits for sales + customers"],
   ["src/pages/employee/sale/BrowseProductsPage.tsx", /\{!ready \? \(/, "waits for productsStore.ready"],
   ["src/pages/employee/sale/SelectCustomerPage.tsx", /\{!ready && <SkeletonList/, "waits for customersStore.ready"],
-  ["src/pages/employee/sale/VariantSelectorPage.tsx", /productsReady \? null : <SkeletonList/, "waits before rendering a blank screen"],
+  ["src/pages/employee/sale/VariantSelectorPage.tsx", /productsReady\s*\?\s*<MissingRecord[\s\S]{0,200}?<SkeletonList/, "waits before rendering a blank screen"],
   ["src/pages/employee/dashboard/DashboardPage.tsx", /\{!ready \? \(/, "waits before its recent-sales rows"],
 
   // ── Shared primitives ────────────────────────────────────────────────────

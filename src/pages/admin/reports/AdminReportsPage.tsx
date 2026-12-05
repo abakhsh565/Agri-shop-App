@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
-import DateField from "@/components/ui/DateField";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import { formatCurrency, getStockStatus, productLowStockThreshold } from "@/lib/formatters";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSalesStore } from "@/stores/salesStore";
@@ -482,42 +482,23 @@ export default function AdminReportsPage() {
         </>
       )}
 
-      {/* Custom date modal */}
-      {showDateModal && (
-        <div className="fixed inset-0 z-50 flex items-end" style={{ background: "var(--scrim)" }} onClick={() => setShowDateModal(false)}>
-          <div className="w-full max-w-[390px] mx-auto rounded-t-[24px] p-6 flex flex-col gap-4"
-            style={{ background: "var(--tone-sheet)" }} onClick={(e) => e.stopPropagation()}>
-            <p className="text-base font-bold text-center" style={{ color: "var(--text-primary)" }}>{t("admin.selectDateRange")}</p>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("admin.from")}</p>
-                <DateField
-                  value={customFrom}
-                  max={customTo || todayISO}
-                  onChange={setCustomFrom}
-                  testId="reports-from"
-                />
-              </div>
-              <div className="flex-1">
-                <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("admin.to")}</p>
-                <DateField
-                  value={customTo}
-                  min={customFrom || undefined}
-                  max={todayISO}
-                  onChange={setCustomTo}
-                  testId="reports-to"
-                />
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => { setCustomFrom(""); setCustomTo(""); }}
-                className="flex-1 h-12 rounded-full text-sm font-bold" style={{ border: "1px solid var(--divider)", color: "var(--text-primary)" }}>{t("reports.clear")}</button>
-              <button onClick={() => setShowDateModal(false)}
-                className="flex-1 h-12 rounded-full text-sm font-bold" style={{ background: "var(--text-primary)", color: "var(--background)" }}>{t("reports.apply")}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Custom range — the shared date sheet. */}
+      <DateRangeSheet
+        open={showDateModal}
+        from={customFrom}
+        to={customTo}
+        max={todayISO}
+        onClose={() => setShowDateModal(false)}
+        onClear={() => {
+          setCustomFrom("");
+          setCustomTo("");
+        }}
+        onApply={(from, to) => {
+          setCustomFrom(from);
+          setCustomTo(to);
+          setShowDateModal(false);
+        }}
+      />
     </div>
   );
 }

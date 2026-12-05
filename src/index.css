@@ -513,6 +513,16 @@ textarea,
     border-color: var(--brand);
     box-shadow: 0 0 0 3px var(--brand-light);
   }
+  /*
+   * A stepper's number is not a field — the plate around it is the control. The rule above would
+   * draw a green box around the digits INSIDE that plate, which reads as a broken input nested in
+   * a working one (measured on Adjust Stock, 2026-12-03). The plate already shows the caret, the
+   * selected digits and the two keys; focus needs no second frame.
+   */
+  .ds-stepper input:focus {
+    border-color: transparent;
+    box-shadow: none;
+  }
   :where(
     input[type="text"],
     input[type="number"],

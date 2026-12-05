@@ -15,6 +15,17 @@ interface NumberStepperProps {
   ariaLabel?: string;
   /** Test handle for the input itself, so a lane can still type a value directly. */
   inputTestId?: string;
+  /**
+   * Report each typed digit as it is entered, instead of only on blur/Enter.
+   *
+   * The draft stays (the field must be able to show "" and "0" while a number is being typed),
+   * but the form hears about it as it happens. That matters when the form GROWS in response to
+   * this value: a section that mounts only on blur moves everything below it during the very
+   * tap that caused the blur, and the browser then delivers the pointerup somewhere else — the
+   * button never receives a click. Measured on Add Product: typing 50 in stock and tapping Save
+   * created nothing, because the payment block mounted under the finger (2026-12-03).
+   */
+  live?: boolean;
   disabled?: boolean;
 }
 
@@ -43,6 +54,7 @@ export default function NumberStepper({
   width = 116,
   ariaLabel,
   inputTestId,
+  live = false,
   disabled = false,
 }: NumberStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -76,7 +88,7 @@ export default function NumberStepper({
 
   return (
     <div
-      className="inline-flex items-center shrink-0 rounded-full p-0.5"
+      className="ds-stepper inline-flex items-center shrink-0 rounded-full p-0.5"
       style={{ background: "var(--surface-2)", height, width: plateWidth }}
       data-testid={inputTestId ? `${inputTestId}-stepper` : undefined}
     >
@@ -96,7 +108,14 @@ export default function NumberStepper({
         type="text"
         inputMode="numeric"
         value={draft ?? String(value)}
-        onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ""))}
+        onChange={(e) => {
+          const next = e.target.value.replace(/[^\d.]/g, "");
+          setDraft(next);
+          if (live && next.trim() !== "") {
+            const typed = Number(next);
+            if (Number.isFinite(typed)) onChange(clamp(typed));
+          }
+        }}
         onFocus={() => { setDraft(String(value)); requestAnimationFrame(() => inputRef.current?.select()); }}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {

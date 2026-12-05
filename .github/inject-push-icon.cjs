@@ -14,7 +14,7 @@
  *   AndroidManifest.xml                 the two `com.google.firebase.messaging` defaults, so a
  *                                       push that does not name an icon/colour still gets ours
  *
- * The send-push edge function already names `ic_stat_agrishop` and `#1F7A4D` in its payload; the
+ * The send-push edge function already names `ic_stat_agrishop` and `#84CC16` in its payload; the
  * manifest defaults cover every notification sent from elsewhere (FCM console, other functions).
  *
  * The script is idempotent and fails loudly when the manifest shape is not what it expects, so a
