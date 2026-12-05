@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, ReceiptText } from "lucide-react";
+import { BarChart3, CalendarRange, ChevronRight, ReceiptText, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import NavHeader from "@/components/ui/NavHeader";
@@ -10,6 +10,9 @@ import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import ListRow from "@/components/ui/ListRow";
+import OverflowMenu from "@/components/ui/OverflowMenu";
+import { exportText } from "@/lib/exportData";
+import { useUIStore } from "@/stores/uiStore";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
@@ -66,6 +69,7 @@ interface ProductProfit {
 
 export default function AdminProfitReportPage() {
   const t = useT();
+  const addToast = useUIStore((state) => state.addToast);
   const base = useShellBase();
   const navigate = useNavigate();
   // The Reports hub is this screen's parent, and the hub passes itself when it opens the tile.
@@ -236,6 +240,22 @@ export default function AdminProfitReportPage() {
     { key: "year", label: t("branchPage.thisYear") },
   ];
 
+  async function shareReport() {
+    const lines = [
+      `${t("profit.title")} · ${periodLine}`,
+      `${t("profit.netProfit")}: ${netProfitFigure != null ? formatCurrency(netProfitFigure) : "—"}`,
+      `${t("profit.margin")}: ${marginPct != null ? `${marginPct}%` : "—"}`,
+      `${t("sales.netSales")}: ${netSales != null ? formatCurrency(netSales) : "—"}`,
+      `${t("profit.breakdownTitle")}: ${saleCount}`,
+    ];
+    try {
+      const outcome = await exportText(lines.join("\n"), t("profit.title"));
+      addToast(outcome === "shared" ? t("sales.reportShared") : t("sales.reportCopied"), "success");
+    } catch {
+      addToast(t("sales.shareFailed"), "error");
+    }
+  }
+
   return (
     <div
       className="flex flex-col w-full min-h-full"
@@ -243,7 +263,40 @@ export default function AdminProfitReportPage() {
       data-testid="profit-report-page"
     >
       <StatusBar />
-      <NavHeader title={t("profit.title")} backTo={returnTo} />
+      <NavHeader
+        title={t("profit.title")}
+        backTo={returnTo}
+        right={
+          <OverflowMenu
+            testId="profit-actions"
+            label={t("common.more")}
+            title={t("profit.title")}
+            groups={[
+              {
+                id: "report",
+                actions: [
+                  {
+                    icon: CalendarRange,
+                    label: t("sales.changeDateRange"),
+                    onClick: () => setRangeOpen(true),
+                  },
+                  {
+                    icon: BarChart3,
+                    label: t("profit.breakdownTitle"),
+                    onClick: () => setBreakdownOpen(true),
+                  },
+                ],
+              },
+              {
+                id: "share",
+                actions: [
+                  { icon: Share, label: t("sales.shareReport"), onClick: () => void shareReport() },
+                ],
+              },
+            ]}
+          />
+        }
+      />
 
       {/* The branch every figure on this page belongs to, chosen here instead of listed below
           (owner, 2026-11-17). It sits under the title, centred, so it reads as the scope of the

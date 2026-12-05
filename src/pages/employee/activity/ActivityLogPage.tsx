@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { useT } from "@/lib/i18n";
 import { useReturnTo } from "@/lib/useReturnTo";
+import { useShellBase } from "@/lib/useShellBase";
+import { useUIStore } from "@/stores/uiStore";
 import { AUDIT_ACTION_KEYS } from "@/lib/auditActions";
 import { supabase } from "@/lib/supabase";
 import { useShopStore } from "@/stores/shopStore";
 import { useAuthStore } from "@/stores/authStore";
 import { captureDataContext, isDataContextCurrent } from "@/lib/localCache";
 import { formatDateTime } from "@/lib/formatters";
-import { History } from "lucide-react";
+import { Copy, ExternalLink, History } from "lucide-react";
 
 interface AuditEvent {
   id: string; action: string; entity_type: string; entity_id: string;
@@ -27,6 +30,9 @@ interface AuditEvent {
 
 export default function ActivityLogPage() {
   const t = useT();
+  const navigate = useNavigate();
+  const base = useShellBase();
+  const addToast = useUIStore((state) => state.addToast);
   const [params] = useSearchParams();
   const transactionsOnly = params.get("view") === "transactions";
   // No fixed parent: the audit trail is a tab destination, so with no caller-supplied return
@@ -96,6 +102,46 @@ export default function ActivityLogPage() {
       )
     : events;
   const ready = !loading || events.length > 0;
+
+  /** The screen the recorded row belongs to, when this app has one for that kind of record. */
+  function recordRoute(event: AuditEvent): string | null {
+    if (!event.entity_id) return null;
+    switch (event.entity_type) {
+      case "sale":
+        return `${base}/sales/${event.entity_id}`;
+      case "purchase":
+        return `${base}/purchases/${event.entity_id}`;
+      case "invoice":
+        return `${base}/invoices/${event.entity_id}`;
+      case "customer":
+        return `${base}/customers/${event.entity_id}`;
+      case "supplier":
+      case "company":
+        return `${base}/companies/${event.entity_id}`;
+      case "product":
+        return `${base}/inventory/${event.entity_id}`;
+      case "user":
+      case "employee":
+        return `${base}/employees/${event.entity_id}`;
+      default:
+        return null;
+    }
+  }
+
+  async function copyDetails(event: AuditEvent) {
+    const body = [
+      t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction"),
+      `${event.actor_name ?? t("audit.unknownActor")} · ${event.actor_role ?? t("audit.unknownRole")} · ${event.branch_name ?? t("audit.unknownBranch")}`,
+      formatDateTime(event.created_at),
+      `${event.entity_type} · ${event.entity_id}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(body);
+      addToast(t("activity.copied"), "success");
+    } catch {
+      addToast(t("chat.actionFailed"), "error");
+    }
+  }
   const scopeLabel = owner && branchFilter === "all"
     ? t("audit.allBranches")
     : branches.find((branch) => branch.id === branchFilter)?.name ?? branchName ?? t("audit.noBranch");
@@ -138,15 +184,29 @@ export default function ActivityLogPage() {
       {failed && <div className="mb-3" role="alert"><p className="ds-meta">{t("audit.loadFailed")}</p>
         <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>{t("common.tryAgain")}</Button></div>}
       {!loading && !failed && visibleEvents.length === 0 && !more && <EmptyState icon={History} title={transactionsOnly ? t("activity.noTransactions") : t("admin.noActivityYet")} />}
-      {visibleEvents.length > 0 && <ListCard>{visibleEvents.map((event) => <ListRow key={event.id} testId={`audit-event-${event.id}`}
+      {visibleEvents.length > 0 && <ListCard>{visibleEvents.map((event) => {
+        const route = recordRoute(event);
+        return <ListRow key={event.id} testId={`audit-event-${event.id}`}
         title={t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction")}
         meta={`${event.actor_name ?? t("audit.unknownActor")} · ${event.actor_role ?? t("audit.unknownRole")} · ${event.branch_name ?? t("audit.unknownBranch")}`}
+        trailing={
+          <OverflowMenu
+            testId={`audit-actions-${event.id}`}
+            title={t("activity.activityLog")}
+            actions={[
+              ...(route
+                ? [{ icon: ExternalLink, label: t("activity.openRecord"), onClick: () => navigate(route) }]
+                : []),
+              { icon: Copy, label: t("activity.copyDetails"), onClick: () => void copyDetails(event) },
+            ]}
+          />
+        }
       ><p className="text-13 font-semibold">{t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction")}</p>
         <p className="text-12 mt-1" style={{ color: "var(--text-secondary)" }}>{event.actor_name ?? t("audit.unknownActor")} · {event.actor_role ?? t("audit.unknownRole")} · {event.branch_name ?? t("audit.unknownBranch")}</p>
         <p className="text-11" style={{ color: "var(--text-secondary)" }}>{formatDateTime(event.created_at)}</p>
         {typeof event.details.reason === "string" && <p className="text-12 mt-1">{t("audit.reason", { reason: event.details.reason })}</p>}
         <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{t("audit.succeeded")}</p>
-      </ListRow>)}</ListCard>}
+      </ListRow>})}</ListCard>}
       {more && <Button fullWidth className="mt-3" loading={loading} onClick={() => void loadMore()}>{t("audit.loadMore")}</Button>}
     </div>
   </div>;

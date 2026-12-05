@@ -252,20 +252,44 @@ export default function CustomerReceivablePage() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={t("receivable.title")}
-        actions={[
+        groups={[
           {
-            id: "export",
-            icon: Download,
-            title: t("data.export"),
-            description: t("data.exportHint"),
-            onClick: () => { void exportReceivable(); },
+            id: "collect",
+            title: "",
+            actions: [
+              {
+                id: "record-payment",
+                icon: UserRound,
+                title: t("customers.recordPayment"),
+                onClick: () => { setMenuOpen(false); setPickerOpen(true); },
+              },
+              {
+                id: "new-customer",
+                icon: Plus,
+                title: t("shopAction.newCustomer"),
+                onClick: () => { setMenuOpen(false); navigate(`${base}/customers/new`); },
+              },
+            ],
           },
           {
-            id: "share",
-            icon: Share,
-            title: t("sales.shareReport"),
-            description: t("sales.shareReportHint"),
-            onClick: () => { void shareReceivable(); },
+            id: "report",
+            title: "",
+            actions: [
+              {
+                id: "export",
+                icon: Download,
+                title: t("data.export"),
+                description: t("data.exportHint"),
+                onClick: () => { void exportReceivable(); },
+              },
+              {
+                id: "share",
+                icon: Share,
+                title: t("sales.shareReport"),
+                description: t("sales.shareReportHint"),
+                onClick: () => { void shareReceivable(); },
+              },
+            ],
           },
         ]}
       />
