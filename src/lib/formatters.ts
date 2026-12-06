@@ -1,21 +1,36 @@
+function safeAmount(amount: number | null | undefined): number {
+  return typeof amount === "number" && !isNaN(amount) ? amount : 0;
+}
+
+/** The exact rupee figure, for invoices, receipts, ledgers and amount inputs. */
+export function formatCurrencyExact(amount: number | null | undefined): string {
+  return `Rs. ${safeAmount(amount).toLocaleString("en-PK")}`;
+}
+
+/**
+ * The app's display money: one decimal context, never a wall of digits.
+ * `1500` → `Rs. 1.5K`, `2450000` → `Rs. 2.45M`, `1200000000` → `Rs. 1.2B`.
+ * Exact figures stay in `formatCurrencyExact` for documents and editable amounts.
+ */
 export function formatCurrency(amount: number | null | undefined): string {
-  const safe = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
+  const safe = safeAmount(amount);
+  const abs = Math.abs(safe);
+  const trim = (value: number) => value.toFixed(2).replace(/0+$/, "").replace(/[.]$/, "");
+  // The half-step thresholds stop a rounded value from printing "1000K" or "1000M".
+  if (abs >= 999_500_000) return `Rs. ${trim(safe / 1_000_000_000)}B`;
+  if (abs >= 999_500) return `Rs. ${trim(safe / 1_000_000)}M`;
+  if (abs >= 1_000) return `Rs. ${trim(safe / 1_000)}K`;
   return `Rs. ${safe.toLocaleString("en-PK")}`;
 }
 
 /**
  * A large rupee amount in the shortest form a phone screen reads it in — `Rs. 2.45M`,
- * `Rs. 940K` — for a headline figure where the full number would wrap or cross the column.
+ * `Rs. 940K`, `Rs. 1.2B` — for a headline figure where the full number would wrap or cross the column.
  * Trailing zeros are dropped, so 20,000,000 reads `Rs. 20M`, and anything under a thousand is
  * stated in full (`Rs. 850`) because abbreviating it would save nothing and lose precision.
  */
 export function formatCompactCurrency(amount: number | null | undefined): string {
-  const safe = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
-  const trim = (value: number) => value.toFixed(2).replace(/0+$/, "").replace(/[.]$/, "");
-  const abs = Math.abs(safe);
-  if (abs >= 1_000_000) return `Rs. ${trim(safe / 1_000_000)}M`;
-  if (abs >= 1_000) return `Rs. ${trim(safe / 1_000)}K`;
-  return formatCurrency(safe);
+  return formatCurrency(amount);
 }
 
 export function formatDate(iso: string): string {
@@ -350,9 +365,11 @@ export function getCreditHealthLabel(health: CreditHealth): string {
 }
 
 export function getCreditHealthColor(health: CreditHealth): string {
-  if (health === "good") return "#22c55e";
-  if (health === "warning") return "#f59e0b";
-  return "#ef4444";
+  // Theme tokens, not fixed light-theme reds and ambers: the same row must stay legible on the
+  // white page and on the near-black one, and the status colour is one decision (owner, 2026-12-06).
+  if (health === "good") return "var(--success)";
+  if (health === "warning") return "var(--warning)";
+  return "var(--error)";
 }
 
 export function getGreeting(): string {
@@ -461,11 +478,11 @@ export function calculateCreditHealth(
 }
 
 export function getCreditHealthStatusColor(status: CreditHealthStatus["status"]): string {
-  if (status === "green") return "#22c55e";
-  if (status === "yellow") return "#eab308";
-  if (status === "red") return "#ef4444";
-  if (status === "cash_customer") return "#3b82f6";
-  return "#94a3b8";
+  if (status === "green") return "var(--success)";
+  if (status === "yellow") return "var(--warning)";
+  if (status === "red") return "var(--error)";
+  if (status === "cash_customer") return "var(--info-fg)";
+  return "var(--text-tertiary)";
 }
 
 export function calculateReminderStatus(
@@ -562,7 +579,7 @@ export function getStockStatusLabel(status: StockStatus, t?: any): string {
 }
 
 export function getStockStatusColor(status: StockStatus): string {
-  if (status === "in_stock") return "#22c55e";
-  if (status === "low_stock") return "#f59e0b";
-  return "#ef4444";
+  if (status === "in_stock") return "var(--success)";
+  if (status === "low_stock") return "var(--warning)";
+  return "var(--error)";
 }

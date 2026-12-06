@@ -28,6 +28,7 @@ import RegisterStatusPage from "@/pages/register/RegisterStatusPage";
 import EmployeeLayout from "@/components/layout/EmployeeLayout";
 import AppGuidePage from "@/pages/shared/AppGuidePage";
 import GuideDetailPage from "@/pages/shared/GuideDetailPage";
+import GuideAreaPage from "@/pages/shared/GuideAreaPage";
 import IntroPage from "@/pages/onboarding/IntroPage";
 import AdminLayout from "@/components/layout/AdminLayout";
 
@@ -77,6 +78,7 @@ import SupplierPayablePage from "@/pages/admin/settings/SupplierPayablePage";
 // The pending and overdue books behind the collection tiles, and one supplier's own payable page.
 import SupplierCreditPage from "@/pages/admin/settings/SupplierCreditPage";
 import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
+import RoleMembersPage from "@/pages/admin/settings/RoleMembersPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
 import NotificationDeliveryPage from "@/pages/admin/notifications/NotificationDeliveryPage";
 import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
@@ -110,6 +112,7 @@ import RoleEditorPage from "@/pages/admin/people/RoleEditorPage";
 import CoOwnersPage from "@/pages/admin/people/CoOwnersPage";
 import OwnerOwnershipTransferPage from "@/pages/admin/people/OwnerOwnershipTransferPage";
 import CoOwnerWizardPage from "@/pages/admin/people/CoOwnerWizardPage";
+import CoOwnerInvitePage from "@/pages/admin/people/CoOwnerInvitePage";
 import CoOwnerDetailPage from "@/pages/admin/people/CoOwnerDetailPage";
 import CoOwnerLayout from "@/components/layout/CoOwnerLayout";
 import CoOwnerDashboardPage from "@/pages/co-owner/CoOwnerDashboardPage";
@@ -175,6 +178,7 @@ import SearchPersonPickerPage from "@/pages/employee/search/SearchPersonPickerPa
 import SettingsPage from "@/pages/employee/settings/SettingsPage";
 import MyReportsPage from "@/pages/employee/reports/MyReportsPage";
 import ActivityLogPage from "@/pages/employee/activity/ActivityLogPage";
+import AdminActivityEventDetailPage from "@/pages/admin/people/AdminActivityEventDetailPage";
 import EmployeeNotificationsPage from "@/pages/employee/notifications/EmployeeNotificationsPage";
 import EmployeeMorePage from "@/pages/employee/more/MorePage";
 import MyVisitsPage from "@/pages/employee/visits/MyVisitsPage";
@@ -286,6 +290,8 @@ export const router = createBrowserRouter([
       // screen or opening a sheet with no words in it.
       { path: "guide/:kind/:id", element: <GuideDetailPage /> },
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },
+      // The middle level of the guide: one area's capabilities, flows and recordings.
+      { path: "guide/area/:areaId", element: <GuideAreaPage /> },
       { path: "search", element: <SearchPage /> },
       { path: "search/filters", element: <SearchFiltersPage /> },
       { path: "search/filters/people", element: <SearchPersonPickerPage /> },
@@ -488,7 +494,7 @@ export const router = createBrowserRouter([
               { path: "settings/hub/people/activity", element: <AdminEmployeeActivityPage /> },
               { path: "settings/hub/people/activity/:employeeId", element: <AdminEmployeeActivityDetailPage /> },
               { path: "settings/hub/people/co-owners", element: <CoOwnersPage /> },
-              { path: "settings/hub/people/co-owners/new", element: <CoOwnerWizardPage /> },
+              { path: "settings/hub/people/co-owners/new", element: <CoOwnerInvitePage /> },
               // The static transfer address must stay ahead of `:grantId`; otherwise a grant id
               // called "transfer" would be treated as the handover screen.
               { path: "settings/hub/people/co-owners/transfer", element: <OwnerOwnershipTransferPage /> },
@@ -501,6 +507,7 @@ export const router = createBrowserRouter([
             children: [
               { path: "settings/roles", element: <RolesAccessPage /> },
               { path: "settings/roles/new", element: <RoleEditorPage /> },
+              { path: "settings/roles/:roleId/members", element: <RoleMembersPage /> },
               { path: "settings/roles/:roleId", element: <RoleEditorPage /> },
             ] },
           // Profit is a canonical report detail. The old settings address forwards to it so a
@@ -569,6 +576,7 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="activity.view" />,
         children: [
           { path: "activity",   element: <ActivityLogPage /> },
+          { path: "activity/event/:eventId", element: <AdminActivityEventDetailPage /> },
         ] },
 
       // Co-Owner decisions are owner-only. The RPC itself also refuses any non-owner.
@@ -653,6 +661,15 @@ export const router = createBrowserRouter([
           { path: "team", element: <CoOwnerTeamPage /> },
           { path: "team/new", element: <AddEmployeePage /> },
           { path: "team/:employeeId", element: <EmployeeDetailPage /> },
+          // Legacy employee links built while this shell was a destination. The layout forwards
+          // them to the canonical admin screens; registering the paths keeps a direct link from
+          // falling through to the not-found page before that forward can run.
+          { path: "employees/:employeeId", element: <EmployeeDetailPage /> },
+          { path: "employees/:employeeId/role", element: <EmployeeRolePage /> },
+          { path: "employees/:employeeId/branches", element: <EmployeeBranchesPage /> },
+          { path: "employees/:employeeId/salary", element: <EmployeeSalaryPage /> },
+          { path: "employees/:employeeId/performance", element: <EmployeePerformancePage /> },
+          { path: "employees/:employeeId/invitation", element: <EmployeeInvitationPage /> },
         ] },
       { element: <PermissionGuard requires="sales.view" fallback="/co-owner/dashboard" />,
         children: [
@@ -825,6 +842,7 @@ export const router = createBrowserRouter([
       { path: "guide", element: <AppGuidePage /> },
       { path: "guide/:kind/:id", element: <GuideDetailPage /> },
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },
+      { path: "guide/area/:areaId", element: <GuideAreaPage /> },
     ],
   }],
   },

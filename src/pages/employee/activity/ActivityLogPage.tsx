@@ -1,80 +1,123 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronRight, History } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
-import OverflowMenu from "@/components/ui/OverflowMenu";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { useT } from "@/lib/i18n";
 import { useReturnTo } from "@/lib/useReturnTo";
 import { useShellBase } from "@/lib/useShellBase";
-import { useUIStore } from "@/stores/uiStore";
-import { AUDIT_ACTION_KEYS } from "@/lib/auditActions";
+import { AUDIT_ACTION_KEYS, auditCategory, type AuditCategory } from "@/lib/auditActions";
 import { supabase } from "@/lib/supabase";
 import { useShopStore } from "@/stores/shopStore";
 import { useAuthStore } from "@/stores/authStore";
 import { captureDataContext, isDataContextCurrent } from "@/lib/localCache";
-import { formatDateTime } from "@/lib/formatters";
-import { Copy, ExternalLink, History } from "lucide-react";
+import { pkDateFromISO, pkToday, pkYesterday } from "@/lib/pkDate";
 
 interface AuditEvent {
-  id: string; action: string; entity_type: string; entity_id: string;
-  actor_id: string; actor_name: string | null; actor_role: string | null;
-  branch_id: string; branch_name: string | null; details: Record<string, unknown>; created_at: string;
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  actor_id: string;
+  actor_name: string | null;
+  actor_role: string | null;
+  branch_id: string;
+  branch_name: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
 }
-// The labels are shared with the per-employee history (`lib/auditActions`) so the same action
-// cannot be named two different ways on two activity screens.
 
+type Filter = "all" | AuditCategory;
+
+function timeOnly(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" });
+}
+
+function initials(name: string | null): string {
+  if (!name) return "?";
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+/**
+ * The business's activity and audit trail.
+ *
+ * One stream, one filter and one detail screen. A row names the person, what they did and when;
+ * tapping it opens the recorded change with its real fields. Nothing is generated on the client:
+ * the feed is `get_activity_feed`, and the categories only group the rows it returns.
+ */
 export default function ActivityLogPage() {
   const t = useT();
   const navigate = useNavigate();
   const base = useShellBase();
-  const addToast = useUIStore((state) => state.addToast);
   const [params] = useSearchParams();
   const transactionsOnly = params.get("view") === "transactions";
-  // No fixed parent: the audit trail is a tab destination, so with no caller-supplied return
-  // path it keeps the journey-stack behaviour it always had.
   const returnTo = useReturnTo();
   const branchId = useShopStore((s) => s.activeBranchId);
-  const branchName = useShopStore((s) => s.activeBranchName);
   const branches = useShopStore((s) => s.branches);
   const switching = useShopStore((s) => s.switching);
   const userId = useAuthStore((s) => s.user?.id);
   const owner = useAuthStore((s) => s.user?.membershipRole === "owner");
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [branchFilter, setBranchFilter] = useState<string | "all">("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
   const [retry, setRetry] = useState(0);
+  const ready = !loading || events.length > 0;
   const busy = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    setEvents([]); setMore(false); setFailed(false);
+    setEvents([]);
+    setMore(false);
+    setFailed(false);
     if (!branchId || switching) return;
     const context = captureDataContext();
     setLoading(true);
     const selectedBranch = owner && branchFilter !== "all" ? branchFilter : null;
-    Promise.resolve(supabase.rpc("get_activity_feed", {
-      p_branch_id: selectedBranch,
-      p_limit: 50,
-    })).then(({ data, error }) => {
-      if (cancelled || !isDataContextCurrent(context)) return;
-      if (error) { setFailed(true); return; }
-      const rows = (data ?? []) as AuditEvent[];
-      setEvents(rows); setMore(rows.length === 50);
-    }).catch(() => { if (!cancelled && isDataContextCurrent(context)) setFailed(true); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    Promise.resolve(
+      supabase.rpc("get_activity_feed", {
+        p_branch_id: selectedBranch,
+        p_limit: 50,
+      }),
+    )
+      .then(({ data, error }) => {
+        if (cancelled || !isDataContextCurrent(context)) return;
+        if (error) {
+          setFailed(true);
+          return;
+        }
+        const rows = (data ?? []) as AuditEvent[];
+        setEvents(rows);
+        setMore(rows.length === 50);
+      })
+      .catch(() => {
+        if (!cancelled && isDataContextCurrent(context)) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [branchId, switching, userId, retry, owner, branchFilter]);
 
   async function loadMore() {
     if (busy.current || loading || !events.length) return;
-    busy.current = true; setLoading(true); setFailed(false);
+    busy.current = true;
+    setLoading(true);
+    setFailed(false);
     const context = captureDataContext();
     const last = events[events.length - 1];
     try {
@@ -86,128 +129,194 @@ export default function ActivityLogPage() {
         p_limit: 50,
       });
       if (!isDataContextCurrent(context)) return;
-      if (error) { setFailed(true); return; }
+      if (error) {
+        setFailed(true);
+        return;
+      }
       const rows = (data ?? []) as AuditEvent[];
-      setEvents((previous) => [...previous, ...rows.filter((row) => !previous.some((item) => item.id === row.id))]);
+      setEvents((previous) => [
+        ...previous,
+        ...rows.filter((row) => !previous.some((item) => item.id === row.id)),
+      ]);
       setMore(rows.length === 50);
-    } catch { if (isDataContextCurrent(context)) setFailed(true); }
-    finally { busy.current = false; if (isDataContextCurrent(context)) setLoading(false); }
-  }
-
-  const visibleEvents = transactionsOnly
-    ? events.filter((event) =>
-        /sale|payment|return|refund|void|purchase|finance|expense|income|drawing|salary/i.test(
-          event.action,
-        ),
-      )
-    : events;
-  const ready = !loading || events.length > 0;
-
-  /** The screen the recorded row belongs to, when this app has one for that kind of record. */
-  function recordRoute(event: AuditEvent): string | null {
-    if (!event.entity_id) return null;
-    switch (event.entity_type) {
-      case "sale":
-        return `${base}/sales/${event.entity_id}`;
-      case "purchase":
-        return `${base}/purchases/${event.entity_id}`;
-      case "invoice":
-        return `${base}/invoices/${event.entity_id}`;
-      case "customer":
-        return `${base}/customers/${event.entity_id}`;
-      case "supplier":
-      case "company":
-        return `${base}/companies/${event.entity_id}`;
-      case "product":
-        return `${base}/inventory/${event.entity_id}`;
-      case "user":
-      case "employee":
-        return `${base}/employees/${event.entity_id}`;
-      default:
-        return null;
-    }
-  }
-
-  async function copyDetails(event: AuditEvent) {
-    const body = [
-      t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction"),
-      `${event.actor_name ?? t("audit.unknownActor")} · ${event.actor_role ?? t("audit.unknownRole")} · ${event.branch_name ?? t("audit.unknownBranch")}`,
-      formatDateTime(event.created_at),
-      `${event.entity_type} · ${event.entity_id}`,
-    ].join("\n");
-    try {
-      await navigator.clipboard.writeText(body);
-      addToast(t("activity.copied"), "success");
     } catch {
-      addToast(t("chat.actionFailed"), "error");
+      if (isDataContextCurrent(context)) setFailed(true);
+    } finally {
+      busy.current = false;
+      if (isDataContextCurrent(context)) setLoading(false);
     }
   }
-  const scopeLabel = owner && branchFilter === "all"
-    ? t("audit.allBranches")
-    : branches.find((branch) => branch.id === branchFilter)?.name ?? branchName ?? t("audit.noBranch");
-  return <div className="flex flex-col w-full min-h-full" style={{ background: "var(--background)" }}>
-    <StatusBar /><NavHeader title={transactionsOnly ? t("activity.transactionHistory") : t("activity.activityLog")} backTo={returnTo} />
-    <div className="px-4 pt-3 pb-6">
-      <p className="ds-meta mb-2" data-testid="activity-branch-context">{scopeLabel}</p>
-      {owner && (
-        <div className="flex gap-1.5 mb-3 overflow-x-auto" data-testid="activity-branch-filter">
-          <button
-            type="button"
-            onClick={() => setBranchFilter("all")}
-            className="h-8 px-3 rounded-full text-10 font-semibold shrink-0"
-            style={{
-              background: branchFilter === "all" ? "var(--text-primary)" : "var(--tone-sunken)",
-              color: branchFilter === "all" ? "var(--background)" : "var(--text-secondary)",
-            }}
-            data-testid="activity-filter-all"
-          >
-            {t("audit.allBranches")}
-          </button>
-          {branches.map((branch) => (
+
+  const visibleEvents = useMemo(() => {
+    const baseRows = transactionsOnly
+      ? events.filter((event) =>
+          /sale|payment|return|refund|void|purchase|finance|expense|income|drawing|salary/i.test(
+            event.action,
+          ),
+        )
+      : events;
+    return filter === "all"
+      ? baseRows
+      : baseRows.filter((event) => auditCategory(event.action) === filter);
+  }, [events, filter, transactionsOnly]);
+
+  const groups = useMemo(() => {
+    const today = pkToday();
+    const yesterday = pkYesterday();
+    const byDay = new Map<string, AuditEvent[]>();
+    for (const event of visibleEvents) {
+      const day = pkDateFromISO(event.created_at);
+      const rows = byDay.get(day) ?? [];
+      rows.push(event);
+      byDay.set(day, rows);
+    }
+    return [...byDay.entries()].map(([day, rows]) => ({
+      key: day,
+      label:
+        day === today
+          ? t("audit.today")
+          : day === yesterday
+            ? t("audit.yesterday")
+            : new Date(`${day}T00:00:00`).toLocaleDateString("en-PK", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
+      rows,
+    }));
+  }, [visibleEvents, t]);
+
+  const filters: { key: Filter; label: string }[] = [
+    { key: "all", label: t("activity.all") },
+    { key: "money", label: t("audit.filterMoney") },
+    { key: "stock", label: t("audit.filterStock") },
+    { key: "team", label: t("audit.filterTeam") },
+    { key: "settings", label: t("audit.filterSettings") },
+  ];
+
+  return (
+    <div
+      className="flex flex-col w-full min-h-full"
+      style={{ background: "var(--background)", color: "var(--text-primary)" }}
+    >
+      <StatusBar />
+      <NavHeader
+        title={transactionsOnly ? t("activity.transactionHistory") : t("more.row.activity")}
+        backTo={returnTo}
+      />
+
+      <div className="px-4 pt-1 pb-3">
+        <div className="flex gap-1.5 overflow-x-auto pb-1" data-testid="activity-category-filter">
+          {filters.map((item) => (
             <button
-              key={branch.id}
+              key={item.key}
               type="button"
-              onClick={() => setBranchFilter(branch.id)}
-              className="h-8 px-3 rounded-full text-10 font-semibold shrink-0"
+              onClick={() => setFilter(item.key)}
+              className="h-9 px-3.5 rounded-full text-12 font-medium shrink-0"
               style={{
-                background: branchFilter === branch.id ? "var(--text-primary)" : "var(--tone-sunken)",
-                color: branchFilter === branch.id ? "var(--background)" : "var(--text-secondary)",
+                background: filter === item.key ? "var(--text-primary)" : "var(--tone-sunken)",
+                color: filter === item.key ? "var(--background)" : "var(--text-secondary)",
+                border: "1px solid transparent",
               }}
-              data-testid={`activity-filter-${branch.id}`}
+              data-testid={`activity-category-${item.key}`}
             >
-              {branch.name}
+              {item.label}
             </button>
           ))}
         </div>
-      )}
-      {!ready && <SkeletonList rows={4} />}
-      {failed && <div className="mb-3" role="alert"><p className="ds-meta">{t("audit.loadFailed")}</p>
-        <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>{t("common.tryAgain")}</Button></div>}
-      {!loading && !failed && visibleEvents.length === 0 && !more && <EmptyState icon={History} title={transactionsOnly ? t("activity.noTransactions") : t("admin.noActivityYet")} />}
-      {visibleEvents.length > 0 && <ListCard>{visibleEvents.map((event) => {
-        const route = recordRoute(event);
-        return <ListRow key={event.id} testId={`audit-event-${event.id}`}
-        title={t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction")}
-        meta={`${event.actor_name ?? t("audit.unknownActor")} · ${event.actor_role ?? t("audit.unknownRole")} · ${event.branch_name ?? t("audit.unknownBranch")}`}
-        trailing={
-          <OverflowMenu
-            testId={`audit-actions-${event.id}`}
-            title={t("activity.activityLog")}
-            actions={[
-              ...(route
-                ? [{ icon: ExternalLink, label: t("activity.openRecord"), onClick: () => navigate(route) }]
-                : []),
-              { icon: Copy, label: t("activity.copyDetails"), onClick: () => void copyDetails(event) },
-            ]}
+        {owner && (
+          <div className="flex gap-1.5 mt-2 overflow-x-auto" data-testid="activity-branch-filter">
+            <button
+              type="button"
+              onClick={() => setBranchFilter("all")}
+              className="h-9 px-3.5 rounded-full text-12 font-medium shrink-0"
+              style={{
+                background: branchFilter === "all" ? "var(--text-primary)" : "transparent",
+                color: branchFilter === "all" ? "var(--background)" : "var(--text-secondary)",
+                border: `1px solid ${branchFilter === "all" ? "transparent" : "var(--divider-strong, var(--divider))"}`,
+              }}
+            >
+              {t("audit.allBranches")}
+            </button>
+            {branches.map((branch) => (
+              <button
+                key={branch.id}
+                type="button"
+                onClick={() => setBranchFilter(branch.id)}
+                className="h-9 px-3.5 rounded-full text-12 font-medium shrink-0"
+                style={{
+                  background: branchFilter === branch.id ? "var(--text-primary)" : "transparent",
+                  color: branchFilter === branch.id ? "var(--background)" : "var(--text-secondary)",
+                  border: `1px solid ${branchFilter === branch.id ? "transparent" : "var(--divider-strong, var(--divider))"}`,
+                }}
+                data-testid={`activity-filter-${branch.id}`}
+              >
+                {branch.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="px-4 pb-10">
+        {!ready && <SkeletonList rows={5} />}
+
+        {failed && (
+          <div className="mb-3" role="alert">
+            <p className="text-12" style={{ color: "var(--text-secondary)" }}>
+              {t("audit.loadFailed")}
+            </p>
+            <Button variant="outline" className="mt-2" onClick={() => setRetry((value) => value + 1)}>
+              {t("common.tryAgain")}
+            </Button>
+          </div>
+        )}
+
+        {!loading && !failed && visibleEvents.length === 0 && (
+          <EmptyState
+            icon={History}
+            title={transactionsOnly ? t("activity.noTransactions") : t("admin.noActivityYet")}
           />
-        }
-      ><p className="text-13 font-semibold">{t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction")}</p>
-        <p className="text-12 mt-1" style={{ color: "var(--text-secondary)" }}>{event.actor_name ?? t("audit.unknownActor")} · {event.actor_role ?? t("audit.unknownRole")} · {event.branch_name ?? t("audit.unknownBranch")}</p>
-        <p className="text-11" style={{ color: "var(--text-secondary)" }}>{formatDateTime(event.created_at)}</p>
-        {typeof event.details.reason === "string" && <p className="text-12 mt-1">{t("audit.reason", { reason: event.details.reason })}</p>}
-        <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{t("audit.succeeded")}</p>
-      </ListRow>})}</ListCard>}
-      {more && <Button fullWidth className="mt-3" loading={loading} onClick={() => void loadMore()}>{t("audit.loadMore")}</Button>}
+        )}
+
+        {groups.map((group) => (
+          <div key={group.key} className="pb-4">
+            <p className="ds-section-label mb-2">{group.label}</p>
+            <ListCard>
+              {group.rows.map((event) => {
+                const actionLabel = t(AUDIT_ACTION_KEYS[event.action] ?? "audit.otherAction");
+                return (
+                  <ListRow
+                    key={event.id}
+                    tile={
+                      <span
+                        className="size-9 rounded-full flex items-center justify-center text-11 font-bold shrink-0"
+                        style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+                        aria-hidden
+                      >
+                        {initials(event.actor_name)}
+                      </span>
+                    }
+                    title={event.actor_name ?? t("audit.unknownActor")}
+                    description={`${actionLabel} · ${timeOnly(event.created_at)}`}
+                    trailing={<ChevronRight size={15} style={{ color: "var(--text-secondary)" }} />}
+                    onClick={() =>
+                      navigate(`${base}/activity/event/${event.id}`, { state: { event } })
+                    }
+                    testId={`audit-event-${event.id}`}
+                  />
+                );
+              })}
+            </ListCard>
+          </div>
+        ))}
+
+        {more && (
+          <Button fullWidth loading={loading} onClick={() => void loadMore()}>
+            {t("audit.loadMore")}
+          </Button>
+        )}
+      </div>
     </div>
-  </div>;
+  );
 }

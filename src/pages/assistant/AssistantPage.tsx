@@ -163,7 +163,7 @@ function AssistantOrb({ compact = false }: { compact?: boolean }) {
       // at 30px with no background it read as a loose glyph instead of the assistant's avatar.
       style={
         compact
-          ? { width: 40, height: 40, borderRadius: "9999px", background: "#2b2b2b", display: "grid", placeItems: "center", flex: "0 0 auto" }
+          ? { width: 40, height: 40, borderRadius: "9999px", background: "var(--dark-plate)", display: "grid", placeItems: "center", flex: "0 0 auto" }
           : undefined
       }
     >

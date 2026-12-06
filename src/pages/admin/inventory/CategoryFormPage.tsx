@@ -280,7 +280,7 @@ export default function CategoryFormPage() {
                 aria-label={t("categories.delete")}
                 data-testid="category-delete"
                 className="size-9 rounded-full flex items-center justify-center active:opacity-70 disabled:opacity-40"
-                style={{ background: "var(--error)", color: "#ffffff" }}
+                style={{ background: "var(--error-solid)", color: "#ffffff" }}
               >
                 <Trash2 size={18} />
               </button>
@@ -380,7 +380,7 @@ export default function CategoryFormPage() {
                               onClick={() => chooseFamily(option.family)}
                               className="ds-pressable w-full rounded-[var(--radius-card)] p-3 flex items-start gap-3 text-start"
                               style={{
-                                background: selected ? "#2c2c2a" : "var(--surface-2)",
+                                background: selected ? "var(--dark-plate)" : "var(--surface-2)",
                                 border: selected ? "1px solid #d4d4cf" : "1px solid transparent",
                               }}
                             >
@@ -431,7 +431,7 @@ export default function CategoryFormPage() {
             disabled={saving || deleting}
             data-testid="category-save"
             className="w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-            style={{ background: "#2c2c2a", color: "var(--brand)" }}
+            style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
           >
             {saving ? t("common.saving") : t("common.save")}
           </button>

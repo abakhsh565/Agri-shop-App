@@ -9,6 +9,7 @@ import { coOwnerErrorCode, coOwnerEnabled } from "@/lib/experience";
 import { useT } from "@/lib/i18n";
 import { navigateBack } from "@/lib/navContext";
 import ContactPickButton from "@/components/ui/ContactPickButton";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { useShellBase } from "@/lib/useShellBase";
 import {
@@ -18,14 +19,13 @@ import {
 } from "@/stores/coOwnersStore";
 
 type Mode = "all" | "selected" | "none";
-type Step = "identity" | "scope" | "access" | "permissions" | "authority" | "dashboard" | "team" | "review";
+type Step = "identity" | "scope" | "access" | "permissions" | "overview" | "authority" | "dashboard" | "team" | "review";
 type AccessTab = "screens" | "dashboard";
 
 const STEPS: Step[] = ["identity", "scope", "permissions", "authority", "dashboard", "team", "review"];
-// Branch Management already fixed the branch, so the full seven-step delegation wizard is
-// unnecessarily long. This entry point asks only what it needs: the person, what they can open,
-// the decisions that must stay with the Owner, and a final review.
-const BRANCH_STEPS: Step[] = ["identity", "access", "authority", "review"];
+// Adding a Co-Owner is two questions: who they are, then a plain statement of what they can and
+// cannot do. The owner asked for the short flow; editing an existing grant keeps every detail.
+const ADD_STEPS: Step[] = ["identity", "overview"];
 const STEP_KEY: Record<Step, Parameters<ReturnType<typeof useT>>[0]> = {
   identity: "coOwners.stepIdentity",
   scope: "coOwners.stepScope",
@@ -35,6 +35,7 @@ const STEP_KEY: Record<Step, Parameters<ReturnType<typeof useT>>[0]> = {
   dashboard: "coOwners.stepDashboard",
   team: "coOwners.stepTeam",
   review: "coOwners.stepReview",
+  overview: "coOwners.stepOverview",
 };
 const MODE_KEY: Record<Mode, Parameters<ReturnType<typeof useT>>[0]> = {
   all: "coOwners.branchModeAll",
@@ -93,9 +94,9 @@ function Choice({
       <span
         className="size-5 rounded-[6px] flex items-center justify-center shrink-0 mt-0.5"
         style={{
-          border: `1.5px solid ${checked ? "var(--brand)" : "var(--border-control)"}`,
-          background: checked ? "var(--brand)" : "transparent",
-          color: "#0a0a0a",
+          border: `1.5px solid ${checked ? "var(--text-primary)" : "var(--border-control)"}`,
+          background: checked ? "var(--text-primary)" : "transparent",
+          color: "var(--background)",
         }}
       >
         {checked && <Check size={13} strokeWidth={3} />}
@@ -134,9 +135,9 @@ function ModePicker({
             onClick={() => onChange(mode)}
             className="h-8 px-3 rounded-full text-11 font-semibold"
             style={{
-              background: on ? "var(--brand)" : "var(--field-bg)",
-              color: on ? "#0a0a0a" : "var(--text-secondary)",
-              border: `1px solid ${on ? "var(--brand)" : "var(--border-control)"}`,
+              background: on ? "var(--text-primary)" : "var(--field-bg)",
+              color: on ? "var(--background)" : "var(--text-secondary)",
+              border: `1px solid ${on ? "transparent" : "var(--border-control)"}`,
             }}
           >
             {t(MODE_KEY[mode])}
@@ -167,6 +168,7 @@ export default function CoOwnerWizardPage() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
+  const [successOpen, setSuccessOpen] = useState(false);
 
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
@@ -202,10 +204,7 @@ export default function CoOwnerWizardPage() {
   // Branch Management opens this same wizard with one branch already fixed. The scope step is
   // removed rather than shown as an editable choice, so the screen that assigns a branch cannot
   // quietly assign all of them. The server still writes the same Co-Owner grant as before.
-  const steps = useMemo(
-    () => (branchLocked ? BRANCH_STEPS : STEPS),
-    [branchLocked],
-  );
+  const steps = useMemo(() => (editing ? STEPS : ADD_STEPS), [editing]);
   const lockedBranch = branches.find((item) => item.id === branchFromQuery) ?? null;
 
   useEffect(() => {
@@ -291,6 +290,11 @@ export default function CoOwnerWizardPage() {
     })();
     return () => { alive = false; };
   }, [owner, enabled, grantId, get, branchLocked, branchFromQuery]);
+
+  const ownerOnlyAuthorities = useMemo(
+    () => authorityRows.filter((row) => OWNER_ONLY_AUTHORITIES.has(row.code)),
+    [authorityRows],
+  );
 
   const groupedPermissions = useMemo(() => {
     const map = new Map<string, PermissionRow[]>();
@@ -414,9 +418,13 @@ export default function CoOwnerWizardPage() {
           canManageBranches,
         });
       }
-      navigate(branchLocked && branchFromQuery
-        ? `${base}/settings/branches/${branchFromQuery}`
-        : `${base}/settings/hub/people/co-owners`, { replace: true });
+      if (editing) {
+        navigate(branchLocked && branchFromQuery
+          ? `${base}/settings/branches/${branchFromQuery}`
+          : `${base}/settings/hub/people/co-owners`, { replace: true });
+      } else {
+        setSuccessOpen(true);
+      }
     } catch (e) {
       setError(`${t("coOwners.failed")} (${coOwnerErrorCode(e)})`);
     } finally {
@@ -454,7 +462,7 @@ export default function CoOwnerWizardPage() {
         <p className="text-11 tabular-nums" style={{ color: "var(--text-secondary)" }}>
           {stepIndex() + 1} / {steps.length}
         </p>
-        <p className="text-11 font-semibold" style={{ color: "var(--brand-dark)" }}>
+        <p className="text-11 font-semibold" style={{ color: "var(--text-primary)" }}>
           {t(STEP_KEY[step])}
         </p>
       </div>
@@ -463,7 +471,7 @@ export default function CoOwnerWizardPage() {
         <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--tone-sunken)" }}>
           <div
             className="h-full rounded-full transition-all"
-            style={{ width: `${((stepIndex() + 1) / steps.length) * 100}%`, background: "var(--brand)" }}
+            style={{ width: `${((stepIndex() + 1) / steps.length) * 100}%`, background: "var(--text-primary)" }}
           />
         </div>
       </div>
@@ -473,6 +481,49 @@ export default function CoOwnerWizardPage() {
           <p className="text-12 py-8 text-center" style={{ color: "var(--text-secondary)" }}>{t("common.loading")}</p>
         ) : (
           <>
+            {step === "overview" && (
+              <>
+                <p className="text-11" style={{ color: "var(--text-secondary)" }}>
+                  {t("coOwners.overviewHint")}
+                </p>
+                <div className="rounded-[var(--radius-tile)] overflow-hidden" style={cardStyle}>
+                  <p className="px-4 pt-3.5 pb-2 text-12 font-bold">{t("coOwners.canDo")}</p>
+                  <div
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                    style={{ borderTop: "1px solid var(--divider)" }}
+                  >
+                    <span className="text-13">{t("coOwners.allScreens")}</span>
+                    <span className="text-11 shrink-0" style={{ color: "var(--text-secondary)" }}>
+                      {t("coOwners.fullAccess")}
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-tile)] overflow-hidden" style={cardStyle}>
+                  <p className="px-4 pt-3.5 pb-2 text-12 font-bold">{t("coOwners.cannotDo")}</p>
+                  {(ownerOnlyAuthorities.length > 0
+                    ? ownerOnlyAuthorities
+                    : [{ code: "owner", label_en: t("coOwners.ownerDecision") }]
+                  ).map((authority) => (
+                    <div
+                      key={authority.code}
+                      className="px-4 py-2.5 text-13"
+                      style={{ borderTop: "1px solid var(--divider)", color: "var(--text-secondary)" }}
+                    >
+                      {authority.label_en}
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-[var(--radius-tile)] p-4" style={cardStyle}>
+                  <p className="text-12 font-bold">{t("coOwners.branches")}</p>
+                  <p className="text-13 mt-1">
+                    {branchLocked && lockedBranch
+                      ? lockedBranch.name
+                      : t("coOwners.branchModeAll")}
+                  </p>
+                </div>
+              </>
+            )}
+
             {step === "identity" && (
               <div className="rounded-[var(--radius-tile)] p-4 flex flex-col gap-3" style={cardStyle}>
                 <div className="flex flex-col">
@@ -655,9 +706,9 @@ export default function CoOwnerWizardPage() {
                         onClick={() => setAccessTab(tab)}
                         className="h-9 px-3 rounded-full text-11 font-semibold"
                         style={{
-                          background: on ? "var(--brand)" : "var(--field-bg)",
-                          color: on ? "#0a0a0a" : "var(--text-secondary)",
-                          border: `1px solid ${on ? "var(--brand)" : "var(--border-control)"}`,
+                          background: on ? "var(--text-primary)" : "var(--field-bg)",
+                          color: on ? "var(--background)" : "var(--text-secondary)",
+                          border: `1px solid ${on ? "transparent" : "var(--border-control)"}`,
                         }}
                         data-testid={`co-owner-access-${tab}`}
                       >
@@ -681,7 +732,7 @@ export default function CoOwnerWizardPage() {
                         <button
                           type="button"
                           className="text-10 font-bold"
-                          style={{ color: "var(--brand-dark)" }}
+                          style={{ color: "var(--text-secondary)" }}
                           onClick={() => {
                             setPermissions((current) => {
                               const next = new Set(current);
@@ -734,9 +785,9 @@ export default function CoOwnerWizardPage() {
                               onClick={() => setAuthorities((current) => ({ ...current, [authority.code]: value }))}
                               className="h-8 px-3 rounded-full text-10 font-semibold"
                               style={{
-                                background: on ? "var(--brand)" : "var(--field-bg)",
-                                color: on ? "#0a0a0a" : "var(--text-secondary)",
-                                border: `1px solid ${on ? "var(--brand)" : "var(--border-control)"}`,
+                                background: on ? "var(--text-primary)" : "var(--field-bg)",
+                                color: on ? "var(--background)" : "var(--text-secondary)",
+                                border: `1px solid ${on ? "transparent" : "var(--border-control)"}`,
                               }}
                             >
                               {t(AUTHORITY_KEYS[value])}
@@ -868,12 +919,12 @@ export default function CoOwnerWizardPage() {
           <ChevronLeft size={15} className="inline" />
           {t("coOwners.back")}
         </button>
-        {step !== "review" ? (
+        {stepIndex() < steps.length - 1 ? (
           <button
             type="button"
             onClick={goNext}
             className="flex-1 h-11 rounded-full text-13 font-bold flex items-center justify-center gap-1"
-            style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
+            style={{ background: "var(--text-primary)", color: "var(--background)" }}
             data-testid="co-owner-next"
           >
             {t("coOwners.next")}
@@ -885,13 +936,37 @@ export default function CoOwnerWizardPage() {
             onClick={save}
             disabled={saving || loading}
             className="flex-1 h-11 rounded-full text-13 font-bold disabled:opacity-50"
-            style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
+            style={{ background: "var(--text-primary)", color: "var(--background)" }}
             data-testid="co-owner-save"
           >
             {saving ? t("coOwners.saving") : editing ? t("coOwners.save") : t("coOwners.invite")}
           </button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={successOpen}
+        title={t("coOwners.inviteSentTitle")}
+        message={t("coOwners.inviteSentBody", { name: name || phone, phone })}
+        confirmLabel={t("coOwners.viewCoOwners")}
+        cancelLabel={t("coOwners.inviteAnother")}
+        onConfirm={() => {
+          setSuccessOpen(false);
+          navigate(
+            branchLocked && branchFromQuery
+              ? `${base}/settings/branches/${branchFromQuery}`
+              : `${base}/settings/hub/people/co-owners`,
+            { replace: true },
+          );
+        }}
+        onCancel={() => {
+          setSuccessOpen(false);
+          setError("");
+          setPhone("");
+          setName("");
+          setStep("identity");
+        }}
+      />
     </div>
   );
 }

@@ -409,7 +409,7 @@ export default function SettingsPage() {
               trailing={
                 <div className="flex items-center gap-2 shrink-0">
                   {useNotificationStore.getState().unread() > 0 && (
-                    <span className="text-10 font-bold px-1.5 py-0.5 rounded-full" style={{ background: "#ef4444", color: "#fff" }}>
+                    <span className="text-10 font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--error-solid)", color: "#fff" }}>
                       {useNotificationStore.getState().unread()}
                     </span>
                   )}

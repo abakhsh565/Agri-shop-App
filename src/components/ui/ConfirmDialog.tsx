@@ -175,7 +175,7 @@ export default function ConfirmDialog({
             style={{
               height: 48,
               borderRadius: "var(--radius-field)",
-              background: destructive ? "var(--error)" : "var(--text-primary)",
+              background: destructive ? "var(--error-solid)" : "var(--text-primary)",
               color: destructive ? "#ffffff" : "var(--tone-page)",
               fontSize: "var(--text-meta)",
               fontWeight: "var(--weight-strong)",

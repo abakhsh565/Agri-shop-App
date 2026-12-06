@@ -32,9 +32,9 @@ export function PaymentBadge({ type, outstandingBalance }: PaymentBadgeProps) {
     <span
       className="inline-flex items-center px-2.5 py-1 rounded-full text-10 font-bold uppercase whitespace-nowrap"
       style={{
-        background: "rgba(245,158,11,0.12)",
-        color: "#d97706",
-        border: "1px solid rgba(245,158,11,0.35)",
+        background: "var(--warning-bg)",
+        color: "var(--warning)",
+        border: "1px solid var(--warning-border)",
       }}
     >
       {outstandingBalance ? `${tNow("common.creditTag")} · ${formatCurrency(outstandingBalance)}` : tNow("common.creditTag")}
@@ -56,7 +56,7 @@ export function StockBadge({ status, outline, t }: StockBadgeProps) {
     return (
       <span
         className="inline-flex items-center px-2.5 py-0.5 rounded-full text-10 font-medium whitespace-nowrap border"
-        style={{ color, borderColor: color + "66", background: color + "18" }}
+        style={{ color, borderColor: color, background: "var(--surface-2)" }}
       >
         {label}
       </span>
@@ -83,8 +83,8 @@ export function CategoryChip({ label }: { label: string }) {
 export function CreditHealthBadge({ health }: { health: "good" | "warning" | "over_limit" }) {
   const cfg = {
     good:       { label: "Good",       bg: "var(--brand-light)", color: "var(--brand-dark)", bd: "rgba(132,204,22,0.35)" },
-    warning:    { label: "Warning",    bg: "rgba(245,158,11,0.12)", color: "#d97706", bd: "rgba(245,158,11,0.35)" },
-    over_limit: { label: "Over Limit", bg: "rgba(239,68,68,0.12)",  color: "#dc2626", bd: "rgba(239,68,68,0.35)" },
+    warning:    { label: "Warning",    bg: "var(--warning-bg)", color: "var(--warning)", bd: "var(--warning-border)" },
+    over_limit: { label: "Over Limit", bg: "var(--error-bg)",   color: "var(--error)",   bd: "var(--error-border)" },
   }[health];
   return (
     <span

@@ -8,7 +8,7 @@ import { useSalesStore } from "@/stores/salesStore";
 import { useShopStore } from "@/stores/shopStore";
 import PullToRefresh from "@/components/ui/PullToRefresh";
 import { useCustomersStore } from "@/stores/customersStore";
-import { formatSmartDateTime, translateNotification } from "@/lib/formatters";
+import { formatCurrency, formatSmartDateTime, translateNotification } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { branchIdentity } from "@/lib/branchKind";
 import { canSeeDashboard, hasPermission } from "@/lib/tenantContext";
@@ -37,7 +37,7 @@ function initBgColor(name: string | null | undefined) {
 type SalesPeriod = "all" | "today" | "yesterday" | "this_week" | "this_month";
 
 function formatRs(n: number) {
-  return "Rs. " + n.toLocaleString("en-PK");
+  return formatCurrency(n);
 }
 
 export default function DashboardPage() {
@@ -319,7 +319,7 @@ export default function DashboardPage() {
           >
             <Bell size={15} style={{ color: "var(--text-primary)" }} />
             {badgeCount > 0 && (
-              <span className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
+              <span className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
                 {badgeCount}
               </span>
             )}
@@ -399,7 +399,7 @@ export default function DashboardPage() {
                   {t("dashboard.paid")}
                 </p>
                 <p className="text-18 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
-                  {paidAmount.toLocaleString("en-PK")}
+                  {formatCurrency(paidAmount)}
                 </p>
               </div>
               <div

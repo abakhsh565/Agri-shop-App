@@ -63,18 +63,18 @@
 
 :root {
   /* ── Surface tone ramp ─────────────────────────────────────────────────────
-     Measured off the Claude reference board (1pt = 3px): page #f9faf7 →
-     card #f4f4f2 → separator #f0f0ee. Separation is by TONE — no borders, no
-     shadows on resting surfaces. Card and sunken are lifted one step from the
-     measured values so chips and fields stay legible in daylight. */
-  --tone-page: #f9faf7;
-  --tone-card: #f2f2ef;
-  --tone-sunken: #eaeae6;
-  /* The in-card separator. The measured value (#f0f0ee) is 2/255 from the card
-     (#f2f2ef), which is invisible on a light screen — the dark theme's hairline is
-     a real 13/255 step (#242422 on #171716), so light mode now matches that
-     relationship instead of being a formality. */
-  --hairline: #e5e5e0;
+     Cards are separated from the page by FILL, never by an outline. A white card
+     on a tinted page is the light-theme shape; on dark the card is a visibly
+     lighter charcoal, not "the page with a border". The steps are deliberately
+     wide: a grouped card, a chip and a field must be legible as separate surfaces
+     before any hairline is drawn. The page stays a light warm grey (the owner's
+     reference); chips and wells are a distinctly deeper grey so they cannot be
+     mistaken for the page, and the card is white. */
+  --tone-page: #f1f2ec;
+  --tone-card: #ffffff;
+  --tone-sunken: #e4e6de;
+  /* The in-card separator: a real step from the white card. */
+  --hairline: #dee0d6;
 
   --background: var(--tone-page);
   --foreground: #090a08;
@@ -85,15 +85,15 @@
   --secondary: var(--tone-card);
   --secondary-foreground: #090a08;
   --muted: var(--tone-sunken);
-  --muted-foreground: #949491;
+  --muted-foreground: #666661;
   --accent: #090a08;
   --accent-foreground: #ffffff;
   /* The reference separates surfaces by TONE, not by outline. `--border` and
      `--divider` are the legacy names the whole app already draws its card edges
      and separators with, so pointing them at the measured hairline converts every
      outlined box in the product into a tone surface in one move. */
-  --border: #e5e5e0;
-  --border-light: #e5e5e0;
+  --border: #dee0d6;
+  --border-light: #dee0d6;
   /* Control outline — a SEPARATE job from the hairline above, and the reason this
      token exists. `--divider` #f0f0ee against a field's `--surface` #f2f2ef is a
      delta of 2/255: a text field was drawn with no discernible edge, so on the
@@ -102,7 +102,7 @@
      page must not be, so they can never share one value. Measured against the field
      tone: #d7d5cc is ~27/255 away from #f2f2ef — visible in daylight on a cheap
      phone, still lighter than the placeholder so it does not read as a filled box. */
-  --border-control: #d7d5cc;
+  --border-control: #b0b2a6;
   --ring: rgba(0, 0, 0, 0.15);
   /* Solid high-emphasis controls — the primary button, a selected payment chip, a filled
      PIN dot. Light fills them black; dark fills them brand. One token pair replaces the
@@ -142,8 +142,8 @@
   /* ── Text: measured warm neutrals. The board's greys are #7a7a78 / #a3a3a1;
      lifted so body and secondary text clear 4.5:1 on the warm page tone. */
   --text-primary: #090a08;
-  --text-secondary: #6e6e6b;
-  --text-tertiary: #949491;
+  --text-secondary: #5f5f5b;
+  --text-tertiary: #666661;
 
   /* ── Radii (measured) ───────────────────────────────────────────────────── */
   --radius-sheet: 40px;         /* sheet top corners (measured ~40pt) */
@@ -243,8 +243,13 @@
   --date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23949491' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E");
 
   --success: #84cc16;
-  --warning: #f59e0b;
-  --error: #DC2626;
+  /* Text and solid fills are separate jobs. Amber #f59e0b is a good fill and a poor small
+     label; red #dc2626 is a good fill and a poor small label on the dark theme. Each theme
+     therefore gets an ink value that passes WCAG and a solid value for filled controls. */
+  --warning: #c2410c;
+  --warning-solid: #f97316;
+  --error: #b91c1c;
+  --error-solid: #b91c1c;
   --brand: #84cc16;
   --brand-fg: #0a0a0a;
   --brand-dark: #3f6212;
@@ -256,6 +261,13 @@
      nav pill and the scan button must read as the SAME green on white and on black (owner,
      2026-11-16). Only the text on top changes, because lime text on white is unreadable. */
   --brand-tint: rgba(132, 204, 22, 0.16);
+  /* The blue initial mark. Its text must pass on its own tint in BOTH themes; the old
+     #7db2ff was legible only on dark and vanished on the light avatar. */
+  --info-bg: rgba(37, 99, 235, 0.12);
+  --info-fg: #1d4ed8;
+  /* The deliberate dark plate used for scan/select actions with a brand label. It stays dark
+     in both themes, but follows the dark ramp instead of a fixed #2c2c2a slab. */
+  --dark-plate: #2c2c2a;
   --chat-mine: #dcf8c6;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
@@ -284,28 +296,48 @@
    * scrim that moved the backdrop 4/255). Tokens are per theme, because the ramp INVERTS:
    * on light a step forward gets darker, on dark it must get lighter.
    */
-  --tone-sheet: var(--tone-page);
+  --tone-sheet: #ffffff;
   --scrim: rgba(0, 0, 0, 0.32);
   /* A chip drawn ON a sheet, for close/action icons. Translucent rather than a fixed tone so
      it reads the same on white, on near-black and over a photo behind a transparent panel. */
   --sheet-chip: rgba(127, 127, 127, 0.16);
-  --divider: #e5e5e0;
-  --error-bg: rgba(239,68,68,0.08);
-  --error-border: rgba(239,68,68,0.2);
-  --warning-bg: rgba(245,158,11,0.08);
-  --warning-border: rgba(245,158,11,0.2);
+  --divider: #dee0d6;
+  /* The guide's group edge and its row lines, one step stronger than the resting hairline so a
+     guide card reads as a card in daylight, and identical inside and out (owner, 2026-12-06):
+     "main card have more prominent border colour ... same border colour inside". */
+  --guide-line: #dcddd4;
+  /* The Quick alerts row sits on the white triage card; a lighter grey keeps it distinct from
+     the card without the heavier sunken tone reading as a pressed state (owner, 2026-12-06:
+     lighter again by 30–40% on the white theme only). */
+  --alert-card: #f8f9f3;
+  /* Solid status surfaces, not alpha washes: a red or orange plate must stay the same colour on
+     a page, a card and a sheet, so it is painted as a colour rather than as ink at 10%. */
+  --error-soft: #fdeaea;
+  --warning-soft: #fdf1e4;
+  --error-bg: #fdecec;
+  --error-border: #f5caca;
+  --warning-bg: #fdf2e4;
+  --warning-border: #f3d3ad;
+  /* The modal layer's light edge. On the light theme a white sheet on a pale page had no drawn
+     boundary; the 1px edge and the 4px top band give it one without changing the dark layer. */
+  --sheet-edge: #cfd2c3;
+  --sheet-top: #c3c7b2;
+  --sheet-line: #d9dbd0;
 }
 
 .dark {
   /* Same tonal relationships, inverted. On light, a step forward gets DARKER
      (page → card → separator); on dark it must get LIGHTER, otherwise the
      ramp collapses. Warm hue family kept so it is one palette, not two. */
-  --tone-page: #0d0d0c;
-  --tone-card: #171716;
-  --tone-sunken: #1e1e1c;
+  --tone-page: #070706;
+  /* The black theme is a quiet black, not a grey theme: the page stays near-black, a card
+     is only a step of charcoal above it, and a group/content plate is a smaller step again.
+     Each step is deliberately small so grouped rows do not read as grey slabs. */
+  --tone-card: #131312;
+  --tone-sunken: #1b1b1a;
   --hairline: #242422;
   /* One step above the card, so a sheet is unmistakably the raised layer on a dark screen. */
-  --tone-sheet: #232322;
+  --tone-sheet: #1f1f1d;
   --scrim: rgba(0, 0, 0, 0.62);
   --sheet-chip: rgba(127, 127, 127, 0.2);
 
@@ -318,20 +350,22 @@
   --secondary: var(--tone-card);
   --secondary-foreground: #f6f6f4;
   --muted: var(--tone-sunken);
-  --muted-foreground: #7c7c78;
+  --muted-foreground: #a8a8a2;
   --accent: #84cc16;
   --accent-foreground: #0d0d0c;
   --border: #242422;
   --border-light: #242422;
   --ring: rgba(132, 204, 22, 0.4);
   --text-primary: #f6f6f4;
-  --text-secondary: #a8a8a4;
-  --text-tertiary: #7c7c78;
+  --text-secondary: #b8b8b3;
+  --text-tertiary: #a8a8a2;
   color-scheme: dark;
   --date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23a8a8a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E");
   --success: #84cc16;
-  --warning: #f59e0b;
-  --error: #DC2626;
+  --warning: #fbbf24;
+  --warning-solid: #f59e0b;
+  --error: #f87171;
+  --error-solid: #ef4444;
   --brand: #84cc16;
   /* `brand-dark` is the colour of brand TEXT on a page surface and `brand-light` is the chip
      BEHIND that text, so on dark they have to swap jobs with the ramp: keeping the light
@@ -339,21 +373,34 @@
      is effectively invisible. `brand-light` becomes the same tint at low opacity so the light
      text on it still reads, instead of a pale solid that keeps a light-theme value on a dark
      screen. */
-  --brand-dark: #a3e635;
+  --brand-dark: #bef264;
   --brand-light: rgba(132, 204, 22, 0.18);
   --brand-tint: rgba(132, 204, 22, 0.16);
+  --info-bg: rgba(96, 165, 250, 0.2);
+  --info-fg: #bfdbfe;
+  --dark-plate: #191918;
   --chat-mine: #2b5220;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
   --surface-3: var(--tone-sunken);
   --divider: #242422;
+  /* The guide's edge uses the same hairline the More tab's action cards draw, so a guide
+     group reads as one of the app's lists in the dark theme instead of a brighter outline
+     (owner, 2026-12-06). The light theme keeps its own step, which was already right. */
+  --guide-line: var(--hairline);
+  --alert-card: #212120;
+  --error-soft: #331919;
+  --warning-soft: #33280f;
+  --sheet-edge: #3f3f39;
+  --sheet-top: #4a4a40;
+  --sheet-line: #242422;
   /* The same wash, inverted: white ink at the same weight lands one step off #0d0d0c, #171716 and
      #232322 alike, so a field on the page and a field on a sheet are the same relationship. */
   --field-wash: rgba(255, 255, 255, 0.04);
   /* Same job as in light, tuned for the dark ramp: a washed field lands near #171716, and
      #3a3a34 is ~35/255 off it, so the field still has an edge without becoming a bright
      outline. It reads the same on a sheet, because the edge does not follow the container. */
-  --border-control: #3a3a34;
+  --border-control: #3a3a35;
   /*
    * Primary actions are the page's inverse, never the brand.
    *
@@ -369,13 +416,13 @@
   --seg-pill-shadow: none;
   --seg-badge-bg: rgba(255, 255, 255, 0.22);
   --seg-badge-fg: #ffffff;
-  --cta: #1f1f1e;
+  --cta: #222220;
   --cta-fg: var(--brand);
   --caption: var(--text-tertiary);
-  --error-bg: rgba(239,68,68,0.15);
-  --error-border: rgba(239,68,68,0.3);
-  --warning-bg: rgba(245,158,11,0.12);
-  --warning-border: rgba(245,158,11,0.25);
+  --error-bg: #2a1515;
+  --error-border: #5c2727;
+  --warning-bg: #2a2111;
+  --warning-border: #5a431c;
 }
 
 * {
@@ -699,8 +746,8 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--ink);
+  color: var(--ink-fg);
   transition: opacity 0.15s, transform 0.1s;
 }
 .ds-btn-primary:active {
@@ -736,7 +783,7 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
+  background: var(--dark-plate);
   color: var(--brand);
   transition: opacity 0.15s, transform 0.1s;
 }
@@ -754,7 +801,7 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: var(--error);
+  background: var(--error-solid);
   color: #fff;
   transition: opacity 0.15s, transform 0.1s;
 }
@@ -772,8 +819,8 @@ input[type="time"]:focus {
   border-radius: 100px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--ink);
+  color: var(--ink-fg);
   transition: opacity 0.15s, transform 0.1s;
 }
 .ds-btn-pill:active {
@@ -835,9 +882,9 @@ input[type="time"]:focus {
   background: var(--surface-3);
 }
 .ds-chip-active {
-  background: #1a1a1a;
-  color: #fff;
-  border-color: #1a1a1a;
+  background: var(--ink);
+  color: var(--ink-fg);
+  border-color: var(--ink);
 }
 
 /* ── Empty state ── */
@@ -1574,6 +1621,27 @@ svg.lucide {
     background: transparent;
     border-radius: 0;
   }
+  /* An outlined group: the page itself shows through, and one border owns the edge. */
+  .ds-listcard-outline {
+    background: transparent;
+    border: 1px solid var(--border-control);
+  }
+  /* The guide's groups use one edge colour inside and out, in both themes: the card border and
+     every row hairline are the same `--guide-line`, so a group cannot look half-drawn. */
+  [data-testid="guide-page"] .ds-listcard-outline,
+  [data-testid="guide-area"] .ds-listcard-outline,
+  [data-testid="guide-detail"] .ds-listcard-outline {
+    border-color: var(--guide-line);
+  }
+  /* The guide only changes the separator COLOUR, through the one rule that draws it — the
+     geometry still has a single owner. Setting the variable here keeps the guard's
+     "exactly one separator rule" true. */
+  [data-testid="guide-page"],
+  [data-testid="guide-area"],
+  [data-testid="guide-detail"] {
+    --list-line: var(--guide-line);
+  }
+
   .ds-listcard > * + * {
     position: relative;
   }
@@ -1589,7 +1657,7 @@ svg.lucide {
     inset-inline-start: 0;
     inset-inline-end: 0;
     height: 1px;
-    background: var(--hairline);
+    background: var(--list-line, var(--hairline));
   }
   /* A flat menu: the section label, the glyph and the context line already separate each
      action, so the rule is deliberately absent. The opt-out is still ListCard's decision,
@@ -1759,6 +1827,18 @@ svg.lucide {
     background: var(--tone-sheet);
     /* The sheet floats inside the screen now (a margin on every side), so all four corners are
        rounded; the call site supplies the radius. */
+    /* One modal edge in both themes, with the reference's heavier top band: on the light theme
+       the sheet used to be white on a pale page with only the scrim between them. The band is a
+       border, not a child, so it follows the rounded top corners and cannot overlap content. */
+    /* The outline is on the sides and the bottom only. The top edge carries no line at all:
+       the sheet's own grabber is the only thing drawn there (owner, 2026-12-06). */
+    border: 1.5px solid var(--sheet-edge);
+    border-top: 0;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.16);
+    /* Rows inside a sheet separate on the sheet's own line, not the page's almost-white
+       hairline. Dark keeps the value it already had. */
+    --hairline: var(--sheet-line);
+    --divider: var(--sheet-line);
   }
   /* Any full-bleed panel used as a form surface (the money record screen draws one with a
      gradient instead of a modal sheet). It does not re-point the field tokens: the wash already
@@ -1766,12 +1846,18 @@ svg.lucide {
   .ds-panel {
     color: var(--text-primary);
   }
+  /* The sheet's one handle, now at the top and 68px wide — the old 36 plus the requested 32.
+     It replaces both the small outlined grabber and the extra bottom bar: one mark, in the
+     secondary ink, so it reads in both themes without relying on opacity. */
   .ds-grabber {
-    width: 36px;
+    width: 68px;
     height: 5px;
-    margin: var(--space-2) auto 0;
+    /* 20px of air above and below the handle, so it reads as its own control instead of
+       touching the sheet's title (owner, 2026-12-06). */
+    margin: 20px auto;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--text-tertiary);
+    flex-shrink: 0;
   }
   .ds-backdrop {
     background: var(--scrim);
@@ -1827,6 +1913,49 @@ svg.lucide {
     letter-spacing: 0;
     text-transform: none;
     color: var(--text-secondary);
+  }
+
+  /* -- More hub: the owner's reference --
+     The hub's group cards are a step lighter than a resting list and carry a hairline edge, and
+     their rows are a step taller with a 16px name, so the page reads as a menu of destinations
+     rather than a settings checklist. Scoped to `.more-menu` so every other list keeps the
+     system row scale. */
+  .more-menu .ds-listcard {
+    background: var(--background);
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .more-menu .ds-row {
+    min-height: 56px;
+  }
+  .more-menu .ds-row-label {
+    font-size: var(--text-16);
+    font-weight: 500;
+  }
+    /* The More menu's row descriptions are subheadings, not body copy: 14px regular (owner,
+     2026-12-06). This is the one rule that owns them; no screen-level override. */
+  .more-menu .ds-row-desc { font-size: var(--text-row); font-weight: 400; }
+
+  /* Co-owners: grouped rows sit directly on the page, separated by a hairline border —
+     not a second card surface inside the page. Reference: People with access / Pending invites. */
+  .co-owner-group .ds-listcard {
+    background: var(--background);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .co-owner-group .ds-row {
+    min-height: 68px;
+  }
+  .co-owner-group .ds-row-desc {
+    font-size: var(--text-12);
+    font-weight: 400;
+  }
+  .co-owner-access .ds-listcard {
+    background: var(--background);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .co-owner-access .ds-row {
+    min-height: 52px;
   }
 
   /* -- Pill (compact action, inverts with the theme) -- */
@@ -2497,7 +2626,7 @@ prefers-reduced-motion. */
   height: 9px;
   flex: none;
   border-radius: 50%;
-  background: var(--error);
+  background: var(--error-solid);
   animation: vn-blink 1s ease-in-out infinite;
 }
 .vr-dot[data-paused] { animation: none; opacity: 0.45; }
@@ -2567,7 +2696,7 @@ prefers-reduced-motion. */
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--error);
+  background: var(--error-solid);
   color: var(--brand-fg);
   pointer-events: none;
   opacity: 0;

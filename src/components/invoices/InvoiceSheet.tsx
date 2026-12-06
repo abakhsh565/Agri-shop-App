@@ -1,5 +1,5 @@
 import { useT } from "@/lib/i18n";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrencyExact } from "@/lib/formatters";
 import { displayDate } from "@/components/ui/DateField";
 import { isInvoiceOverdue, type Invoice, type InvoiceDesign } from "@/lib/invoices";
 import { DEFAULT_INVOICE_SETTINGS, type InvoicePaper, type InvoiceSettings } from "@/lib/invoiceSettings";
@@ -471,8 +471,8 @@ function LineItems({ invoice, preset, scale }: { invoice: Invoice; preset: Prese
               <span style={{ fontSize: 11.5 * scale, fontWeight: 600 }}>{it.description}</span>
             </td>
             <td style={num}>{it.qty}</td>
-            <td style={num}>{formatCurrency(it.unit_price)}</td>
-            <td style={{ ...num, fontWeight: 600, paddingInlineEnd: fill ? 8 : 0 }}>{formatCurrency(it.line_total)}</td>
+            <td style={num}>{formatCurrencyExact(it.unit_price)}</td>
+            <td style={{ ...num, fontWeight: 600, paddingInlineEnd: fill ? 8 : 0 }}>{formatCurrencyExact(it.line_total)}</td>
           </tr>
         ))}
       </tbody>
@@ -495,16 +495,16 @@ function TotalsBlock({
   const v = settings.visible;
   const due = Math.max(invoice.total - invoice.amount_paid, 0);
   const rows: Array<{ label: string; value: string; strong?: boolean }> = [];
-  if (v.subtotal) rows.push({ label: t("invoice.paperSubtotal"), value: formatCurrency(invoice.subtotal) });
-  if (v.discount && invoice.discount_amount > 0) rows.push({ label: t("invoice.paperDiscount"), value: `−${formatCurrency(invoice.discount_amount)}` });
+  if (v.subtotal) rows.push({ label: t("invoice.paperSubtotal"), value: formatCurrencyExact(invoice.subtotal) });
+  if (v.discount && invoice.discount_amount > 0) rows.push({ label: t("invoice.paperDiscount"), value: `−${formatCurrencyExact(invoice.discount_amount)}` });
   if (v.tax && invoice.tax_amount > 0) {
     rows.push({
       label: `${t("invoice.paperVat")}${invoice.tax_rate ? ` · ${invoice.tax_rate}%` : ""}`,
-      value: formatCurrency(invoice.tax_amount),
+      value: formatCurrencyExact(invoice.tax_amount),
     });
   }
-  if (v.amountPaid && invoice.amount_paid > 0) rows.push({ label: t("invoice.paperPaid"), value: formatCurrency(invoice.amount_paid) });
-  if (v.amountPaid && invoice.amount_paid > 0 && due > 0) rows.push({ label: t("invoice.paperBalanceDue"), value: formatCurrency(due), strong: true });
+  if (v.amountPaid && invoice.amount_paid > 0) rows.push({ label: t("invoice.paperPaid"), value: formatCurrencyExact(invoice.amount_paid) });
+  if (v.amountPaid && invoice.amount_paid > 0 && due > 0) rows.push({ label: t("invoice.paperBalanceDue"), value: formatCurrencyExact(due), strong: true });
 
   const line: React.CSSProperties = {
     display: "flex",
@@ -536,7 +536,7 @@ function TotalsBlock({
       }}
     >
       <span style={{ whiteSpace: "nowrap" }}>{t("invoice.paperTotalDue")}</span>
-      <span style={number}>{formatCurrency(invoice.total)}</span>
+      <span style={number}>{formatCurrencyExact(invoice.total)}</span>
     </div>
   );
 
@@ -596,8 +596,8 @@ function PaymentAndSignature({
           <div style={{ display: "flex", gap: 26, marginTop: 7 * scale }}>
             {[
               { k: t("invoice.paperMethod"), val: invoice.payment_method === "bank_transfer" ? t("invoice.bankTransfer") : t("invoice.cash") },
-              { k: t("invoice.paperAmountPaid"), val: formatCurrency(invoice.amount_paid) },
-              { k: t("invoice.paperBalanceDue"), val: formatCurrency(due) },
+              { k: t("invoice.paperAmountPaid"), val: formatCurrencyExact(invoice.amount_paid) },
+              { k: t("invoice.paperBalanceDue"), val: formatCurrencyExact(due) },
             ].map((row) => (
               <div key={row.k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ fontSize: 8.5 * scale, color: preset.muted }}>{row.k}</span>
@@ -835,10 +835,10 @@ function ThermalSheet({
           <div key={it.id ?? i} style={{ marginBottom: compact ? 4 : 6 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10 }}>
               <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>{it.description}</span>
-              <span style={{ fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{formatCurrency(it.line_total)}</span>
+              <span style={{ fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{formatCurrencyExact(it.line_total)}</span>
             </div>
             <p style={{ margin: "1px 0 0", fontSize: 8.5, color: "#555" }}>
-              {it.qty} × {formatCurrency(it.unit_price)}
+              {it.qty} × {formatCurrencyExact(it.unit_price)}
             </p>
           </div>
         ))}
@@ -846,9 +846,9 @@ function ThermalSheet({
 
       <div style={{ borderTop: rule ? "1px dashed #0a0a0a" : "1px solid #e5e5e5", marginTop: gap, paddingTop: gap }}>
         {[
-          v.subtotal ? { k: t("invoice.paperSubtotal"), val: formatCurrency(invoice.subtotal) } : null,
-          v.discount && invoice.discount_amount > 0 ? { k: t("invoice.paperDiscount"), val: `−${formatCurrency(invoice.discount_amount)}` } : null,
-          v.tax && invoice.tax_amount > 0 ? { k: t("invoice.paperTax"), val: formatCurrency(invoice.tax_amount) } : null,
+          v.subtotal ? { k: t("invoice.paperSubtotal"), val: formatCurrencyExact(invoice.subtotal) } : null,
+          v.discount && invoice.discount_amount > 0 ? { k: t("invoice.paperDiscount"), val: `−${formatCurrencyExact(invoice.discount_amount)}` } : null,
+          v.tax && invoice.tax_amount > 0 ? { k: t("invoice.paperTax"), val: formatCurrencyExact(invoice.tax_amount) } : null,
         ]
           .filter((row): row is { k: string; val: string } => Boolean(row))
           .map((row) => (
@@ -871,19 +871,19 @@ function ThermalSheet({
           }}
         >
           <span>{t("invoice.paperTotalDue")}</span>
-          <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(invoice.total)}</span>
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrencyExact(invoice.total)}</span>
         </div>
 
         {v.amountPaid && (
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, marginTop: 4 }}>
             <span style={{ color: "#555" }}>{t("invoice.paperAmountPaid")}</span>
-            <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(invoice.amount_paid)}</span>
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrencyExact(invoice.amount_paid)}</span>
           </div>
         )}
         {v.amountPaid && due > 0 && (
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 700 }}>
             <span>{t("invoice.paperBalanceDue")}</span>
-            <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrency(due)}</span>
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatCurrencyExact(due)}</span>
           </div>
         )}
         {v.paymentAccount && (

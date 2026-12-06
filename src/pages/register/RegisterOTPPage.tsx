@@ -159,11 +159,11 @@ export default function RegisterOTPPage() {
           error={!!error}
         />
 
-        {error && <p className="text-sm text-[#ef4444] text-center">{error}</p>}
+        {error && <p className="text-sm text-[var(--error)] text-center">{error}</p>}
 
         {takenAs && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-[#ef4444] text-center">
+            <p className="text-sm text-[var(--error)] text-center">
               {t(takenAs === "employee" ? "auth.employeeNumberTaken" : "auth.phoneTaken")}
             </p>
             <Button fullWidth onClick={() => navigate("/login")}>{t("auth.signIn")}</Button>
@@ -171,7 +171,7 @@ export default function RegisterOTPPage() {
         )}
 
         {expired && (
-          <p className="text-sm text-[#ef4444] text-center">{t("auth.codeExpired")}</p>
+          <p className="text-sm text-[var(--error)] text-center">{t("auth.codeExpired")}</p>
         )}
 
         {loading && (

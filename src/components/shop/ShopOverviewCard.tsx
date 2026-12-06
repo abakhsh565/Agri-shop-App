@@ -26,7 +26,8 @@ function trimUnit(value: number) {
 function formatAmount(n: number) {
   const amount = Math.round(n);
   const abs = Math.abs(amount);
-  if (abs >= 1_000_000) return `${trimUnit(amount / 1_000_000)}M`;
+  if (abs >= 999_500_000) return `${trimUnit(amount / 1_000_000_000)}B`;
+  if (abs >= 999_500) return `${trimUnit(amount / 1_000_000)}M`;
   if (abs >= 1_000) return `${trimUnit(amount / 1_000)}K`;
   return String(amount);
 }

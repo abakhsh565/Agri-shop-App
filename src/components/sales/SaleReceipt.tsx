@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrencyExact } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -117,16 +117,16 @@ export default function SaleReceipt({ facts }: { facts: SaleReceiptFacts }) {
             className="text-2xl font-bold tabular-nums"
             style={facts.voided ? { color: "var(--text-secondary)", textDecoration: "line-through" } : undefined}
           >
-            {formatCurrency(facts.totalAmount)}
+            {formatCurrencyExact(facts.totalAmount)}
           </span>
         </div>
         {owes && (
           <div className="flex items-center justify-between gap-3 mt-1.5 text-11">
             <span style={{ color: "var(--text-secondary)" }}>
-              {t("saleSuccess.paid")} {formatCurrency(facts.amountPaid)}
+              {t("saleSuccess.paid")} {formatCurrencyExact(facts.amountPaid)}
             </span>
             <span className="font-semibold" style={{ color: "var(--warning)" }}>
-              {t("saleSuccess.outstanding")} {formatCurrency(facts.outstandingBalance)}
+              {t("saleSuccess.outstanding")} {formatCurrencyExact(facts.outstandingBalance)}
             </span>
           </div>
         )}

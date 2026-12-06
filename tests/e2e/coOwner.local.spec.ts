@@ -159,25 +159,11 @@ test.describe("Co-Owner local acceptance and scope", () => {
     await ownerPage.getByTestId("co-owner-phone").fill(CO_PHONE);
     await ownerPage.getByTestId("co-owner-name").fill(CO_NAME);
     await ownerPage.getByTestId("co-owner-next").click();
-    await ownerPage.getByTestId(`co-owner-branch-${ASSIGNED_BRANCH}`).click();
-    await ownerPage.getByTestId("co-owner-next").click();
 
-    // Every module permission the UI offers is selected, so a denied action below is a real
-    // authorization decision rather than an accidentally un-granted permission.
-    for (let guard = 0; guard < 20; guard++) {
-      const selectAll = ownerPage.getByRole("button", { name: "Select all" });
-      if (!(await selectAll.count())) break;
-      await selectAll.first().click();
-    }
-    await ownerPage.getByTestId("co-owner-next").click();
-    await ownerPage.getByTestId("co-owner-next").click(); // authorities: start restricted
-    for (const label of ["Sales overview", "Revenue analysis", "Expense analysis", "Profit and loss", "Customer outstanding", "Inventory position", "Supplier payables", "Team performance", "Money movements", "Action needed"]) {
-      const choice = ownerPage.getByRole("button", { name: label, exact: true });
-      if (await choice.count()) await choice.first().click();
-    }
-    await ownerPage.getByTestId("co-owner-next").click();
-    await ownerPage.getByTestId("co-owner-next").click();
+    // The add flow is two steps: the person, then a plain statement of what they can and cannot
+    // do. The success dialog's first action opens the list the invite was just added to.
     await ownerPage.getByTestId("co-owner-save").click();
+    await ownerPage.getByRole("button", { name: "View co-owners" }).click();
     await expect(ownerPage).toHaveURL(/\/admin\/settings\/hub\/people\/co-owners$/, { timeout: 30000 });
 
     const grant = (await db.query(
@@ -188,7 +174,11 @@ test.describe("Co-Owner local acceptance and scope", () => {
     expect(grant?.membership_status).toBe("pending");
 
     // Make the grant deterministic for the access checks: all widgets, one branch, one supplier and
-    // one customer assignment, sale-void approval required.
+    // one customer assignment, sale-void approval required. The short add flow no longer asks for
+    // these dimensions, so the branch assignment is written here rather than through the wizard.
+    await db.query("delete from public.co_owner_branch_scopes where grant_id=$1", [grant.id]);
+    await db.query("insert into public.co_owner_branch_scopes (grant_id, branch_id) values ($1, $2)", [grant.id, ASSIGNED_BRANCH]);
+    await db.query("update public.co_owner_scope_settings set branches_mode='selected' where grant_id=$1", [grant.id]);
     await db.query("delete from public.co_owner_dashboards where grant_id=$1", [grant.id]);
     await db.query("insert into public.co_owner_dashboards (grant_id, widget_key, visible) select $1, key, true from public.dashboard_widgets", [grant.id]);
     await db.query("delete from public.co_owner_authorities where grant_id=$1", [grant.id]);

@@ -3,6 +3,7 @@ import type { I18nKey, TranslateFn } from "@/lib/i18n";
 import { tNow } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { pkDate, pkDateFromISO } from "@/lib/pkDate";
+import { formatCurrency } from "@/lib/formatters";
 import type { CustomerCropRecord } from "@/lib/recommendationEngine";
 import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
@@ -1146,7 +1147,7 @@ export async function markOccurrenceSent(
 
 export function generateReminderMessage(reminder: GeneratedReminder): string {
   const name = reminder.customerName.split(" ")[0];
-  const amount = "Rs. " + Math.round(reminder.outstanding).toLocaleString("en-PK");
+  const amount = formatCurrency(reminder.outstanding);
   if (reminder.tone === "gentle") return "Hello " + name + ", this is a friendly reminder that " + amount + " is currently outstanding on your account. Please arrange payment when convenient.";
   if (reminder.tone === "firmer") return "Hello " + name + ", " + amount + " remains outstanding on your account. Please arrange payment at your earliest convenience.";
   return "Hello " + name + ", " + amount + " remains outstanding on your account. Please contact us regarding settlement. Do not ignore this message.";

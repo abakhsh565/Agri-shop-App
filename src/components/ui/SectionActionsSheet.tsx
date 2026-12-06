@@ -11,6 +11,8 @@ export interface SectionAction {
   description?: string;
   /** The one destructive action in a sheet: the label and its glyph go red. */
   danger?: boolean;
+  /** A row the viewer can see but not use, such as an owner-only action for a co-owner. */
+  disabled?: boolean;
   onClick: () => void;
 }
 
@@ -26,6 +28,8 @@ interface SectionActionsSheetProps {
    * wins over `actions`, so a screen can migrate one sheet at a time without a second component.
    */
   groups?: SheetActionGroup[];
+  /** Draw the name of each group above its card. */
+  showGroupTitles?: boolean;
 }
 
 /**
@@ -36,7 +40,14 @@ interface SectionActionsSheetProps {
  * what is already visible on the screen is a menu nobody reads. Rows are `ListRow`s, so the sheet
  * has the same height, insets and icons as Settings, the customer hub and the sales overflow.
  */
-export default function SectionActionsSheet({ open, onClose, title, actions, groups }: SectionActionsSheetProps) {
+export default function SectionActionsSheet({
+  open,
+  onClose,
+  title,
+  actions,
+  groups,
+  showGroupTitles = false,
+}: SectionActionsSheetProps) {
   // A flat action list is still grouped: ordinary actions together, then the one destructive
   // action on a card of its own, so "delete" never sits shoulder-to-shoulder with "share".
   const flat = actions ?? [];
@@ -47,7 +58,7 @@ export default function SectionActionsSheet({ open, onClose, title, actions, gro
 
   return (
     <Sheet open={open} title={title} onClose={onClose} closeButton={false} hideTitle flush>
-      <SheetActionGroups groups={groups ?? derivedGroups} />
+      <SheetActionGroups groups={groups ?? derivedGroups} showTitles={showGroupTitles} />
     </Sheet>
   );
 }
