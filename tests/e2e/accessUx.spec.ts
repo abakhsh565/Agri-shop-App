@@ -754,14 +754,15 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
 
     // The detail renders after its stores hydrate; reading the body immediately
     // can catch the loading shell ("EmployeesLoading…") instead of the detail.
-    // The shipped headings (measured 2026-11-14) are "Employee profile" with an "Access" section that
-    // states "Role & permissions", then "Assignment" / "Assigned branches". The old "Job & access" /
-    // "Can work at" copy is gone, and the word "permissions" is the product's own label here — so the
-    // no-jargon check on this screen forbids CODES, not the label.
-    await expect(page.getByText('Employee profile')).toBeVisible({ timeout: 15000 });
+    // The shipped copy on this screen (2026-12-06 redesign): the header says "Employee", the section
+    // is "Access", and its two rows are "Role and permissions" and "Branches". The earlier
+    // "Employee profile" / "Role & permissions" / "Assignment" / "Assigned branches" labels are
+    // gone from the product, so the lane asserts the screen the owner actually gets. The word
+    // "permissions" is the product's own label here — the no-jargon check forbids CODES, not the label.
+    await expect(page.getByText('Employee', { exact: true }).first()).toBeVisible({ timeout: 15000 });
 
     const body = await bodyText(page);
-    for (const label of ['Employee profile', 'Access', 'Role & permissions', 'Assignment', 'Assigned branches']) {
+    for (const label of ['Employee', 'Access', 'Role and permissions', 'Branches']) {
       expect(body, `employee detail is missing "${label}"`).toContain(label);
     }
     expect(body, 'employee detail shows permission codes the owner cannot act on').not.toMatch(/\b[a-z]+\.[a-z]+\b/);
@@ -773,11 +774,12 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
        WHERE m.user_id = '${QA_EMPLOYEE_ID}'`);
     const dbAreas = await dbAreasForRole(row.template);
     expect(dbAreas.length, 'the employee\u2019s role grants no area — the control is empty').toBeGreaterThan(0);
-    // The Access section names the ROLE whose areas the employee gets; the areas themselves live in
-    // the access editor. What must hold here is that the section names the role the DATABASE says,
-    // and does not claim the person has no access.
-    const accessRow = page.getByText('Access', { exact: true }).first().locator('xpath=..');
-    const accessValue = await accessRow.innerText();
+    // The Access section's role row names the ROLE whose areas the employee gets; the areas
+    // themselves live in the access editor. What must hold here is that the row names the role the
+    // DATABASE says, and does not claim the person has no access.
+    const roleRow = page.getByTestId('employee-role-row');
+    await expect(roleRow, 'the Access section has no role row').toBeVisible();
+    const accessValue = await roleRow.innerText();
     expect(accessValue, `the detail does not name the employee's role (${row.template})`).toContain(row.template);
     expect(accessValue, `the detail reports no access, though the role grants ${dbAreas.join(', ')}`).not.toMatch(/no access/i);
   });
@@ -791,7 +793,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     // on a page that was still a skeleton — measured 2026-11-19: the same employee rendered fine in
     // test 4, and no product code on this screen changed in the UI batch, so the wait was the bug.
     await expect(
-      page.getByText('Employee profile'),
+      page.getByText('Employee', { exact: true }).first(),
       'the employee detail never rendered — the store did not hydrate this deep link',
     ).toBeVisible({ timeout: 20000 });
 
@@ -972,7 +974,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     // where the product shows them.
     const profileBody = await bodyText(page);
     expect(profileBody, 'the employee page does not name the role its access comes from').toContain(
-      'Role & permissions',
+      'Role and permissions',
     );
     expect(profileBody, 'the employee page does not name the invited role').toContain('Sales Employee');
 
