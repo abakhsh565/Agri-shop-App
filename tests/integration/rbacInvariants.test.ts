@@ -306,7 +306,9 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       expect(
         definition,
         `${name} must refuse a caller outside the shop with NOT_AUTHORIZED`,
-      ).toMatch(/RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'/);
+      // `i`: SQL keywords are case-insensitive, and a forward file may write the guard in lower
+      // case. A case-sensitive pattern would read a correct guard as no guard at all.
+      ).toMatch(/RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'/i);
     }
   });
 
@@ -329,11 +331,15 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       // having no authorization check left at all. So the role comparison has to sit INSIDE a
       // refusal that raises NOT_AUTHORIZED. Non-vacuity was proven by deleting that comparison from a
       // copy of the live definition and watching this assertion fail.
+      // `gi`: the pattern describes structure, not typography. A forward file that writes
+      // `if … raise exception … end if;` is the same guard as one in upper case, and reading only
+      // upper case made 0382 fail this assertion with `expected 0 to be greater than 0` even
+      // though the live definition carried the refusal.
       const refusals =
-        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/g) ?? [];
+        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/gi) ?? [];
       expect(refusals.length, `${name} must contain a NOT_AUTHORIZED refusal`).toBeGreaterThan(0);
       expect(
-        refusals.some((block) => /role\s*(<>|!=)\s*'owner'/.test(block)),
+        refusals.some((block) => /role\s*(<>|!=)\s*'owner'/i.test(block)),
         `${name} must refuse a caller whose role is not the owner, inside the refusal itself`,
       ).toBe(true);
     }
@@ -351,15 +357,19 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       expect(definition, `${name} must resolve the farmer inbox membership`).toMatch(
         /owner_membership_for_farmers\(\)/,
       );
+      // `gi`: same reason as the owner-role test above — SQL keywords are case-insensitive, so a
+      // correct guard written in lower case must satisfy the structural assertion. 0382 is that
+      // exact case: the live body has `if … raise exception … end if;`, which the upper-case-only
+      // pattern read as zero refusals on run 47709753404.
       const refusals =
-        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/g) ?? [];
+        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/gi) ?? [];
       expect(refusals.length, `${name} must contain a NOT_AUTHORIZED refusal`).toBeGreaterThan(0);
       expect(
         refusals.some((block) =>
           // 0379 compares `role::text`: the enum may not carry every label in the list, and a
           // literal cast would raise before the refusal. The role comparison still has to sit
           // inside the refusal itself.
-          /role(?:::text)?\s+NOT\s+IN\s*\([^)]*'owner'[^)]*\)/.test(block),
+          /role(?:::text)?\s+NOT\s+IN\s*\([^)]*'owner'[^)]*\)/i.test(block),
         ),
         `${name} must refuse a caller outside owner/admin/co-owner, inside the refusal itself`,
       ).toBe(true);
