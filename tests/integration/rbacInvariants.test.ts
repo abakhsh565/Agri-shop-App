@@ -119,6 +119,7 @@ const MEMBERSHIP_GATED_WRITES = ['approve_notification_delivery'];
  */
 const FARMER_OWNER_GATED_WRITES = [
   'delete_farmer_chat',
+  'delete_farmer_message',
   'delete_pending_farmer_request',
   'update_pending_farmer_request',
 ];
@@ -355,7 +356,10 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       expect(refusals.length, `${name} must contain a NOT_AUTHORIZED refusal`).toBeGreaterThan(0);
       expect(
         refusals.some((block) =>
-          /role\s+NOT\s+IN\s*\([^)]*'owner'[^)]*\)/.test(block),
+          // 0379 compares `role::text`: the enum may not carry every label in the list, and a
+          // literal cast would raise before the refusal. The role comparison still has to sit
+          // inside the refusal itself.
+          /role(?:::text)?\s+NOT\s+IN\s*\([^)]*'owner'[^)]*\)/.test(block),
         ),
         `${name} must refuse a caller outside owner/admin/co-owner, inside the refusal itself`,
       ).toBe(true);
