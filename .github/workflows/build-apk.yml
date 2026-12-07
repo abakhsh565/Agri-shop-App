@@ -81,17 +81,8 @@ jobs:
       - name: Verify QA Database Reachability
         run: node scripts/check-qa-connectivity.mjs
 
-      # ─── Apply pending migrations, then prove the ledger is current ────────────
-      # The APK test job runs the same integration suites as ci.yml's QA job, and those suites
-      # introspect the LIVE schema and function bodies. Applying first makes the run read the
-      # candidate's schema instead of failing on a file that is still pending; with 0 pending it
-      # writes nothing. Each file and its ledger row commit together, the command names staging,
-      # and a production apply needs a named batch plus evidence, so this cannot reach production.
-      - name: Apply pending migrations to QA
-        run: node scripts/migrate.mjs apply --env staging --apply
-
       # ─── The migration ledger must contain every candidate migration ──────────
-      # Every file in supabase/migrations/ must be recorded in
+      # Read-only. Every file in supabase/migrations/ must be recorded in
       # supabase_migrations.schema_migrations with the sha256 it had when it was applied, and no
       # file may be numbered before the newest recorded version. The reviewed allowlist was retired
       # with the QA-ahead reconciliation (docs/PRODUCTION_MIGRATION_PLAN.md §5), so this fails closed

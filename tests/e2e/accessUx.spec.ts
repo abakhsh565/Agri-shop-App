@@ -823,7 +823,8 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
       `SELECT id FROM user_permissions WHERE user_id = '${QA_EMPLOYEE_ID}' AND is_override = true`,
     );
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // The editor's save is "Save access" (`empAccess.saveAccess`); "Save" now matches nothing on it.
+    await page.getByRole('button', { name: 'Save access', exact: true }).click();
     await page.waitForTimeout(2000);
 
     const overrides = await execSql(`
@@ -987,7 +988,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     await page.waitForTimeout(700);
     await page.getByRole('button', { name: /Store Manager/ }).first().click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save access', exact: true }).click();
     await page.waitForTimeout(2500);
 
     // Store Manager grants View Products too, so the deny is still in force

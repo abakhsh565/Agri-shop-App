@@ -221,20 +221,6 @@ jobs:
       - name: QA database reachability
         run: node scripts/check-qa-connectivity.mjs
 
-      - name: Apply pending migrations to QA before the ledger is verified
-        # ORDERING, NOT POLICY. QA runs on the QA project, and the integration suites introspect
-        # the LIVE schema and function bodies. A pull request that adds a forward migration must
-        # therefore have that file applied before the suites read it; otherwise the same commit
-        # fails twice for a reason that is not in the commit — the first time when the ledger lacks
-        # the file, and then again when a suite reads the previous function body (run 47709753404:
-        # `delete_farmer_message must contain a NOT_AUTHORIZED refusal`, while the file was recorded
-        # moments later). `apply` is dry-run-optional and transactional per file: with 0 pending it
-        # writes nothing, and each file plus its ledger row commits together. It names staging and
-        # `migrate.mjs` refuses a production apply without a named batch and evidence, so this
-        # cannot reach production. The manual `apply-staging-migrations.yml` remains for an
-        # out-of-order override and for applying from a branch with no PR.
-        run: node scripts/migrate.mjs apply --env staging --apply
-
       - name: Migration ledger must contain every candidate migration
         # Fail closed: every candidate file must be recorded on QA with its hash, and QA must not
         # hold a row whose file is gone. The reviewed allowlist (`.github/qa-ledger-only.txt`) was
