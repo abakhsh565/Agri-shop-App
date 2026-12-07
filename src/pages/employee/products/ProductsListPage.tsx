@@ -15,7 +15,8 @@ import type { Product } from "@/types";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { hasPermission } from "@/lib/tenantContext";
-import { ChevronRight, Layers, Plus, Package, Pencil } from "lucide-react";
+import { ChevronRight, Layers, Plus, Package, Pencil, Sprout } from "lucide-react";
+import { CategoryChip } from "@/components/ui/Badge";
 import SearchBar from "@/components/ui/SearchBar";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
@@ -205,15 +206,18 @@ export default function ProductsListPage() {
           title={t("products.title")}
           backTo={base === "/admin" ? `${base}/settings/hub/inventory` : `${base}/dashboard`}
           right={
+            // A labelled action, not a bare glyph: an icon-only Layers button read as another
+            // filter. "Categories" says exactly where it goes (owner, 2026-12-06).
             <button
               type="button"
               onClick={() => navigate(`${base}/inventory/catalogue`)}
               aria-label={t("catalogue.manage")}
               data-testid="products-manage-catalogue"
-              className="size-9 rounded-full flex items-center justify-center active:opacity-70"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-12 font-semibold active:opacity-70"
               style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}
             >
-              <Layers size={18} />
+              <Layers size={15} />
+              {t("catalogue.categories")}
             </button>
           }
         />
@@ -295,26 +299,36 @@ export default function ProductsListPage() {
             </p>
           </div>
         ) : (
-          <div className="flex flex-col px-4 pb-8">
-            <ListCard>
-              {filtered.map((p) => {
-                const status = productStatus(p);
-                const totalVariants = p.variants.length;
-                const dotColor = CATEGORY_DOT[p.category] ?? "#888";
-                const shelf = p.categoryId ? categories.find((c) => c.id === p.categoryId) : undefined;
-                return (
+          <div className="flex flex-col gap-2.5 px-4 pb-8">
+            {filtered.map((p) => {
+              const status = productStatus(p);
+              const totalVariants = p.variants.length;
+              const dotColor = CATEGORY_DOT[p.category] ?? "#888";
+              const shelf = p.categoryId ? categories.find((c) => c.id === p.categoryId) : undefined;
+              const isSeed = p.category === "seed" || shelf?.legacyCategory === "seed";
+              const categoryLabel = shelf
+                ? categoryDisplayName(shelf, t)
+                : t(CATEGORY_KEYS[p.category] ?? "products.all");
+              // The shelf chip may already say "Seeds". A second identical word is noise, so
+              // the Sprout chip only appears when it adds a fact the category chip did not.
+              const normalizedLabel = categoryLabel.toLowerCase();
+              const seedWord = t("category.seed").toLowerCase();
+              const seedNamedByCategory =
+                normalizedLabel.includes(seedWord) || seedWord.includes(normalizedLabel);
+              return (
+                <ListCard key={p.id}>
                   <ListRow
-                    key={p.id}
+                    testId={`product-row-${p.id}`}
                     onClick={() => navigate(`${base}/products/${p.id}`)}
                     tile={
                       <Photo
                         src={p.imageUrl}
                         alt={p.name}
-                        className="size-10 rounded-[var(--radius-tile)] object-cover shrink-0"
+                        className="size-16 rounded-[var(--radius-tile)] object-cover shrink-0"
                         fallback={
                           <div
-                            className="size-10 rounded-[var(--radius-tile)] shrink-0 flex items-center justify-center text-11 font-bold"
-                            style={{ background: dotColor + "22", color: dotColor }}
+                            className="size-16 rounded-[var(--radius-tile)] shrink-0 flex items-center justify-center text-15 font-bold"
+                            style={{ background: "var(--surface-2)", color: dotColor }}
                           >
                             {p.name.charAt(0)}
                           </div>
@@ -323,26 +337,43 @@ export default function ProductsListPage() {
                     }
                     trailing={<ChevronRight size={18} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
                   >
-                    {/* Four facts and no more: what it is called, what kind of thing it is,
-                        how many packs it comes in, and whether it can be sold. The supplier and
-                        the barcode code were both on every row and neither decides anything from
-                        a list — they are one tap away on the product itself. */}
+                    {/* The card leads with what the pack is, then the supplier a shopkeeper
+                        recognises it by. The running facts sit together on the last line,
+                        with stock at the end where the eye lands after the name. */}
                     <div className="flex flex-col gap-0.5">
-                      <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>{p.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span
-                          className="text-10 font-semibold px-1.5 py-0.5 rounded-full"
-                          style={{ background: dotColor + "20", color: dotColor }}
-                        >
-                          {shelf
-                            ? categoryDisplayName(shelf, t)
-                            : t(CATEGORY_KEYS[p.category] ?? "products.all")}
-                        </span>
+                      <p className="text-15 font-bold leading-snug" style={{ color: "var(--text-primary)" }}>
+                        {p.name}
+                      </p>
+                      <p className="truncate text-12" style={{ color: "var(--text-secondary)" }}>
+                        {p.company}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <CategoryChip label={categoryLabel} />
+                        {/* The same `marketplaceListed` switch the edit form owns: plain green
+                            text, not a chip, so it reads as a state rather than another category. */}
+                        {p.marketplaceListed && (
+                          <span
+                            className="text-10 font-semibold whitespace-nowrap"
+                            style={{ color: "var(--brand-dark)" }}
+                            data-testid={`product-live-${p.id}`}
+                          >
+                            {t("products.live")}
+                          </span>
+                        )}
+                        {isSeed && !seedNamedByCategory && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-10 font-semibold"
+                            style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
+                          >
+                            <Sprout size={9} />
+                            {t("category.seed")}
+                          </span>
+                        )}
                         <span className="text-10" style={{ color: "var(--text-secondary)" }}>
                           {totalVariants} {totalVariants > 1 ? t("products.variants") : t("products.variant")}
                         </span>
                         <span
-                          className="text-10 font-semibold"
+                          className="ms-auto text-10 font-semibold"
                           style={{ color: getStockStatusColor(status) }}
                         >
                           {getStockStatusLabel(status, t)}
@@ -350,9 +381,9 @@ export default function ProductsListPage() {
                       </div>
                     </div>
                   </ListRow>
-                );
-              })}
-            </ListCard>
+                </ListCard>
+              );
+            })}
           </div>
         )}
       </div>

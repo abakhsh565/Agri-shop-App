@@ -52,7 +52,7 @@ import ScheduleVisitSheet, { type CustomerVisitDraft } from "@/components/custom
 import { usePaymentReminderBook } from "@/lib/paymentReminders";
 import { useShopStore } from "@/stores/shopStore";
 import Sheet from "@/components/ui/Sheet";
-import type { ReminderConfig, BusinessSettings, CropConfig } from "@/types";
+import type { ReminderConfig, BusinessSettings, CropConfig, Customer } from "@/types";
 
 function initBgColor(name: string | null | undefined) {
   const colors = ["#ec1e79","#84cc16","#3b82f6","#8b5cf6","#f59e0b","#06b6d4"];
@@ -62,7 +62,14 @@ function initBgColor(name: string | null | undefined) {
   return colors[hash % colors.length];
 }
 
-export default function CustomerProfilePage({ customerId: explicitId }: { customerId?: string } = {}) {
+export default function CustomerProfilePage({
+  customerId: explicitId,
+  previewCustomer,
+}: {
+  customerId?: string;
+  /** A connected record read from another branch: shown, never merged into the branch list. */
+  previewCustomer?: Customer;
+} = {}) {
   const params = useParams();
   const customerId = explicitId ?? params.customerId;
   const navigate = useNavigate();
@@ -71,7 +78,8 @@ export default function CustomerProfilePage({ customerId: explicitId }: { custom
   const t = useT();
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
-  const customer = useCustomersStore((s) => s.customers.find((c) => c.id === customerId));
+  const customer =
+    useCustomersStore((s) => s.customers.find((c) => c.id === customerId)) ?? previewCustomer;
   const allCustomers = useCustomersStore((s) => s.customers);
   const updateCustomerImage = useCustomersStore((s) => s.updateCustomerImage);
   // Whether this customer is also a farmer app profile. Connected, the screen shows both halves;

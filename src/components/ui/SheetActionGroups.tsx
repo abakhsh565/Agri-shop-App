@@ -22,7 +22,17 @@ export interface SheetActionGroup {
  *
  * A group with no actions is not drawn: an empty card is a promise the sheet does not keep.
  */
-export default function SheetActionGroups({ groups }: { groups: SheetActionGroup[] }) {
+export default function SheetActionGroups({
+  groups,
+  showTitles = false,
+}: {
+  groups: SheetActionGroup[];
+  /**
+   * Draw each group's name above its card. Off by default because the reference action sheet
+   * groups by tone and space alone; a screen with distinct kinds of action can opt in.
+   */
+  showTitles?: boolean;
+}) {
   const visible = groups.filter((group) => group.actions.length > 0);
   return (
     <div
@@ -31,19 +41,23 @@ export default function SheetActionGroups({ groups }: { groups: SheetActionGroup
       data-testid="sheet-action-groups"
     >
       {visible.map((group) => (
-        <ListCard key={group.id}>
-          {group.actions.map((action) => (
-            <ListRow
-              key={action.id}
-              testId={`section-action-${action.id}`}
-              icon={action.icon}
-              title={action.title}
-              description={action.description}
-              danger={action.danger}
-              onClick={action.onClick}
-            />
-          ))}
-        </ListCard>
+        <div key={group.id} className="flex flex-col gap-2">
+          {showTitles && group.title && <p className="ds-section px-1">{group.title}</p>}
+          <ListCard>
+            {group.actions.map((action) => (
+              <ListRow
+                key={action.id}
+                testId={`section-action-${action.id}`}
+                icon={action.icon}
+                title={action.title}
+                description={action.description}
+                danger={action.danger}
+                disabled={action.disabled}
+                onClick={action.onClick}
+              />
+            ))}
+          </ListCard>
+        </div>
       ))}
     </div>
   );

@@ -159,13 +159,20 @@ function AssistantOrb({ compact = false }: { compact?: boolean }) {
     <span
       className={`ds-assistant-orb${compact ? " ds-assistant-orb--compact" : ""}`}
       aria-hidden="true"
+      // The mark beside every reply is a 40px disc with a dark grey plate (owner, 2026-12-05):
+      // at 30px with no background it read as a loose glyph instead of the assistant's avatar.
+      style={
+        compact
+          ? { width: 40, height: 40, borderRadius: "9999px", background: "var(--dark-plate)", display: "grid", placeItems: "center", flex: "0 0 auto" }
+          : undefined
+      }
     >
       {/* The shop's own mark, not a second invented identity: the same chrome-mesh glyph the
           launcher wears, at the top of a conversation and beside every reply. */}
       <BrandLogo
         variant="mark"
         tone="mesh"
-        size={compact ? 30 : 80}
+        size={compact ? 32 : 80}
         animated={!compact}
         className={compact ? "ds-assistant-orb-mark" : "ds-assistant-orb-mark ds-assistant-orb-mark--lg"}
       />
@@ -1058,18 +1065,18 @@ export default function AssistantPage() {
             style={{ background: "var(--surface-2)" }}
             data-testid="assistant-composer"
           >
+            {/* Attach leads and the microphone is the trailing control (owner, 2026-12-05):
+                the thumb lands on the mic beside Send, which is the pair a chat is used with. */}
             <button
               type="button"
-              onClick={() => (listening ? stopMic() : startListening())}
-              aria-label={listening ? t("assistant.listening") : t("assistant.speak")}
-              aria-pressed={listening}
-              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full"
-              style={{
-                background: listening ? "var(--brand-light)" : "transparent",
-                color: listening ? "var(--brand-dark)" : "var(--text-secondary)",
-              }}
+              onClick={() => setAttachOpen(true)}
+              disabled={preparingPhoto || busy}
+              aria-label={t("assistant.attachPhoto")}
+              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+              style={{ color: "var(--text-secondary)" }}
+              data-testid="assistant-attach"
             >
-              {listening ? <Square size={16} fill="currentColor" /> : <Mic size={19} strokeWidth={1.5} />}
+              <Paperclip size={18} strokeWidth={1.5} />
             </button>
 
             <textarea
@@ -1094,14 +1101,16 @@ export default function AssistantPage() {
 
             <button
               type="button"
-              onClick={() => setAttachOpen(true)}
-              disabled={preparingPhoto || busy}
-              aria-label={t("assistant.attachPhoto")}
-              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-              style={{ color: "var(--text-secondary)" }}
-              data-testid="assistant-attach"
+              onClick={() => (listening ? stopMic() : startListening())}
+              aria-label={listening ? t("assistant.listening") : t("assistant.speak")}
+              aria-pressed={listening}
+              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full"
+              style={{
+                background: listening ? "var(--brand-light)" : "transparent",
+                color: listening ? "var(--brand-dark)" : "var(--text-secondary)",
+              }}
             >
-              <Paperclip size={18} strokeWidth={1.5} />
+              {listening ? <Square size={16} fill="currentColor" /> : <Mic size={19} strokeWidth={1.5} />}
             </button>
           </div>
 

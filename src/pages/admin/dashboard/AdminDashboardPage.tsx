@@ -25,7 +25,7 @@ import { useT } from "@/lib/i18n";
 import { branchContextLabel } from "@/lib/branchContext";
 import { canSeeDashboard } from "@/lib/tenantContext";
 import { branchIdentity } from "@/lib/branchKind";
-import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, MessageCircle, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, MessageCircle, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw, X } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { useCartStore } from "@/stores/cartStore";
@@ -36,6 +36,7 @@ import MoreWithHisabPay from "@/components/dashboard/MoreWithHisabPay";
 import { getCreditRequestsDB, type LocalCreditRequest } from "@/lib/localGroupRegistry";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
 import { latestRedCreditOverride, nextHarvestWindow, pkDayStartISO } from "@/lib/quickAlerts";
+import { forgetSearch, readRecentSearches } from "@/lib/recentSearches";
 
 /*
  * The bell used to carry its own copy of the notification routes, and that copy is where the
@@ -49,7 +50,7 @@ import { latestRedCreditOverride, nextHarvestWindow, pkDayStartISO } from "@/lib
 type DateFilter = "all" | "today" | "yesterday" | "this_week" | "this_month";
 
 function formatRs(n: number) {
-  return "Rs. " + Math.round(n).toLocaleString("en-PK");
+  return formatCurrency(n);
 }
 
 
@@ -61,6 +62,12 @@ export default function AdminDashboardPage() {
   const t = useT();
   const isUrdu = language === "ur";
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  // Home's search is a door, so its recent terms sit under it: a term tapped here opens the
+  // search screen with that query already answered. Removal is one tap, on the chip itself.
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  useEffect(() => {
+    setRecentSearches(readRecentSearches("admin", user?.id ?? "anon"));
+  }, [user?.id]);
   // The till's open sales, for the cart icon: one sale opens straight onto it, several open onto
   // the list that says whose they are (owner, 2026-11-17).
   const cartDrafts = useCartStore((s) => s.drafts);
@@ -651,7 +658,7 @@ export default function AdminDashboardPage() {
             <MessageCircle size={16} style={{ color: "var(--text-primary)" }} />
             {unreadMessages > 0 && (
               <span
-                className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]"
+                className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]"
                 data-testid="home-messages-badge"
               >
                 {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -670,7 +677,7 @@ export default function AdminDashboardPage() {
                 something that is not in this list. The Notifications screen is where
                 every branch is counted, and it says so with its own tabs. */}
             {scopedUnread.length > 0 && (
-              <span className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
+              <span className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
                 {scopedUnread.length}
               </span>
             )}
@@ -835,6 +842,40 @@ export default function AdminDashboardPage() {
             <Mic size={17} />
           </button>
         </div>
+        {recentSearches.length > 0 && (
+          <div
+            className="mt-2 flex items-center gap-2 overflow-x-auto no-scrollbar"
+            data-testid="home-recent-searches"
+          >
+            {recentSearches.slice(0, 3).map((term) => (
+              <span
+                key={term}
+                className="inline-flex h-8 shrink-0 items-center rounded-full ps-3 pe-1"
+                style={{ background: "var(--surface-2)", border: "1px solid var(--divider)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin/search?q=${encodeURIComponent(term)}`)}
+                  className="max-w-[150px] truncate text-11 font-medium"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecentSearches(forgetSearch("admin", user?.id ?? "anon", term))
+                  }
+                  aria-label={t("search.removeRecent", { query: term })}
+                  className="ms-0.5 flex size-6 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ── Time-period filter — controls all figures below ── */}

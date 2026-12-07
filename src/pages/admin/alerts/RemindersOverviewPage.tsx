@@ -963,8 +963,8 @@ export default function RemindersOverviewPage() {
                 {st.label}
                 {st.count > 0 && (
                   <span className="text-10 font-bold w-5 h-5 flex items-center justify-center rounded-full" style={{
-                    background: subTab === st.key ? "var(--text-secondary)" : "var(--surface-2)",
-                    color: subTab === st.key ? "#fff" : "var(--text-secondary)",
+                    background: subTab === st.key ? "var(--ink)" : "var(--surface-2)",
+                    color: subTab === st.key ? "var(--ink-fg)" : "var(--text-secondary)",
                   }}>{st.count}</span>
                 )}
                 {subTab === st.key && (

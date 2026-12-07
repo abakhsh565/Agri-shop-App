@@ -27,6 +27,7 @@ import {
   UserCog,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import {
   countActiveFilters,
@@ -40,6 +41,14 @@ import { hasPermission } from "@/lib/tenantContext";
 import { APP_DESTINATIONS, destinationKeywords } from "@/lib/appSearchIndex";
 import { matchesSearch } from "@/lib/searchText";
 import { searchDocuments } from "@/lib/globalSearch";
+import {
+  clearSearches,
+  forgetSearch,
+  readDraftQuery,
+  readRecentSearches,
+  rememberSearch,
+  writeDraftQuery,
+} from "@/lib/recentSearches";
 
 type FilterType =
   | "all"
@@ -105,8 +114,12 @@ export default function SearchPage() {
   const FILTER_CHIPS = FILTER_CHIPS_BASE.map((f) => ({ ...f, label: t(f.labelKey as any) }));
   const ADMIN_EXTRA_FILTERS = ADMIN_EXTRA_FILTERS_BASE.map((f) => ({ ...f, label: t(f.labelKey as any) }));
 
-  const [query, setQuery] = useState("");
+  // The term survives a visit to a result: `?q=` wins (Home's recent chip), otherwise the
+  // draft this visit wrote is restored when the reader comes back.
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? readDraftQuery(base));
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const recentScope = isAdmin ? "admin" : "employee";
+  const [recent, setRecent] = useState<string[]>([]);
   const [docResults, setDocResults] = useState<SearchResult[]>([]);
   // `searchDocuments` is called from an effect; a ref keeps the translator out of its deps so a
   // new function identity each render cannot restart the request.
@@ -118,6 +131,26 @@ export default function SearchPage() {
   const activeFilterCount = countActiveFilters(filters);
 
   const { user } = useAuthStore();
+
+  useEffect(() => {
+    setRecent(readRecentSearches(recentScope, user?.id ?? "anon"));
+  }, [recentScope, user?.id]);
+
+  // Every keystroke is the draft. It costs nothing and is the whole reason back works.
+  useEffect(() => {
+    writeDraftQuery(base, query);
+  }, [base, query]);
+
+  /** A result is the moment a search has proved useful, so that is when it becomes history. */
+  function openResult(path: string) {
+    setRecent(rememberSearch(recentScope, user?.id ?? "anon", query));
+    navigate(path);
+  }
+
+  function removeRecent(term: string) {
+    setRecent(forgetSearch(recentScope, user?.id ?? "anon", term));
+  }
+
   const products = useProductsStore((s) => s.products);
   const customers = useCustomersStore((s) => s.customers);
   const allSales = useSalesStore((s) => s.sales);
@@ -453,6 +486,47 @@ export default function SearchPage() {
         </div>
       )}
 
+      {/* Recent searches — the words this account has used before, one tap from the field. */}
+      {!q && activeFilterCount === 0 && recent.length > 0 && (
+        <div className="px-4 pt-2" data-testid="search-recent">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="text-13 font-semibold" style={{ color: "var(--text-secondary)" }}>
+              {t("search.recent")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRecent(clearSearches(recentScope, user?.id ?? "anon"))}
+              className="ds-pressable text-11 font-semibold"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("search.clearRecent")}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recent.map((term) => (
+              <span
+                key={term}
+                className="inline-flex h-9 items-center rounded-full ps-3 pe-1 text-xs font-medium"
+                style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
+              >
+                <button type="button" onClick={() => setQuery(term)} className="min-w-0 truncate">
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeRecent(term)}
+                  aria-label={t("search.removeRecent", { query: term })}
+                  className="ms-1 flex size-7 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Quick access — when nothing is being looked for yet */}
       {!q && activeFilterCount === 0 && (
         <div className="px-4 pt-2">
@@ -495,7 +569,7 @@ export default function SearchPage() {
                 {items.map((r) => (
                   <ListRow
                     key={r.id + r.type}
-                    onClick={() => navigate(r.path)}
+                    onClick={() => openResult(r.path)}
                     tile={
                       r.type === "customer" || r.type === "employee" ? (
                         <div
@@ -567,7 +641,7 @@ export default function SearchPage() {
                 {items.map((r) => (
                   <ListRow
                     key={r.id + r.type}
-                    onClick={() => navigate(r.path)}
+                    onClick={() => openResult(r.path)}
                     trailing={r.badge ? (
                       <span
                         className="text-11 font-semibold px-2 py-0.5 rounded-full shrink-0"

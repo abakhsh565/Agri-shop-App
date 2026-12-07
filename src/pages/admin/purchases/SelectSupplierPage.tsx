@@ -55,7 +55,7 @@ export default function SelectSupplierPage() {
           type="button"
           onClick={() => navigate(`${base}/companies/new`)}
           className="w-full h-11 mt-2 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 ds-pressable"
-          style={{ background: "#2c2c2a", color: "var(--brand)" }}
+          style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
         >
           <Plus size={16} />
           <span className="text-sm font-semibold">{t("supplier.addNew")}</span>

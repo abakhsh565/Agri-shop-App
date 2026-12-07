@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Download, History as HistoryIcon, RotateCw, Search, Share } from "lucide-react";
+import { CalendarRange, Download, History as HistoryIcon, Plus, RotateCw, Search, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
@@ -576,6 +576,18 @@ export default function AdminHistoryListPage() {
     else setSelected(tx);
   }
 
+  // What this ledger can create without leaving it — the action an ERP user reaches for
+  // next, not a second copy of what the screen already shows.
+  const create = (() => {
+    if (kind === "sales") return { label: t("sale.newSale"), to: `${base}/sale` };
+    if (kind === "invoices") return { label: t("invoice.new"), to: `${base}/invoices/new` };
+    if (kind === "purchases") return { label: t("purchasesHub.record"), to: `${base}/purchases/new` };
+    if (kind === "customer-payments") return { label: t("customers.recordPayment"), to: `${base}/settings/overview/customers` };
+    if (kind === "supplier-payments") return { label: t("customers.recordPayment"), to: `${base}/settings/overview/suppliers` };
+    if (kind === "money") return { label: t("money.recordAction"), to: `${base}/settings/hub/finance/record` };
+    return null;
+  })();
+
   if (!allowed) {
     return (
       <div className="flex flex-col bg-background w-full min-h-full">
@@ -595,10 +607,32 @@ export default function AdminHistoryListPage() {
           <OverflowMenu
             testId="history-list-actions"
             title={t(info.labelKey)}
-            actions={[
-              { icon: RotateCw, label: t("history.refresh"), onClick: () => setNonce((n) => n + 1), testId: "history-refresh" },
-              { icon: Share, label: t("history.share"), onClick: () => void share(), testId: "history-share" },
-              { icon: Download, label: t("history.export"), onClick: exportCsv, testId: "history-export" },
+            groups={[
+              {
+                id: "create",
+                actions: create
+                  ? [{ icon: Plus, label: create.label, onClick: () => navigate(create.to), testId: "history-create" }]
+                  : [],
+              },
+              {
+                id: "window",
+                actions: [
+                  { icon: RotateCw, label: t("history.refresh"), onClick: () => setNonce((n) => n + 1), testId: "history-refresh" },
+                  {
+                    icon: CalendarRange,
+                    label: t("remindersPage.changeDates"),
+                    onClick: () => setRangeOpen(true),
+                    testId: "history-range",
+                  },
+                ],
+              },
+              {
+                id: "share",
+                actions: [
+                  { icon: Share, label: t("history.share"), onClick: () => void share(), testId: "history-share" },
+                  { icon: Download, label: t("history.export"), onClick: exportCsv, testId: "history-export" },
+                ],
+              },
             ]}
           />
         }

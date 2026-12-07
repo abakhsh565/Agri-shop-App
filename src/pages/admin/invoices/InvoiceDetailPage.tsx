@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import { SkeletonList } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { formatCurrencyExact, formatDate } from "@/lib/formatters";
 import { displayDate } from "@/components/ui/DateField";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
@@ -98,9 +98,9 @@ export default function InvoiceDetailPage() {
   const tone = STATUS_TONE[invoice.status] ?? STATUS_TONE.unpaid;
   const reminder = [
     `${t("invoice.reminderGreeting")} ${invoice.customer_name},`,
-    `${invoice.invoice_number} · ${formatCurrency(invoice.total)}`,
+    `${invoice.invoice_number} · ${formatCurrencyExact(invoice.total)}`,
     due > 0
-      ? `${t("invoice.balanceDue")}: ${formatCurrency(due)}${invoice.due_date ? ` · ${t("invoice.dueWas")} ${displayDate(invoice.due_date)}` : ""}`
+      ? `${t("invoice.balanceDue")}: ${formatCurrencyExact(due)}${invoice.due_date ? ` · ${t("invoice.dueWas")} ${displayDate(invoice.due_date)}` : ""}`
       : t("invoice.alreadyCleared"),
   ].join("\n");
 
@@ -160,12 +160,12 @@ export default function InvoiceDetailPage() {
               <div className="min-w-0">
                 <p className="text-13 font-medium truncate" style={{ color: "var(--text-primary)" }}>{item.description}</p>
                 <p className="text-11 tabular-nums" style={{ color: "var(--text-secondary)" }}>
-                  {item.qty} × {formatCurrency(item.unit_price)}
-                  {item.discount > 0 ? ` · -${formatCurrency(item.discount)}` : ""}
+                  {item.qty} × {formatCurrencyExact(item.unit_price)}
+                  {item.discount > 0 ? ` · -${formatCurrencyExact(item.discount)}` : ""}
                 </p>
               </div>
               <p className="text-13 tabular-nums shrink-0" style={{ color: "var(--text-primary)" }}>
-                {formatCurrency(item.line_total)}
+                {formatCurrencyExact(item.line_total)}
               </p>
             </div>
           ))}
@@ -174,14 +174,14 @@ export default function InvoiceDetailPage() {
           )}
 
           <div className="flex flex-col gap-1.5 pt-3" style={{ borderTop: "1px solid var(--divider)" }}>
-            <Row label={t("invoice.subtotal")} value={formatCurrency(invoice.subtotal)} muted />
+            <Row label={t("invoice.subtotal")} value={formatCurrencyExact(invoice.subtotal)} muted />
             {invoice.discount_amount > 0 && (
-              <Row label={t("invoice.discount")} value={`-${formatCurrency(invoice.discount_amount)}`} muted />
+              <Row label={t("invoice.discount")} value={`-${formatCurrencyExact(invoice.discount_amount)}`} muted />
             )}
-            {invoice.tax_amount > 0 && <Row label={t("invoice.tax")} value={formatCurrency(invoice.tax_amount)} muted />}
-            <Row label={t("invoice.total")} value={formatCurrency(invoice.total)} strong />
-            <Row label={t("invoice.amountPaid")} value={formatCurrency(invoice.amount_paid)} muted />
-            {due > 0 && <Row label={t("invoice.balanceDue")} value={formatCurrency(due)} tone="var(--warning)" strong />}
+            {invoice.tax_amount > 0 && <Row label={t("invoice.tax")} value={formatCurrencyExact(invoice.tax_amount)} muted />}
+            <Row label={t("invoice.total")} value={formatCurrencyExact(invoice.total)} strong />
+            <Row label={t("invoice.amountPaid")} value={formatCurrencyExact(invoice.amount_paid)} muted />
+            {due > 0 && <Row label={t("invoice.balanceDue")} value={formatCurrencyExact(due)} tone="var(--warning)" strong />}
           </div>
         </div>
       </div>

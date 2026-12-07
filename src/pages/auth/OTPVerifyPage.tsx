@@ -230,10 +230,10 @@ export default function OTPVerifyPage() {
           error={!!error}
         />
 
-        {error && <p className="text-sm text-[#ef4444] text-center">{error}</p>}
+        {error && <p className="text-sm text-[var(--error)] text-center">{error}</p>}
 
         {expired && (
-          <p className="text-sm text-[#ef4444] text-center">{t("auth.codeExpired")}</p>
+          <p className="text-sm text-[var(--error)] text-center">{t("auth.codeExpired")}</p>
         )}
 
         {loading && (

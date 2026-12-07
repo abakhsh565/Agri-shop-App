@@ -65,6 +65,7 @@ interface Delivery {
   body: string | null;
   data: Record<string, unknown> | null;
   attempts: number;
+  created_at?: string;
 }
 
 interface Device {
@@ -211,10 +212,46 @@ serve(async (req: Request) => {
     const rows = (deliveries ?? []) as Delivery[];
     if (rows.length === 0) return json({ queued: 0, sent: 0, skipped: 0 });
 
+    /**
+     * A person who holds more than one active membership has one queue row per membership, for
+     * the SAME notification — the trigger fans out over `memberships`, and a member can be on
+     * several branches. Sending every row rang one phone three times for one message. The queue
+     * rows share `data.notification_id` (or the farmer outbox id), so the duplicate is identified
+     * by that id and settled instead of sent twice.
+     */
+    const seenReceipts = new Set<string>();
+    const deduped: Delivery[] = [];
+    const duplicateIds: string[] = [];
+    for (const row of rows) {
+      const receipt =
+        (row.data?.notification_id as string | undefined) ??
+        (row.data?.message_id as string | undefined) ??
+        `${row.kind}|${row.title}|${row.created_at ?? ""}`;
+      const key = `${row.user_id ? `user:${row.user_id}` : `farmer:${row.farmer_id}`}|${receipt}`;
+      if (seenReceipts.has(key)) {
+        duplicateIds.push(row.id);
+        continue;
+      }
+      seenReceipts.add(key);
+      deduped.push(row);
+    }
+    if (duplicateIds.length) {
+      // Settle the copies: they are the same notification, already on its way through the kept
+      // row. Left pending, they would be picked up again on the next run and ring again.
+      await supabase
+        .from("push_deliveries")
+        .update({
+          skipped_at: new Date().toISOString(),
+          skip_reason: "duplicate recipient row for the same notification",
+        })
+        .in("id", duplicateIds);
+    }
+    const uniqueRows = deduped;
+
     // One message per device, not per delivery: two events for the same person must not be
     // collapsed into one notification, but the device lookup is shared.
     const byRecipient = new Map<string, Delivery[]>();
-    for (const row of rows) {
+    for (const row of uniqueRows) {
       const key = row.user_id ? `user:${row.user_id}` : `farmer:${row.farmer_id}`;
       const list = byRecipient.get(key) ?? [];
       list.push(row);
@@ -229,7 +266,12 @@ serve(async (req: Request) => {
         .select("token,platform")
         .eq(first.user_id ? "user_id" : "farmer_id", first.user_id ?? first.farmer_id)
         .is("revoked_at", null);
-      for (const delivery of list) plans.push({ delivery, devices: (devices ?? []) as Device[] });
+      // A token can be registered by two rows on the same account (a reinstalled app, a replayed
+      // registration). One notification per phone is the point, so the fan-out is by token.
+      const uniqueDevices = Array.from(
+        new Map(((devices ?? []) as Device[]).map((device) => [device.token, device])).values(),
+      );
+      for (const delivery of list) plans.push({ delivery, devices: uniqueDevices });
     }
 
     if (dryRun) {
@@ -237,7 +279,8 @@ serve(async (req: Request) => {
         dryRun: true,
         backend: backendIsProduction() ? "production" : "non-production",
         willDeliver: backendIsProduction() || allowNonProductionPush(),
-        queued: rows.length,
+        queued: uniqueRows.length,
+        duplicates: duplicateIds.length,
         preview: plans.slice(0, 20).map((plan) => ({
           id: plan.delivery.id,
           to: plan.delivery.user_id ? `user:${plan.delivery.user_id}` : `farmer:${plan.delivery.farmer_id}`,
@@ -262,9 +305,10 @@ serve(async (req: Request) => {
         .in("id", rows.map((row) => row.id));
       if (suppressError) throw new Error(`suppression write failed: ${suppressError.message}`);
       return json({
-        queued: rows.length,
+        queued: uniqueRows.length,
+        duplicates: duplicateIds.length,
         sent: 0,
-        skipped: rows.length,
+        skipped: uniqueRows.length,
         suppression: "non-production backend",
       });
     }
@@ -399,7 +443,7 @@ serve(async (req: Request) => {
       }
     }
 
-    return json({ queued: rows.length, sent, skipped, failures });
+    return json({ queued: uniqueRows.length, duplicates: duplicateIds.length, sent, skipped, failures });
   } catch (error) {
     return json({ error: (error as Error).message }, 500);
   }

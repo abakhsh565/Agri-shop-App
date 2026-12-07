@@ -45,26 +45,49 @@ export interface FarmerMessage {
   created_at: string;
 }
 
+export interface FarmerRequestLine {
+  name?: string;
+  qty?: number;
+  unit?: string;
+  price?: number;
+  /** Present when the farmer app sends the catalogue id; the precise match on a product page. */
+  product_id?: string;
+}
+
 export interface CreditRequest {
   id: string;
   status: "submitted" | "offer_sent" | "accepted" | "declined" | "cancelled";
   requested_amount: number | null;
   requested_note: string | null;
   /** The products the farmer picked in the app; one or more, same shape as offer_lines. */
-  request_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
+  request_lines: FarmerRequestLine[] | null;
   /** How he said he will pay. Null on a request made before 0373. */
   payment_type: "full" | "credit" | null;
   /** What he pays at the counter now; the rest is the credit part. */
   pay_now: number | null;
   /** The delivery he picked in the app (e.g. Standard). */
   delivery_option: string | null;
-  offer_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
+  offer_lines: FarmerRequestLine[] | null;
   offer_total: number | null;
   offer_due_on: string | null;
   offer_note: string | null;
   revision: number;
   created_at: string;
   decided_at: string | null;
+}
+
+/**
+ * One open Farmer App order for a product, with the farmer already resolved by the server.
+ *
+ * The product page shows these before the owner answers: the request carries a total and may
+ * contain other products, so the same order can appear on more than one product page. The
+ * answer is still the conversation's one-tap decision, never a second approval path.
+ */
+export interface ProductFarmerRequest extends CreditRequest {
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  farmer_village: string | null;
 }
 
 export interface VisitRequest {
@@ -163,6 +186,8 @@ interface FarmerMessagesState {
   loadThreads: (search?: string) => Promise<void>;
   /** `markRead: false` opens the record without consuming the conversation's unread count. */
   loadThread: (farmerId: string, options?: { markRead?: boolean }) => Promise<void>;
+  /** Open Farmer App orders that name one product, for the product's own detail screen. */
+  loadProductRequests: (productId: string) => Promise<ProductFarmerRequest[]>;
   loadActions: () => Promise<void>;
   loadMyVisits: () => Promise<void>;
   registerFarmer: (input: { phone: string; name: string; village?: string }) => Promise<string>;
@@ -173,6 +198,7 @@ interface FarmerMessagesState {
   send: (farmerId: string, body: string, via: "app" | "whatsapp") => Promise<{ delivered_to_app: boolean }>;
   /** Close one conversation and remove the person from the Messages list. Customer rows stay. */
   deleteChat: (farmerId: string) => Promise<void>;
+  removeMessage: (farmerId: string, messageId: string) => Promise<void>;
   /** Correct a request only while the shop has not answered it yet (enforced by the RPC). */
   updateRequest: (
     kind: "credit" | "visit",
@@ -266,6 +292,14 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
   myVisits: [],
   media: {},
   myVisitsLoading: false,
+
+  async loadProductRequests(productId) {
+    const { data, error } = await supabase.rpc("get_product_farmer_requests", {
+      p_product_id: productId,
+    });
+    if (error) fail(error);
+    return (data ?? []) as ProductFarmerRequest[];
+  },
 
   async loadThreads(search) {
     set({ threadsLoading: true });
@@ -374,6 +408,14 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
       threads: get().threads.filter((row) => row.farmer_id !== farmerId),
       thread: get().thread?.farmer.id === farmerId ? null : get().thread,
     });
+  },
+
+  async removeMessage(farmerId, messageId) {
+    const { error } = await supabase.rpc("delete_farmer_message", { p_message_id: messageId });
+    if (error) fail(error);
+    // The transcript is the server's answer, not a local splice: reload it so a delete the server
+    // refused cannot look like a delete on this phone.
+    await get().loadThread(farmerId, { markRead: false });
   },
 
   async updateRequest(kind, id, input) {

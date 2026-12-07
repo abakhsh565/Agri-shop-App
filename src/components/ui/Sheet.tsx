@@ -98,7 +98,7 @@ export default function Sheet({
       onClick={leaving ? undefined : onClose}
     >
       <div
-        className={`ds-sheet w-full mx-auto flex flex-col ${centered ? "max-w-[380px]" : "max-w-[520px]"} ${
+        className={`ds-sheet w-full mx-auto flex flex-col ${centered ? "max-w-[412px]" : "max-w-[552px]"} ${
           flush ? "rounded-t-[24px]" : "rounded-[24px]"
         } ${leaving ? "ds-anim-sheet-out" : "ds-anim-sheet-in"}`}
         style={{ maxHeight }}

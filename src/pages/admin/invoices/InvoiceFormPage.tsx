@@ -12,7 +12,7 @@ import SearchBar from "@/components/ui/SearchBar";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import { SkeletonList } from "@/components/ui/Skeleton";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrencyExact } from "@/lib/formatters";
 import { pkToday } from "@/lib/pkDate";
 import { digitsOnlyPhone } from "@/lib/phoneInput";
 import { useT } from "@/lib/i18n";
@@ -634,7 +634,7 @@ export default function InvoiceFormPage() {
                   />
                 </div>
                 <p className="text-11 tabular-nums mt-1.5 text-end" style={{ color: "var(--text-secondary)" }}>
-                  {formatCurrency(amount)}
+                  {formatCurrencyExact(amount)}
                 </p>
               </div>
             );
@@ -698,29 +698,29 @@ export default function InvoiceFormPage() {
         <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-2" style={{ background: "var(--surface-2)" }}>
           <div className="flex justify-between text-13" style={{ color: "var(--text-secondary)" }}>
             <span>{t("invoice.subtotal")}</span>
-            <span className="tabular-nums" style={{ color: "var(--text-primary)" }}>{formatCurrency(totals.subtotal)}</span>
+            <span className="tabular-nums" style={{ color: "var(--text-primary)" }}>{formatCurrencyExact(totals.subtotal)}</span>
           </div>
           {totals.discount > 0 && (
             <div className="flex justify-between text-13" style={{ color: "var(--text-secondary)" }}>
               <span>{t("invoice.discount")}</span>
-              <span className="tabular-nums">-{formatCurrency(totals.discount)}</span>
+              <span className="tabular-nums">-{formatCurrencyExact(totals.discount)}</span>
             </div>
           )}
           {totals.tax > 0 && (
             <div className="flex justify-between text-13" style={{ color: "var(--text-secondary)" }}>
               <span>{t("invoice.tax")}</span>
-              <span className="tabular-nums">{formatCurrency(totals.tax)}</span>
+              <span className="tabular-nums">{formatCurrencyExact(totals.tax)}</span>
             </div>
           )}
           <div className="flex justify-between items-baseline pt-2 mt-1" style={{ borderTop: "1px solid var(--divider)" }}>
             <span className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>{t("invoice.total")}</span>
             <span className="text-18 font-bold tabular-nums" style={{ color: "var(--text-primary)" }} data-testid="invoice-form-total">
-              {formatCurrency(totals.total)}
+              {formatCurrencyExact(totals.total)}
             </span>
           </div>
           <div className="flex justify-between text-12" style={{ color: "var(--text-secondary)" }}>
             <span>{t("invoice.balanceDue")}</span>
-            <span className="tabular-nums">{formatCurrency(balance)}</span>
+            <span className="tabular-nums">{formatCurrencyExact(balance)}</span>
           </div>
         </div>
       </section>
@@ -854,7 +854,7 @@ export default function InvoiceFormPage() {
                   icon={Package}
                   title={p.name}
                   meta={`${stock} ${p.baseUnit ?? ""}`.trim()}
-                  value={Number.isFinite(price) ? formatCurrency(price) : ""}
+                  value={Number.isFinite(price) ? formatCurrencyExact(price) : ""}
                   onClick={() => addFromStock(p.id)}
                 />
               );

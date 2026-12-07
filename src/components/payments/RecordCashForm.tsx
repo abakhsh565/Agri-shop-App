@@ -169,7 +169,7 @@ export default function RecordCashForm({
         disabled={saving || !ready}
         data-testid="record-cash-save"
         className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-13 font-semibold active:opacity-80 disabled:opacity-50"
-        style={{ background: "#2c2c2a", color: "var(--brand)" }}
+        style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
       >
         {saving ? <Wallet size={16} /> : <Check size={16} />}
         {saving ? t("common.saving") : t("admin.saveReconciliation")}

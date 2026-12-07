@@ -209,7 +209,7 @@ export default function ForgotPINPage() {
               <p className="text-sm text-caption">{t("auth.otpSentToNumber", { phone })}</p>
             </div>
             <OTPInput value={otp} onChange={(v) => { setOtp(v); setError(""); }} error={!!error} />
-            {error && <p className="text-sm text-[#ef4444] text-center">{error}</p>}
+            {error && <p className="text-sm text-[var(--error)] text-center">{error}</p>}
             {/* No Verify button: the sixth digit is the submit, exactly as on the sign-in code
                 screen. One tap fewer, and no state where a complete code is sitting there
                 waiting for a second confirmation. The spinner is all that is left to show. */}
@@ -234,7 +234,7 @@ export default function ForgotPINPage() {
                   ? t("auth.pinSetHintLogin")
                   : t("auth.pinReenterHint")}
               </p>
-              {error && <p className="text-sm text-[#ef4444]">{error}</p>}
+              {error && <p className="text-sm text-[var(--error)]">{error}</p>}
             </div>
             <PINInput value={currentPin} onChange={handlePinChange} error={!!error} shake={shake} />
           </>

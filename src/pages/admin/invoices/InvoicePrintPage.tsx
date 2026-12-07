@@ -6,7 +6,7 @@ import StatusBar from "@/components/ui/StatusBar";
 import Button from "@/components/ui/Button";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { displayDate } from "@/components/ui/DateField";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrencyExact } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { loadBusinessProfile } from "@/lib/businessProfile";
@@ -96,8 +96,8 @@ export default function InvoicePrintPage() {
     return [
       `${shop?.name ?? activeShopName ?? ""} — ${invoice.invoice_number}`,
       invoice.customer_name,
-      `${t("invoice.total")}: ${formatCurrency(invoice.total)}`,
-      due > 0 ? `${t("invoice.balanceDue")}: ${formatCurrency(due)}` : t("invoice.alreadyCleared"),
+      `${t("invoice.total")}: ${formatCurrencyExact(invoice.total)}`,
+      due > 0 ? `${t("invoice.balanceDue")}: ${formatCurrencyExact(due)}` : t("invoice.alreadyCleared"),
       invoice.due_date ? `${t("invoice.dueDate")}: ${displayDate(invoice.due_date)}` : "",
     ]
       .filter(Boolean)

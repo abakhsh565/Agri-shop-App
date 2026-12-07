@@ -168,10 +168,23 @@ export default function AdminLayout() {
    * themselves: a screen that is already showing tabs answers the swipe with its own next tab
    * instead of leaving for another section.
    */
+  const onSettings = location.pathname === "/admin/settings";
   const swipe = useSwipeNavigation({
-    enabled: showTabBar,
+    // Settings is not a tab root, so it never draws the bar — but it is the one screen opened by
+    // a sideways gesture, and the gesture that closed it would otherwise be dead there.
+    enabled: showTabBar || onSettings,
     onSwipe: (direction) => {
-      if (active === "/admin/dashboard" && direction === "next") {
+      if (onSettings) {
+        // The way out is the opposite gesture to the way in (owner, 2026-12-05): open by pulling
+        // towards the start, close by pushing towards the end.
+        if (direction === "next") {
+          clearNav();
+          if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+          else navigate("/admin/dashboard", { replace: true });
+        }
+        return;
+      }
+      if (active === "/admin/dashboard" && direction === "previous") {
         clearNav();
         navigate("/admin/settings");
         return;

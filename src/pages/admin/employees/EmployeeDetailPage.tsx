@@ -1,31 +1,37 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import Photo from "@/components/ui/Photo";
 import {
-  Calendar,
   ChevronRight,
   Copy,
   Download,
   History,
+  Lock,
   Mail,
+  Pencil,
   Phone,
   Search,
   ShieldCheck,
-  ShoppingCart,
   Store,
   Trash2,
+  TrendingUp,
   UserCheck,
   UserX,
-  Users,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListRow from "@/components/ui/ListRow";
+import ListCard from "@/components/ui/ListCard";
 import Sheet from "@/components/ui/Sheet";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { SkeletonList } from "@/components/ui/Skeleton";
-import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import SegmentedTabs from "@/components/ui/SegmentedTabs";
+import SectionActionsSheet, {
+  SectionActionsButton,
+  type SheetActionGroup,
+} from "@/components/ui/SectionActionsSheet";
+import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import {
@@ -39,7 +45,14 @@ import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 import { hasPermission } from "@/lib/tenantContext";
 import { useShellBase } from "@/lib/useShellBase";
-import { formatCurrency } from "@/lib/formatters";
+import { isCoOwner } from "@/lib/experience";
+import { useEmployeeSalary } from "@/lib/salary";
+import {
+  formatCurrency,
+  formatDate,
+  formatPhoneDisplay,
+  formatSmartDateTime,
+} from "@/lib/formatters";
 import type { MembershipRole } from "@/types";
 
 interface EmployeeAccessSummary {
@@ -47,19 +60,127 @@ interface EmployeeAccessSummary {
   membershipRole: MembershipRole;
   branchScope: string[] | null;
   branchRoles: Record<string, EmployeeBranchRole>;
+  effectivePermissions: number;
 }
 
+type ConfirmAction = "deactivate" | "cancelInvite" | "reactivate" | "remove";
+
 function initialsOf(name: string): string {
-  return name.split(" ").filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span
+      className="size-8 rounded-[var(--radius-tile)] grid place-items-center shrink-0"
+      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+    >
+      <Icon size={16} />
+    </span>
+  );
+}
+
+function SectionLabel({ children, first = false }: { children: ReactNode; first?: boolean }) {
+  return (
+    <p className={`ds-section px-1 mb-2 ${first ? "" : "mt-5"}`}>{children}</p>
+  );
+}
+
+function QuickAction({
+  icon: Icon,
+  label,
+  onClick,
+  testId,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testId}
+      className="min-h-14 rounded-[var(--radius-tile)] flex flex-col items-center justify-center gap-0.5 text-12 active:opacity-60"
+      style={{
+        border: "1px solid var(--border-control)",
+        background: "transparent",
+        color: "var(--text-primary)",
+      }}
+    >
+      <Icon size={18} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function KeyValueRow({
+  label,
+  value,
+  first = false,
+}: {
+  label: string;
+  value: ReactNode;
+  first?: boolean;
+}) {
+  return (
+    <div
+      className="flex min-h-11 items-center gap-3 px-4"
+      style={{ borderTop: first ? "none" : "1px solid var(--divider)" }}
+    >
+      <span className="flex-1 min-w-0 text-13" style={{ color: "var(--text-secondary)" }}>
+        {label}
+      </span>
+      <span className="text-14 text-end min-w-0 truncate" style={{ color: "var(--text-primary)" }}>
+        {value}
+      </span>
+    </div>
+  );
 }
 
 /**
- * The employee's front page.
+ * Salary is owner-only at the database, so the hook only runs when this row is rendered. The
+ * profile never asks for a figure a co-owner cannot see.
+ */
+function SalarySummaryRow({ employeeId, onClick }: { employeeId: string; onClick: () => void }) {
+  const t = useT();
+  const { salary, failed, loading } = useEmployeeSalary(employeeId);
+  const meta = loading
+    ? t("common.loading")
+    : failed
+      ? t("empDetail.salaryLoadFailed")
+      : salary
+        ? `${formatCurrency(salary.amount)} · ${t(`salary.unit.${salary.payUnit}`)}${
+            salary.isActive ? "" : ` · ${t("empDetail.paused")}`
+          }`
+        : t("empDetail.salaryNotSet");
+
+  return (
+    <ListRow
+      tile={<RowIcon icon={Wallet} />}
+      testId="employee-salary-row"
+      title={t("empDetail.salaryAndPayments")}
+      meta={meta}
+      trailing={<ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
+      onClick={onClick}
+    />
+  );
+}
+
+/**
+ * The employee's front page, rebuilt against the owner's 2026-12 profile prototype.
  *
- * The screen answers three questions before it offers a single write: who this person is, what
- * their work has produced, and which scoped screen owns the rest of the detail. Access editing,
- * branch assignment and invitation repair each live on their own screen now; the overflow sheet
- * is the only place that needs to know all of them.
+ * One screen answers who this person is, what their work has produced, and where the rest of
+ * their record lives. It is intentionally state-led: an invitation, a turned-off account and a
+ * failed performance read each change the page rather than showing a zero that looks like data.
+ * Access editing, branch assignment, salary and invitation repair stay on their own screens.
  */
 export default function EmployeeDetailPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
@@ -76,6 +197,7 @@ export default function EmployeeDetailPage() {
   const getEmployeePerformance = useEmployeesStore((s) => s.getEmployeePerformance);
   const setActiveAction = useEmployeesStore((s) => s.setActive);
   const removeAction = useEmployeesStore((s) => s.removePermanently);
+  const updateDetailsAction = useEmployeesStore((s) => s.updateEmployeeDetails);
   const roles = useRolesStore((s) => s.roles);
   const loadRoles = useRolesStore((s) => s.load);
   const branches = useShopStore((s) => s.branches);
@@ -83,10 +205,18 @@ export default function EmployeeDetailPage() {
   const loadBranches = useShopStore((s) => s.loadBranches);
   const [access, setAccess] = useState<EmployeeAccessSummary | null>(null);
   const [performance, setPerformance] = useState<EmployeePerformance | null>(null);
+  const [performanceState, setPerformanceState] = useState<"loading" | "ready" | "error">("loading");
+  const [performanceAttempt, setPerformanceAttempt] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [branchesOpen, setBranchesOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editJobTitle, setEditJobTitle] = useState("");
+  const [editNumber, setEditNumber] = useState("");
+  const [editError, setEditError] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const editSavingRef = useRef(false);
   const [period, setPeriod] = useState<"all" | "today">("all");
-  const [confirmAction, setConfirmAction] = useState<null | "deactivate" | "cancelInvite" | "reactivate" | "remove">(null);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const statusBusyRef = useRef(false);
 
@@ -111,6 +241,7 @@ export default function EmployeeDetailPage() {
             membershipRole: next.membershipRole,
             branchScope: next.branchScope,
             branchRoles: next.branchRoles,
+            effectivePermissions: next.effective.length,
           });
         }
       })
@@ -122,11 +253,22 @@ export default function EmployeeDetailPage() {
     if (!employeeId) return;
     let cancelled = false;
     setPerformance(null);
+    setPerformanceState("loading");
     getEmployeePerformance(employeeId)
-      .then((next) => { if (!cancelled) setPerformance(next); })
-      .catch(() => { if (!cancelled) setPerformance(null); });
+      .then((next) => {
+        if (!cancelled) {
+          setPerformance(next);
+          setPerformanceState("ready");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPerformance(null);
+          setPerformanceState("error");
+        }
+      });
     return () => { cancelled = true; };
-  }, [employeeId, getEmployeePerformance]);
+  }, [employeeId, getEmployeePerformance, performanceAttempt]);
 
   const assignedBranches = useMemo(() => {
     if (!access) return [];
@@ -174,64 +316,131 @@ export default function EmployeeDetailPage() {
     );
   }
 
-  const isOwner = access?.membershipRole === "owner" || emp.isOriginalOwner;
+  const targetIsOwner = access?.membershipRole === "owner" || emp.isOriginalOwner;
+  const viewerIsOwner = !isCoOwner(user) && user?.membershipRole === "owner";
+  const canManage = viewerIsOwner && !emp.isOriginalOwner;
+  const canEditAccess = canManage;
+  const canSeeSalary = canManage;
   const isInvited = emp.membershipStatus === "pending" && emp.isActive;
-  const isActive = emp.isActive;
-  const canEditAccess = user?.membershipRole === "owner" && !emp.isOriginalOwner && !isOwner;
-  const canSeeSalary = user?.membershipRole === "owner" && !emp.isOriginalOwner;
+  const isOff = !emp.isActive;
   const role = access?.roleId ? roles.find((candidate) => candidate.id === access.roleId) ?? null : null;
-  const roleName = isOwner
+  const roleName = targetIsOwner
     ? t("empDetail.ownerFull")
     : role?.name ?? emp.roleName ?? t("empDetail.noRole");
-  const branchCount = access?.branchScope === null
-    ? branches.length
-    : assignedBranches.length || performance?.branches.length || 0;
-  const branchLabel = isOwner || access?.branchScope === null
-    ? t("addEmployee.allBranches")
-    : t("empDetail.branchCount", { count: branchCount });
+  const permissionCount = access?.effectivePermissions ?? role?.permissionCount;
+  const roleMeta = permissionCount === undefined
+    ? roleName
+    : `${roleName} · ${permissionCount} ${t("empDetail.permissions")}`;
+  const assignedCount = access === null
+    ? null
+    : access.branchScope === null
+      ? branches.length
+      : assignedBranches.length;
+  const branchMeta = assignedCount === null || !branchesLoaded
+    ? "…"
+    : t("empDetail.branchSummary", { count: assignedCount, total: branches.length });
+  const actorName = emp.deactivatedBy
+    ? emp.deactivatedBy === user?.id
+      ? user?.name
+      : employees.find((candidate) => candidate.id === emp.deactivatedBy)?.name
+    : null;
+  const offWhen = emp.deactivatedAt
+    ? `${formatDate(emp.deactivatedAt)}${actorName ? ` ${t("empDetail.by")} ${actorName}` : ""}`
+    : "";
   const lastLogin = emp.lastLoginAt
-    ? new Date(emp.lastLoginAt).toLocaleString(isUrdu ? "ur-PK" : "en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+    ? formatSmartDateTime(emp.lastLoginAt, new Date(), t)
     : t("empDetail.neverLoggedIn");
   const memberSince = new Date(emp.createdAt).toLocaleDateString(isUrdu ? "ur-PK" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  const totals = performance?.totals ?? { salesCount: 0, revenue: 0, itemsSold: 0, customers: 0, todaySales: 0, todayRevenue: 0 };
-  const shownRevenue = period === "today" ? totals.todayRevenue : totals.revenue;
-  const maxBranchValue = Math.max(1, ...chartRows.map((row) => row.value));
-  const branchRoleName = (branchId: string) => {
-    if (isOwner) return t("empDetail.ownerFull");
-    const branchRole = access?.branchRoles?.[branchId];
-    if (branchRole?.roleName) return branchRole.roleName;
-    if (branchRole?.roleId) {
-      return roles.find((candidate) => candidate.id === branchRole.roleId)?.name ?? roleName;
-    }
-    return roleName;
-  };
   const statusLabel = isInvited
     ? t("employees.invited")
-    : isActive
-      ? t("employees.active")
-      : t("employees.deactivated");
+    : isOff
+      ? t("empDetail.turnedOff")
+      : t("employees.active");
+  const statusStyle = isInvited
+    ? { background: "var(--warning-bg)", color: "var(--warning)" }
+    : isOff
+      ? { background: "var(--error-bg)", color: "var(--error)" }
+      : { background: "var(--brand-light)", color: "var(--brand-dark)" };
+  const totals = performance?.totals ?? {
+    salesCount: 0,
+    revenue: 0,
+    itemsSold: 0,
+    customers: 0,
+    todaySales: 0,
+    todayRevenue: 0,
+  };
+  const shownRevenue = period === "today" ? totals.todayRevenue : totals.revenue;
+  const metricCards = period === "all"
+    ? [
+        { label: t("empDetail.revenue"), value: formatCurrency(shownRevenue), testId: "employee-revenue" },
+        { label: t("empDetail.totalSales"), value: totals.salesCount.toLocaleString("en-PK") },
+        { label: t("employee.itemsSold"), value: totals.itemsSold.toLocaleString("en-PK") },
+        { label: t("empDetail.customers"), value: totals.customers.toLocaleString("en-PK") },
+      ]
+    : [
+        { label: t("empDetail.revenue"), value: formatCurrency(shownRevenue), testId: "employee-revenue" },
+        { label: t("empDetail.totalSales"), value: totals.todaySales.toLocaleString("en-PK") },
+      ];
+  const maxBranchValue = Math.max(1, ...chartRows.map((row) => row.value));
 
   function closeAndGo(path: string) {
     setActionsOpen(false);
     navigate(path);
   }
 
-  async function copyEmployeeNumber() {
+  async function copyIdentifier() {
+    const value = emp!.employeeNumber ?? emp!.phone;
     try {
-      await navigator.clipboard.writeText(emp!.employeeNumber ?? emp!.phone);
-      addToast(t("empDetail.copied"), "success");
+      await navigator.clipboard.writeText(value);
+      addToast(
+        t(emp!.employeeNumber ? "empDetail.copyIdDone" : "empDetail.copyPhoneDone"),
+        "success",
+      );
     } catch {
       addToast(t("common.error"), "error");
+    }
+  }
+
+  function callEmployee() {
+    window.location.href = `tel:${emp!.phone}`;
+  }
+
+  function openEdit() {
+    setEditName(emp!.name);
+    setEditJobTitle(emp!.jobTitle ?? "");
+    setEditNumber(emp!.employeeNumber ?? "");
+    setEditError("");
+    setActionsOpen(false);
+    setEditOpen(true);
+  }
+
+  async function saveDetails() {
+    if (editSavingRef.current) return;
+    editSavingRef.current = true;
+    if (!editName.trim()) {
+      setEditError(t("empDetail.nameRequired"));
+      editSavingRef.current = false;
+      return;
+    }
+    setEditSaving(true);
+    setEditError("");
+    try {
+      await updateDetailsAction(emp!.id, {
+        name: editName.trim(),
+        jobTitle: editJobTitle.trim() || null,
+        employeeNumber: editNumber.trim() || null,
+      });
+      setEditOpen(false);
+      addToast(t("empDetail.detailsSaved"), "success");
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : t("common.error"));
+    } finally {
+      editSavingRef.current = false;
+      setEditSaving(false);
     }
   }
 
@@ -239,13 +448,13 @@ export default function EmployeeDetailPage() {
     const rows: Array<Array<string | number>> = [
       [t("empDetail.name"), emp!.name],
       [t("empDetail.phone"), emp!.phone],
-      [t("empDetail.number"), emp!.employeeNumber ?? ""],
+      [t("empDetail.employeeNumber"), emp!.employeeNumber ?? ""],
       [t("empDetail.rolePermissions"), roleName],
-      [t("empDetail.assignedBranches"), branchLabel],
+      [t("empDetail.branches"), branchMeta],
       [t("empDetail.accountStatus"), statusLabel],
       [t("empDetail.lastLogin"), lastLogin],
       [t("empDetail.memberSince"), memberSince],
-      [t("empDetail.totalRevenue"), totals.revenue],
+      [t("empDetail.revenue"), totals.revenue],
       [t("empDetail.totalSales"), totals.salesCount],
       [t("employee.itemsSold"), totals.itemsSold],
       [t("empDetail.customers"), totals.customers],
@@ -288,13 +497,9 @@ export default function EmployeeDetailPage() {
     setStatusBusy(true);
     try {
       if (confirmAction === "remove") {
-        // Permanent: the membership is gone, so this screen has no subject left. Leave for the
-        // directory rather than render a person the store no longer holds.
         await removeAction(emp!.id);
         addToast(t("empDetail.deletePermanentlyDone", { name: emp!.name }), "success");
         setConfirmAction(null);
-        // `replace`: the removed person no longer exists, so Back must not return to this
-        // screen and render a person the directory no longer holds.
         navigate(employeesParent, { replace: true });
         return;
       }
@@ -308,10 +513,174 @@ export default function EmployeeDetailPage() {
     }
   }
 
+  function askTo(action: ConfirmAction) {
+    setActionsOpen(false);
+    setConfirmAction(action);
+  }
+
+  const confirmQuestion = confirmAction === "remove"
+    ? t("empDetail.deletePermanentlyQ", { name: emp.name })
+    : confirmAction === "cancelInvite"
+      ? t("empDetail.cancelInviteQ", { name: emp.name })
+      : confirmAction === "reactivate"
+        ? t("empDetail.reactivateQ", { name: emp.name })
+        : t("empDetail.deactivateQ", { name: emp.name });
+  const confirmHint = confirmAction === "remove"
+    ? t("empDetail.deletePermanentlyHint")
+    : confirmAction === "cancelInvite"
+      ? t("empDetail.cancelInviteHint")
+      : confirmAction === "reactivate"
+        ? t("empDetail.reactivateSheetHint")
+        : t("empDetail.deactivateHint");
+  const confirmLabel = confirmAction === "remove"
+    ? t("empDetail.deletePermanently")
+    : confirmAction === "cancelInvite"
+      ? t("empDetail.cancelInvite")
+      : confirmAction === "reactivate"
+        ? t("empDetail.reactivate")
+        : t("empDetail.turnOffAccount");
+
+  const actionGroups: SheetActionGroup[] = [
+    {
+      id: "share",
+      title: t("empDetail.shareExportGroup"),
+      actions: [
+        ...(isInvited
+          ? [{
+              id: "resend",
+              icon: Mail,
+              title: t("empDetail.resendInvitation"),
+              description: t("empDetail.resendHint"),
+              onClick: () => closeAndGo(`${base}/employees/${emp.id}/invitation`),
+            }]
+          : []),
+        {
+          id: "export",
+          icon: Download,
+          title: t("empDetail.exportShort"),
+          description: t("empDetail.exportHint"),
+          onClick: exportDetails,
+        },
+      ],
+    },
+    ...(canManage
+      ? [{
+          id: "manage",
+          title: t("empDetail.manageGroup"),
+          actions: [
+            {
+              id: "edit-details",
+              icon: Pencil,
+              title: t("empDetail.editDetails"),
+              description: t("empDetail.editDetailsHint"),
+              onClick: openEdit,
+            },
+            {
+              id: "access",
+              icon: ShieldCheck,
+              title: t("empDetail.rolePermissions"),
+              description: t("empDetail.roleHintAction"),
+              onClick: () => closeAndGo(`${base}/employees/${emp.id}/role`),
+            },
+            {
+              id: "branches",
+              icon: Store,
+              title: t("empDetail.branches"),
+              description: t("empDetail.branchesHint"),
+              onClick: () => closeAndGo(`${base}/employees/${emp.id}/branches`),
+            },
+            ...(canSeeSalary
+              ? [{
+                  id: "salary",
+                  icon: Wallet,
+                  title: t("empDetail.salaryAndPayments"),
+                  description: t("empDetail.salaryActionHint"),
+                  onClick: () => closeAndGo(`${base}/employees/${emp.id}/salary`),
+                }]
+              : []),
+            ...(canViewActivity
+              ? [{
+                  id: "activity",
+                  icon: History,
+                  title: t("nav.activity"),
+                  description: t("empDetail.activityHint"),
+                  onClick: () => closeAndGo(`${base}/settings/hub/people/activity/${emp.id}`),
+                }]
+              : []),
+            ...(canViewActivity
+              ? [{
+                  id: "access-history",
+                  icon: History,
+                  title: t("empDetail.viewAccessHistory"),
+                  description: t("empDetail.accessHistoryHint"),
+                  onClick: () => closeAndGo(`${base}/settings/hub/people/activity/${emp.id}`),
+                }]
+              : []),
+            ...(canEditAccess
+              ? [{
+                  id: "customize",
+                  icon: UserCheck,
+                  title: t("empDetail.customize"),
+                  description: t("empDetail.actionCustomizeHint"),
+                  onClick: () => closeAndGo(`${base}/employees/${emp.id}/role?customize=1`),
+                }]
+              : []),
+          ],
+        }]
+      : []),
+    {
+      id: "account",
+      title: t("empDetail.accountGroup"),
+      actions: canManage
+        ? [
+            ...(isOff
+              ? [{
+                  id: "reactivate",
+                  icon: UserCheck,
+                  title: t("empDetail.reactivateAction"),
+                  onClick: () => askTo("reactivate"),
+                }]
+              : []),
+            ...(isInvited
+              ? [{
+                  id: "cancel-invite",
+                  icon: UserX,
+                  danger: true,
+                  title: t("empDetail.cancelInvite"),
+                  onClick: () => askTo("cancelInvite"),
+                }]
+              : !isOff
+                ? [{
+                    id: "deactivate",
+                    icon: UserX,
+                    danger: true,
+                    title: t("empDetail.turnOffAccount"),
+                    onClick: () => askTo("deactivate"),
+                  }]
+                : []),
+            {
+              id: "delete",
+              icon: Trash2,
+              danger: true,
+              title: t("empDetail.deletePermanently"),
+              onClick: () => askTo("remove"),
+            },
+          ]
+        : [{
+            id: "owner-only",
+            icon: Lock,
+            title: t("empDetail.accountOwnerOnly"),
+            description: t("empDetail.ownerOnly"),
+            disabled: true,
+            onClick: () => {},
+          }],
+    },
+  ];
+
   return (
     <div
       dir={isUrdu ? "rtl" : "ltr"}
-      className="flex flex-col w-full min-h-full pb-10"
+      className="flex flex-col w-full min-h-full"
       style={{ background: "var(--background)", color: "var(--text-primary)" }}
       data-testid="employee-profile-page"
     >
@@ -328,278 +697,378 @@ export default function EmployeeDetailPage() {
         }
       />
 
-      <div className="px-4 pt-1 pb-4" style={{ borderBottom: "1px solid var(--divider)" }}>
-        <div>
-          <div className="flex items-start gap-3">
-            <Photo
-              src={emp.photoUrl}
-              alt={emp.name}
-              className="size-14 rounded-[var(--radius-tile)] object-cover shrink-0"
-              fallback={
-                <div
-                  className="size-14 rounded-[var(--radius-tile)] flex items-center justify-center text-18 font-bold shrink-0"
-                  style={{ background: "var(--tone-sunken)", color: "var(--text-primary)" }}
-                >
-                  {initialsOf(emp.name)}
-                </div>
-              }
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <p className="text-16 font-bold truncate">{emp.name}</p>
-                <span
-                  className="text-9 font-bold px-2 py-0.5 rounded-full shrink-0"
-                  style={isActive
-                    ? { background: "var(--brand-light)", color: "var(--brand-dark)" }
-                    : { background: "var(--error-bg)", color: "var(--error)" }}
-                >
-                  {statusLabel}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                <p className="text-10 truncate" style={{ color: "var(--text-secondary)" }}>
-                  {roleName} · {emp.employeeNumber ?? "—"}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void copyEmployeeNumber()}
-                  aria-label={t("empDetail.copy")}
-                  className="flex items-center gap-0.5 text-9 font-semibold shrink-0 active:opacity-60"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  <Copy size={10} /> {t("empDetail.copy")}
-                </button>
-              </div>
-              <p className="text-12 mt-1.5 truncate" style={{ color: "var(--text-primary)" }}>{emp.phone}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.open(`tel:${emp.phone}`, "_self")}
-              className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-11 font-bold shrink-0 active:opacity-70"
-              style={{ border: "1px solid var(--border-control)", background: "transparent", color: "var(--text-primary)" }}
+      <div className="px-4 pt-1.5" style={{ paddingBottom: "calc(28px + var(--safe-bottom))" }}>
+        <div className="flex items-center gap-3.5 mb-3.5">
+          <span
+            className="size-16 rounded-full grid place-items-center text-20 font-semibold shrink-0"
+            style={{ background: "var(--info-bg)", color: "var(--info-fg)" }}
+            aria-hidden="true"
+          >
+            {initialsOf(emp.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-18 font-medium truncate">{emp.name}</p>
+            <p className="text-12 mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+              {roleName}{emp.jobTitle ? ` · ${emp.jobTitle}` : ""}
+            </p>
+            <span
+              className="inline-flex mt-1.5 text-11 font-medium px-2 py-0.5 rounded-[10px]"
+              style={statusStyle}
             >
-              <Phone size={13} />
-              {t("empDetail.call")}
-            </button>
+              {statusLabel}
+            </span>
           </div>
         </div>
-      </div>
 
-      {isInvited && (
-        <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: "1px solid var(--divider)" }}>
-            <Mail size={15} className="shrink-0" style={{ color: "var(--warning, #f59e0b)" }} />
-            <div className="min-w-0 flex-1">
-              <p className="text-11 font-semibold">{t("empDetail.invitationPending")}</p>
-              <p className="text-10 mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {t("empDetail.invitationPendingHint", { name: emp.name })}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate(`${base}/employees/${emp.id}/invitation`)}
-              className="shrink-0 text-10 font-bold active:opacity-60"
-              style={{ color: "var(--text-primary)" }}
-            >
-              {t("empDetail.viewInvitation")}
-            </button>
-        </div>
-      )}
-
-      <div className="px-4 pt-5">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>
-            {t("empDetail.overview")}
-          </p>
-          {!isInvited && (
-            <button
-              type="button"
-              onClick={() => navigate(`${base}/employees/${emp.id}/performance`)}
-              className="text-11 font-semibold flex items-center gap-0.5 active:opacity-60"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {t("empPerformance.detailed")} <ChevronRight size={12} />
-            </button>
+        <div
+          className="grid gap-2 mb-3.5"
+          style={{ gridTemplateColumns: canManage ? "repeat(3, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}
+        >
+          <QuickAction icon={Phone} label={t("empDetail.call")} onClick={callEmployee} testId="employee-call" />
+          <QuickAction
+            icon={Copy}
+            label={emp.employeeNumber ? t("empDetail.copyId") : t("empDetail.copyPhone")}
+            onClick={() => void copyIdentifier()}
+            testId="employee-copy"
+          />
+          {canManage && (
+            <QuickAction
+              icon={Pencil}
+              label={t("empDetail.editDetails")}
+              onClick={openEdit}
+              testId="employee-edit-details"
+            />
           )}
         </div>
-        {isInvited ? (
-          <div className="flex items-start gap-3 py-4" style={{ borderBottom: "1px solid var(--divider)" }}>
-            <ShoppingCart size={18} className="shrink-0 mt-0.5" style={{ color: "var(--text-secondary)" }} />
-            <p className="text-12" style={{ color: "var(--text-secondary)" }}>{t("empDetail.noPerformance")}</p>
-          </div>
-        ) : (
-          <div className="pt-3" data-testid="employee-performance-overview">
-            <div className="flex items-center gap-5" role="tablist" aria-label={t("empDetail.overview")}>
-              {(["all", "today"] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={period === key}
-                  onClick={() => setPeriod(key)}
-                  className="pb-1 text-12 font-semibold active:opacity-60"
-                  style={{
-                    color: period === key ? "var(--text-primary)" : "var(--text-secondary)",
-                    borderBottom: period === key ? "2px solid var(--brand)" : "2px solid transparent",
-                  }}
-                >
-                  {key === "all" ? t("empDetail.allTime") : t("empDetail.today")}
-                </button>
-              ))}
-            </div>
 
-            <p className="text-10 mt-4" style={{ color: "var(--text-secondary)" }}>
-              {t("empDetail.totalRevenue")}
+        {isInvited && (
+          <div
+            className="rounded-[var(--radius-tile)] p-3.5 mb-3.5"
+            style={{ background: "var(--warning-bg)" }}
+          >
+            <p className="text-15 font-medium" style={{ color: "var(--warning)" }}>
+              {t("empDetail.invitationPending")}
             </p>
-            <p className="text-28 font-bold tabular-nums mt-0.5" data-testid="employee-revenue">
-              {formatCurrency(shownRevenue)}
+            <p className="text-12 mt-0.5 leading-relaxed" style={{ color: "var(--warning)" }}>
+              {t("empDetail.shareInviteHint", {
+                name: emp.name.split(" ")[0],
+                phone: formatPhoneDisplay(emp.phone) ?? emp.phone,
+              })}
             </p>
-
-            <div
-              className={`grid ${period === "all" ? "grid-cols-3" : "grid-cols-1"} gap-3 mt-4 pt-3`}
-              style={{ borderTop: "1px solid var(--divider)" }}
+            <Button
+              variant="cta"
+              fullWidth
+              className="mt-2.5"
+              onClick={() => navigate(`${base}/employees/${emp.id}/invitation`)}
+              testId="employee-share-invitation"
             >
-              {[
-                {
-                  label: t("empDetail.totalSales"),
-                  value: period === "today" ? totals.todaySales : totals.salesCount,
-                },
-                ...(period === "all"
-                  ? [
-                      { label: t("employee.itemsSold"), value: totals.itemsSold },
-                      { label: t("empDetail.customers"), value: totals.customers },
-                    ]
-                  : []),
-              ].map((stat) => (
-                <div key={stat.label}>
-                  <p className="text-10" style={{ color: "var(--text-secondary)" }}>{stat.label}</p>
-                  <p className="text-15 font-bold tabular-nums mt-0.5">{stat.value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 pt-4" style={{ borderTop: "1px solid var(--divider)" }} data-testid="employee-branch-performance">
-              <p className="text-12 font-semibold" style={{ color: "var(--text-secondary)" }}>
-                {t("overall.branchPerformance")}
-              </p>
-              {chartRows.length === 0 || !hasChart ? (
-                <p className="text-11 mt-2" style={{ color: "var(--text-tertiary)" }}>
-                  {t("empDetail.branchPerformanceEmpty")}
-                </p>
-              ) : (
-                <div className="mt-3 flex flex-col gap-3">
-                  {chartRows.map((row) => (
-                    <div key={row.id}>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-11 truncate" style={{ color: "var(--text-primary)" }}>{row.name}</span>
-                        <span className="text-11 font-semibold tabular-nums shrink-0">{formatCurrency(row.value)}</span>
-                      </div>
-                      <div className="mt-2 h-2 rounded-full overflow-hidden" style={{ background: "var(--muted)" }}>
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${row.value > 0 ? Math.max(4, (row.value / maxBranchValue) * 100) : 0}%`,
-                            background: "var(--brand)",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+              {t("empDetail.shareInvitation")}
+            </Button>
           </div>
         )}
-      </div>
 
-      <div className="px-4 pt-5">
-        <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("empDetail.access")}</p>
-        <ListRow
-          icon={ShieldCheck}
-          title={t("empDetail.rolePermissions")}
-          meta={isOwner ? t("empDetail.ownerFull") : roleName}
-          trailing={<ChevronRight size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
-          onClick={() => navigate(`${base}/employees/${emp.id}/role`)}
-          style={{ borderBottom: "1px solid var(--divider)" }}
-        />
-      </div>
+        {isOff && (
+          <div
+            className="rounded-[var(--radius-tile)] p-3.5 mb-3.5"
+            style={{ background: "var(--tone-sunken)" }}
+          >
+            <p className="text-15 font-semibold">{t("empDetail.accountOffTitle")}</p>
+            <p className="text-12 mt-0.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {offWhen
+                ? t("empDetail.accountOffHint", { when: offWhen })
+                : t("empDetail.accountOffHintNoDate")}
+            </p>
+            {canManage && (
+              <Button
+                variant="cta"
+                fullWidth
+                className="mt-2.5"
+                onClick={() => setConfirmAction("reactivate")}
+                testId="employee-reactivate"
+              >
+                {t("empDetail.reactivateAction")}
+              </Button>
+            )}
+          </div>
+        )}
 
-      <div className="px-4 pt-5">
-        <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("empDetail.workAssignment")}</p>
-        <ListRow
-          icon={Store}
-          title={t("empDetail.assignedBranches")}
-          meta={branchLabel}
-          trailing={<ChevronRight size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
-          onClick={() => setBranchesOpen(true)}
-          style={{ borderBottom: "1px solid var(--divider)" }}
-        />
-      </div>
+        <SectionLabel>{t("empDetail.performance")}</SectionLabel>
+        <ListCard variant="outline">
+          <div className="p-3" data-testid="employee-performance-overview">
+            {isInvited ? (
+              <p className="text-12 py-1.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                {t("empDetail.invitedPerformance")}
+              </p>
+            ) : (
+              <>
+                <SegmentedTabs
+                  items={[
+                    { key: "all", label: t("empDetail.allTime") },
+                    { key: "today", label: t("empDetail.today") },
+                  ]}
+                  value={period}
+                  onChange={setPeriod}
+                  semantics="tab"
+                  ariaLabel={t("empDetail.performance")}
+                  testId="employee-performance-period"
+                />
 
-      {canSeeSalary && (
-        <div className="px-4 pt-5">
-          <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("empDetail.salary")}</p>
+                {performanceState === "loading" ? (
+                  <div className="grid grid-cols-2 gap-2.5 mt-3" aria-busy="true">
+                    {[0, 1, 2, 3].map((key) => (
+                      <div
+                        key={key}
+                        className="rounded-[var(--radius-tile)] p-3"
+                        style={{ background: "var(--tone-sunken)" }}
+                      >
+                        <Skeleton w="44%" h="12px" />
+                        <Skeleton w="66%" h="20px" className="mt-2" />
+                      </div>
+                    ))}
+                  </div>
+                ) : performanceState === "error" ? (
+                  <div
+                    className="rounded-[var(--radius-tile)] p-3 mt-3"
+                    style={{ background: "var(--tone-sunken)" }}
+                    data-testid="employee-performance-error"
+                  >
+                    <p className="text-14 font-medium">{t("empDetail.couldNotLoadPerformance")}</p>
+                    <p className="text-12 mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      {t("empDetail.performanceErrorHint")}
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2.5"
+                      onClick={() => setPerformanceAttempt((value) => value + 1)}
+                      testId="employee-performance-retry"
+                    >
+                      {t("empDetail.tryAgain")}
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5 mt-3">
+                      {metricCards.map((stat) => (
+                        <div
+                          key={stat.label}
+                          className="rounded-[var(--radius-tile)] p-3"
+                          style={{ background: "var(--tone-sunken)" }}
+                        >
+                          <p className="text-12" style={{ color: "var(--text-secondary)" }}>{stat.label}</p>
+                          <p
+                            className="text-20 font-medium tabular-nums mt-0.5"
+                            data-testid={stat.testId}
+                          >
+                            {stat.value}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-3" data-testid="employee-branch-performance">
+                      <p className="text-12 px-1 mb-2" style={{ color: "var(--text-secondary)" }}>
+                        {t("empDetail.byBranch")}
+                      </p>
+                      {!hasChart ? (
+                        <p className="text-12 px-1" style={{ color: "var(--text-tertiary)" }}>
+                          {t("empDetail.branchPerformanceEmpty")}
+                        </p>
+                      ) : (
+                        <div className="flex flex-col gap-2.5">
+                          {chartRows.map((row) => (
+                            <div key={row.id} className="px-1">
+                              <div className="flex items-baseline justify-between gap-3 text-13">
+                                <span className="truncate">{row.name}</span>
+                                <span className="font-medium tabular-nums shrink-0">{formatCurrency(row.value)}</span>
+                              </div>
+                              <div
+                                className="mt-1 h-1.5 rounded-full overflow-hidden"
+                                style={{ background: "var(--tone-sunken)" }}
+                              >
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{
+                                    width: `${row.value > 0 ? Math.max(4, Math.round((row.value / maxBranchValue) * 100)) : 0}%`,
+                                    background: "var(--brand)",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </ListCard>
+
+        {!isInvited && (
+          <div className="mt-3.5">
+            <ListCard variant="outline">
+              <ListRow
+                tile={<RowIcon icon={TrendingUp} />}
+                title={t("empDetail.fullPerformance")}
+                meta={t("empDetail.fullPerformanceHint")}
+                trailing={<ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
+                onClick={() => navigate(`${base}/employees/${emp.id}/performance`)}
+                testId="employee-full-performance"
+              />
+            </ListCard>
+          </div>
+        )}
+
+        <SectionLabel>{t("empDetail.access")}</SectionLabel>
+        <ListCard variant="outline">
           <ListRow
-            icon={Wallet}
-            title={t("employeeSalary.title")}
-            description={t("empDetail.salaryHint")}
-            trailing={<ChevronRight size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
-            onClick={() => navigate(`${base}/employees/${emp.id}/salary`)}
-            style={{ borderBottom: "1px solid var(--divider)" }}
+            tile={<RowIcon icon={ShieldCheck} />}
+            testId="employee-role-row"
+            title={t("empDetail.rolePermissions")}
+            meta={roleMeta}
+            trailing={
+              viewerIsOwner ? (
+                <ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
+              ) : (
+                <Lock size={15} className="shrink-0" style={{ color: "var(--text-tertiary)" }} />
+              )
+            }
+            onClick={() => navigate(`${base}/employees/${emp.id}/role`)}
           />
-        </div>
-      )}
-
-      {canViewActivity && (
-        <div className="px-4 pt-5">
-          <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("empDetail.businessActivity")}</p>
           <ListRow
-            icon={History}
-            testId="emp-activity-link"
-            title={t("empDetail.recentActivity")}
-            trailing={<ChevronRight size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
-            onClick={() => navigate(`${base}/settings/hub/people/activity/${emp.id}`)}
-            style={{ borderBottom: "1px solid var(--divider)" }}
+            tile={<RowIcon icon={Store} />}
+            testId="employee-branches-row"
+            title={t("empDetail.branches")}
+            meta={branchMeta}
+            trailing={
+              viewerIsOwner ? (
+                <ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
+              ) : (
+                <Lock size={15} className="shrink-0" style={{ color: "var(--text-tertiary)" }} />
+              )
+            }
+            onClick={() => navigate(`${base}/employees/${emp.id}/branches`)}
           />
-        </div>
-      )}
+        </ListCard>
 
-      <div className="px-4 pt-5">
-        <p className="text-14 font-semibold" style={{ color: "var(--text-secondary)" }}>{t("empDetail.accountSecurity")}</p>
-        <ListRow
-          icon={Calendar}
-          title={t("empDetail.lastLogin")}
-          value={lastLogin}
-          style={{ borderBottom: "1px solid var(--divider)" }}
-        />
-        <ListRow
-          icon={Users}
-          title={t("empDetail.memberSince")}
-          value={memberSince}
-        />
+        {canSeeSalary && (
+          <>
+            <SectionLabel>{t("empDetail.pay")}</SectionLabel>
+            <ListCard variant="outline">
+              <SalarySummaryRow
+                employeeId={emp.id}
+                onClick={() => navigate(`${base}/employees/${emp.id}/salary`)}
+              />
+            </ListCard>
+          </>
+        )}
+
+        {canViewActivity && (
+          <>
+            <SectionLabel>{t("empDetail.history")}</SectionLabel>
+            <ListCard variant="outline">
+              <ListRow
+                tile={<RowIcon icon={History} />}
+                testId="emp-activity-link"
+                title={t("nav.activity")}
+                meta={t("empDetail.activityHint")}
+                trailing={<ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />}
+                onClick={() => navigate(`${base}/settings/hub/people/activity/${emp.id}`)}
+              />
+            </ListCard>
+          </>
+        )}
+
+        <SectionLabel>{t("empDetail.account")}</SectionLabel>
+        <ListCard variant="outline" separated={false}>
+          <KeyValueRow first label={t("empDetail.employeeNumber")} value={emp.employeeNumber ?? "—"} />
+          <KeyValueRow label={t("empDetail.phone")} value={formatPhoneDisplay(emp.phone) ?? emp.phone} />
+          <KeyValueRow label={t("empDetail.lastLogin")} value={lastLogin} />
+          <KeyValueRow label={t("empDetail.memberSince")} value={memberSince} />
+        </ListCard>
       </div>
 
       <Sheet
-        open={branchesOpen}
-        title={t("empDetail.assignedBranches")}
-        onClose={() => setBranchesOpen(false)}
+        open={editOpen}
+        title={t("empDetail.editDetails")}
+        onClose={() => !editSaving && setEditOpen(false)}
         closeButton={false}
       >
-        <div className="px-4">
-          {assignedBranches.length === 0 ? (
-            <p className="text-12 py-6 text-center" style={{ color: "var(--text-secondary)" }}>
-              {t("empBranches.empty")}
-            </p>
-          ) : (
-            assignedBranches.map((branch, index) => (
-              <ListRow
-                key={branch.id}
-                icon={Store}
-                title={branch.name}
-                meta={branchRoleName(branch.id)}
-                style={index < assignedBranches.length - 1 ? { borderBottom: "1px solid var(--divider)" } : undefined}
-              />
-            ))
-          )}
+        <div className="px-4 pb-2 flex flex-col gap-4">
+          <Input
+            label={t("empDetail.nameLabel")}
+            value={editName}
+            onChange={(event) => setEditName(event.target.value)}
+            data-testid="employee-edit-name"
+            autoFocus
+          />
+          <Input
+            label={t("empDetail.jobTitle")}
+            value={editJobTitle}
+            placeholder={t("empDetail.jobTitlePlaceholder")}
+            onChange={(event) => setEditJobTitle(event.target.value)}
+            data-testid="employee-edit-job-title"
+          />
+          <Input
+            label={t("empDetail.phone")}
+            type="tel"
+            value={formatPhoneDisplay(emp.phone) ?? emp.phone}
+            disabled
+            readOnly
+            hint={t("empDetail.phoneSignInHint")}
+          />
+          <Input
+            label={t("empDetail.employeeNumber")}
+            value={editNumber}
+            onChange={(event) => setEditNumber(event.target.value)}
+            data-testid="employee-edit-number"
+          />
+          {editError && <p className="text-11" style={{ color: "var(--error)" }}>{editError}</p>}
+          <Button
+            variant="cta"
+            fullWidth
+            loading={editSaving}
+            onClick={() => void saveDetails()}
+            testId="employee-edit-save"
+          >
+            {t("empDetail.saveDetails")}
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={confirmAction !== null}
+        title={confirmQuestion}
+        onClose={() => !statusBusy && setConfirmAction(null)}
+        closeButton={false}
+        hideTitle
+      >
+        <div className="px-4 pb-2">
+          <p className="text-16 font-semibold leading-relaxed">{confirmQuestion}</p>
+          <p className="text-12 mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            {confirmHint}
+          </p>
+          <div className="flex flex-col gap-2 mt-5">
+            <Button
+              variant={confirmAction === "reactivate" ? "cta" : "danger"}
+              fullWidth
+              loading={statusBusy}
+              onClick={() => void runStatusChange()}
+              testId="employee-confirm-status"
+            >
+              {confirmLabel}
+            </Button>
+            <Button
+              variant="outline"
+              fullWidth
+              disabled={statusBusy}
+              onClick={() => setConfirmAction(null)}
+            >
+              {t("empDetail.keepAsIs")}
+            </Button>
+          </div>
         </div>
       </Sheet>
 
@@ -607,153 +1076,8 @@ export default function EmployeeDetailPage() {
         open={actionsOpen}
         title={t("empDetail.actions")}
         onClose={() => setActionsOpen(false)}
-        groups={[
-          {
-            id: "access",
-            title: "",
-            actions: [
-              {
-                id: "access",
-                icon: ShieldCheck,
-                title: t("empDetail.manageAccess"),
-                onClick: () => closeAndGo(`${base}/employees/${emp.id}/role`),
-              },
-              {
-                id: "branches",
-                icon: Store,
-                title: t("empDetail.manageBranches"),
-                onClick: () => closeAndGo(`${base}/employees/${emp.id}/branches`),
-              },
-              ...(canSeeSalary
-                ? [{
-                    id: "salary",
-                    icon: Wallet,
-                    title: t("employeeSalary.title"),
-                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/salary`),
-                  }]
-                : []),
-              ...(isInvited
-                ? [{
-                    id: "resend",
-                    icon: Mail,
-                    title: t("empDetail.resendInvitation"),
-                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/invitation`),
-                  }]
-                : []),
-            ],
-          },
-          {
-            id: "history",
-            title: "",
-            actions: [
-              ...(canViewActivity
-                ? [{
-                    id: "access-history",
-                    icon: History,
-                    title: t("empDetail.viewAccessHistory"),
-                    onClick: () => closeAndGo(`${base}/settings/hub/people/activity/${emp.id}`),
-                  }]
-                : []),
-              {
-                id: "export",
-                icon: Download,
-                title: t("empDetail.exportDetails"),
-                onClick: exportDetails,
-              },
-              ...(canEditAccess
-                ? [{
-                    id: "customize",
-                    icon: UserCheck,
-                    title: t("empDetail.customize"),
-                    onClick: () => closeAndGo(`${base}/employees/${emp.id}/role?customize=1`),
-                  }]
-                : []),
-            ],
-          },
-          {
-            id: "status",
-            title: "",
-            actions: [
-              ...(!emp.isOriginalOwner && !isActive
-                ? [{
-                    id: "reactivate",
-                    icon: UserCheck,
-                    title: t("empDetail.reactivateShort"),
-                    onClick: () => {
-                      setActionsOpen(false);
-                      setConfirmAction("reactivate");
-                    },
-                  }]
-                : []),
-            ],
-          },
-          {
-            id: "danger",
-            title: "",
-            actions: [
-              ...(!emp.isOriginalOwner && isActive
-                ? [{
-                    id: "deactivate",
-                    icon: UserX,
-                    danger: true,
-                    title: isInvited ? t("empDetail.cancelInvite") : t("empDetail.deactivateShort"),
-                    onClick: () => {
-                      setActionsOpen(false);
-                      setConfirmAction(isInvited ? "cancelInvite" : "deactivate");
-                    },
-                  }]
-                : []),
-              ...(canEditAccess
-                ? [{
-                    id: "delete",
-                    icon: Trash2,
-                    danger: true,
-                    title: t("empDetail.deletePermanently"),
-                    onClick: () => {
-                      setActionsOpen(false);
-                      setConfirmAction("remove");
-                    },
-                  }]
-                : []),
-            ],
-          },
-        ]}
-      />
-
-      <ConfirmDialog
-        open={confirmAction !== null}
-        title={
-          confirmAction === "remove"
-            ? t("empDetail.deletePermanentlyQ", { name: emp.name })
-            : confirmAction === "cancelInvite"
-              ? t("empDetail.cancelInviteQ", { name: emp.name })
-              : confirmAction === "reactivate"
-                ? t("empDetail.reactivateQ", { name: emp.name })
-                : t("empDetail.deactivateQ", { name: emp.name })
-        }
-        message={
-          confirmAction === "remove"
-            ? t("empDetail.deletePermanentlyHint")
-            : confirmAction === "cancelInvite"
-              ? t("empDetail.cancelInviteHint")
-              : confirmAction === "reactivate"
-                ? t("empDetail.reactivateHint")
-                : t("empDetail.deactivateHint")
-        }
-        confirmLabel={
-          confirmAction === "remove"
-            ? t("empDetail.deletePermanently")
-            : confirmAction === "cancelInvite"
-              ? t("empDetail.cancelInvite")
-              : confirmAction === "reactivate"
-                ? t("empDetail.reactivate")
-                : t("empDetail.deactivate")
-        }
-        cancelLabel={t("common.cancel")}
-        destructive={confirmAction !== "reactivate"}
-        loading={statusBusy}
-        onConfirm={runStatusChange}
-        onCancel={() => !statusBusy && setConfirmAction(null)}
+        groups={actionGroups}
+        showGroupTitles
       />
     </div>
   );

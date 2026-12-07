@@ -8,7 +8,8 @@ import { useT } from "@/lib/i18n";
 import { useAppBack } from "@/hooks/useAppBack";
 import { formatCurrency } from "@/lib/formatters";
 import { loadLocalGroups, deleteLocalGroup, updateLocalGroup } from "@/lib/localGroupRegistry";
-import { Users, Trash2, ChevronLeft, Bell, MoreVertical } from "lucide-react";
+import { Users, Trash2, ChevronLeft, Bell, Pencil } from "lucide-react";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import GroupReminderSheet from "@/components/ui/GroupReminderSheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
 
@@ -34,7 +35,6 @@ export default function GroupDetailPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
 
   useEffect(() => {
     loadLocalGroups().then((groups) => {
@@ -99,26 +99,28 @@ export default function GroupDetailPage() {
               {group.customerCount} {t("emp.customers")} · {activeCount} {t("inline.active")} · {completedCount} {t("inline.completed")}
             </p>
           </div>
-          <div className="relative">
-            <button onClick={() => setShowMenu(!showMenu)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "var(--surface-2)" }}>
-              <MoreVertical size={18} style={{ color: "var(--text-primary)" }} />
-            </button>
-            {showMenu && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                <div className="absolute end-0 top-full mt-1 z-50 w-[160px] rounded-[var(--radius-tile)] overflow-hidden" style={{ background: "var(--surface)", border: "1px solid var(--divider)", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
-                  <button onClick={() => { setShowMenu(false); setEditing(true); }} className="w-full flex items-center gap-2.5 px-4 py-3 text-13 font-medium" style={{ color: "var(--text-primary)" }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                    {t("customerProfile.edit")}
-                  </button>
-                  <button onClick={() => { setShowMenu(false); setShowDeleteConfirm(true); }} className="w-full flex items-center gap-2.5 px-4 py-3 text-13 font-medium" style={{ color: "#dc2626" }}>
-                    <Trash2 size={15} />
-                    {t("action.delete")}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+          <OverflowMenu
+            testId="group-actions"
+            label={t("common.more")}
+            title={group.name}
+            groups={[
+              {
+                id: "group",
+                actions: [{ icon: Pencil, label: t("customerProfile.edit"), onClick: () => setEditing(true) }],
+              },
+              {
+                id: "danger",
+                actions: [
+                  {
+                    icon: Trash2,
+                    label: t("action.delete"),
+                    destructive: true,
+                    onClick: () => setShowDeleteConfirm(true),
+                  },
+                ],
+              },
+            ]}
+          />
         </div>
 
         {/* Reminder config */}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
+  CalendarRange,
   Download,
   Package,
   RefreshCw,
@@ -253,6 +254,13 @@ export default function StockMovementHistoryPage() {
             title: t("sales.shareReport"),
             description: t("moves.shareHint"),
             onClick: () => { void shareMovements(); },
+          },
+          {
+            id: "range",
+            icon: CalendarRange,
+            title: t("sales.changeDateRange"),
+            description: t("sales.changeDateRangeHint"),
+            onClick: () => { setMenuOpen(false); setRangeOpen(true); },
           },
         ]}
       />

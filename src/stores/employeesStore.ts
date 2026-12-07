@@ -161,6 +161,17 @@ interface EmployeesState {
     branchRoles?: Record<string, string>;
     createdBy?: string | null;
   }) => Promise<User>;
+  /**
+   * The editable part of an employee's identity.
+   *
+   * Phone is deliberately absent: it is the sign-in identity, and changing it here would desync
+   * the auth account from the roster. A different number is a new invitation, not a profile edit.
+   */
+  updateEmployeeDetails: (id: string, input: {
+    name: string;
+    jobTitle?: string | null;
+    employeeNumber?: string | null;
+  }) => Promise<void>;
   setActive: (id: string, active: boolean, byUserId?: string | null) => Promise<void>;
   /**
    * Remove an employee from this business for good.
@@ -306,6 +317,19 @@ export const useEmployeesStore = create<EmployeesState>((set, get) => ({
     await get().load();
     const created = get().employees.find((e) => e.id === data.id);
     return created!;
+  },
+
+  updateEmployeeDetails: async (id, input) => {
+    const { error } = await supabase
+      .from("users")
+      .update({
+        name: input.name.trim(),
+        job_title: input.jobTitle?.trim() || null,
+        employee_number: input.employeeNumber?.trim() || null,
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    await get().load();
   },
 
   updateAccess: async (employeeId, input) => {

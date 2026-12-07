@@ -18,7 +18,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { formatCurrency, getStockStatusColor } from "@/lib/formatters";
 import { referenceCode } from "@/lib/referenceCode";
 import { useShellBase } from "@/lib/useShellBase";
-import { hasPermission } from "@/lib/tenantContext";
+import { hasPermission, isCurrentUserOwner } from "@/lib/tenantContext";
 import { rpcDeleteProduct, rpcDeleteProductBarcode, rpcPreviewProductBarcode, rpcSetProductBarcode } from "@/lib/db";
 import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell, ShoppingBag, History } from "lucide-react";
 import { getRecommendationsForProduct, type CustomerCropRecord } from "@/lib/recommendationEngine";
@@ -34,6 +34,7 @@ import { useCatalogueStore } from "@/stores/catalogueStore";
 import { categoryDisplayName } from "@/lib/catalogue";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import MissingRecord from "@/components/ui/MissingRecord";
+import ProductFarmerRequests from "@/components/inventory/ProductFarmerRequests";
 
 // Pesticide and spray are one shelf (0162): a row still stored under the old name reads as
 // the same word a person would say, rather than as undefined.
@@ -69,6 +70,10 @@ export default function ProductDetailPage() {
   const canCreateSale = hasPermission("sales.create");
   const canViewMovements = hasPermission("inventory.view");
   const canDeleteProduct = hasPermission("products.delete");
+  // Farmer requests carry a farmer's identity and an order total, and the server answers only
+  // the owner side. The card is offered on the same rule, so an employee never sees a list they
+  // cannot act on.
+  const canSeeFarmerRequests = isCurrentUserOwner();
   // The pack's unit word comes from `lib/inventoryView`, the same one the stock screens say a
   // quantity in — so a pack reads the same here as it does on the shelf it sits on.
   const products = useProductsStore((s) => s.products);
@@ -321,9 +326,9 @@ export default function ProductDetailPage() {
       />
 
       <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
-        {/* ── HERO CARD: Image + Name + Category + Stock Badge ── */}
+        {/* ── HERO CARD: Image + Name + Category + Live + Stock ── */}
         <div
-          className="rounded-[var(--radius-card)] p-4 flex gap-3 items-center"
+          className="rounded-[var(--radius-card)] p-4 flex gap-3.5 items-center"
           style={{ background: "var(--tone-card)" }}
         >
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
@@ -331,10 +336,10 @@ export default function ProductDetailPage() {
             <Photo
               src={product.imageUrl}
               alt={product.name}
-              className="size-14 rounded-[var(--radius-tile)] object-cover"
+              className="size-16 rounded-[var(--radius-tile)] object-cover"
               fallback={
                 <div
-                  className="size-14 rounded-[var(--radius-tile)] flex items-center justify-center text-xl font-bold"
+                  className="size-16 rounded-[var(--radius-tile)] flex items-center justify-center text-lg font-bold"
                   style={{ background: bg + "22", color: bg }}
                 >
                   {product.name.charAt(0)}
@@ -343,20 +348,24 @@ export default function ProductDetailPage() {
             />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-base font-bold truncate" style={{ color: "var(--text-primary)" }}>{product.name}</p>
-            {/* The supplier alone. The category already has its own chip on the line below,
-                so naming it here too read as the same fact stated twice on one card. */}
-            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-              {product.company}
-            </p>
-            {/* The record's own name, on the record's own page — never on a card in a list, where
-                it competes with the facts the row exists to show. A pack's SKU belongs to the
-                pack, and the barcode below is the product's own printed identity, so this line is
-                the reference code and nothing else. */}
-            <p className="text-10 tabular-nums" style={{ color: "var(--text-tertiary)" }}>
-              {referenceCode("product", product.id)}
-            </p>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <p className="text-lg font-bold leading-tight truncate" style={{ color: "var(--text-primary)" }}>{product.name}</p>
+            {/* Supplier and the pack's own reference on one baseline: both answer "which pack
+                is this?" and stacking them spent a line to say one thing. */}
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-12" style={{ color: "var(--text-secondary)" }}>
+                {product.company}
+              </span>
+              <span className="shrink-0" style={{ color: "var(--text-tertiary)" }} aria-hidden>
+                ·
+              </span>
+              <span
+                className="shrink-0 text-11 tabular-nums"
+                style={{ color: "var(--text-tertiary)" }}
+              >
+                {referenceCode("product", product.id)}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2 flex-wrap">
               {/* The shop's own shelf when the product is filed on one (0259); the fixed kind
                   still answers for a row that predates it. */}
               <CategoryChip
@@ -366,9 +375,20 @@ export default function ProductDetailPage() {
                     : t(CATEGORY_LABEL_KEY[product.category] as any)
                 }
               />
+              {/* The same `marketplaceListed` switch the list reads, as plain green text: the
+                  category and the channel state belong on one line, not in two blocks. */}
+              {product.marketplaceListed && (
+                <span
+                  className="text-10 font-semibold whitespace-nowrap"
+                  style={{ color: "var(--brand-dark)" }}
+                  data-testid="product-live-context"
+                >
+                  {t("products.liveOnFarmerApp")}
+                </span>
+              )}
               <span
-                className="text-10 font-bold px-2 py-0.5 rounded-full"
-                style={{ color: stockColor, background: stockColor + "22" }}
+                className="ms-auto text-10 font-semibold whitespace-nowrap"
+                style={{ color: stockColor }}
               >
                 {stockStatusLabel(stockStatus, t)}
               </span>
@@ -404,6 +424,13 @@ export default function ProductDetailPage() {
             </p>
           </div>
         </div>
+
+        {/* ── FARMER APP REQUESTS: the orders waiting on THIS pack ── */}
+        <ProductFarmerRequests
+          productId={product.id}
+          productName={product.name}
+          enabled={canSeeFarmerRequests}
+        />
 
         {/* The product is already chosen, so a sale started here opens its pack counters
             directly. Starting a walk-in draft first means the item cannot land in another
@@ -523,7 +550,7 @@ export default function ProductDetailPage() {
                         </span>
                         <span
                           className="text-10 font-bold px-2 py-0.5 rounded-full"
-                          style={{ color: vColor, background: vColor + "22" }}
+                          style={{ color: vColor, background: "var(--surface-2)" }}
                         >
                           {stockStatusLabel(vStatus, t)}
                         </span>

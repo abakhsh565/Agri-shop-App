@@ -75,9 +75,11 @@ test.describe('education — help, tutorials, questions', () => {
       // The floating per-screen help button was removed from the shell (owner's instruction,
       // 2026-11-15), so the tutorial is reached from the App guide instead. What is still worth
       // proving is unchanged: the shipped file decodes in a real browser.
-      await page.goto('/admin/guide');
+      // The guide now has the reference's three levels: hub → area → article. The walkthrough
+      // for selling lives on the Sales area's screen.
+      await page.goto('/admin/guide/area/sales');
       await page.waitForLoadState('networkidle');
-      await page.getByTestId('guide-watch-sale').click();
+      await page.getByTestId('guide-area-video-sale').click();
       // Every walkthrough opens its own explanation page first (owner's request, 2026-11-15):
       // the video, the same steps in words, and one button on to the real screen.
       await expect(page).toHaveURL(/\/guide\/tutorial\/sale/);
@@ -102,15 +104,15 @@ test.describe('education — help, tutorials, questions', () => {
 
       // ── leaving it leaves no player behind ────────────────────────────────────────────
       await page.goBack();
-      await expect(page.getByTestId('guide-page')).toBeVisible();
+      await expect(page.getByTestId('guide-area')).toBeVisible();
       await expect(page.locator('video')).toHaveCount(0);
       await expect(page.locator('[data-tut-caption]')).toHaveCount(0);
 
       // ── the guide: FAQ answered, and somewhere to ask ─────────────────────────────────
-      await page.goto('/admin/guide');
+      await page.goto('/admin/guide/area/sales');
       await page.waitForLoadState('networkidle');
       await expect(page.getByTestId('guide-faq-sale')).toBeVisible();
-      await expect(page.getByTestId('guide-watch-sale')).toBeVisible();
+      await expect(page.getByTestId('guide-area-video-sale')).toBeVisible();
       await assertNoOverflow(page, `${lang} guide`);
       await page.screenshot({ path: `${SHOTS}/edu-guide-${lang}-${theme}.png` });
 
@@ -153,8 +155,9 @@ test.describe('education — help, tutorials, questions', () => {
 
     // Every education interaction, in one pass, then the database is counted by the gate's
     // own independent checker — a promise that closing writes nothing is only worth what
-    // that count says. The per-screen help button is gone, so this starts from the guide.
-    await page.goto('/admin/guide');
+    // that count says. The per-screen help button is gone, so this starts from the guide's
+    // Sales area, where the way to ask now sits.
+    await page.goto('/admin/guide/area/sales');
     await page.waitForLoadState('networkidle');
     await page.getByTestId('guide-ask').click();
     await page.getByTestId('ask-input').fill('How do I check stock?');

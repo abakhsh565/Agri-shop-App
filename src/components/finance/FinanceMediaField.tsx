@@ -266,7 +266,7 @@ export default function FinanceMediaField({
             className="h-10 px-4 rounded-full flex items-center gap-2 text-12 font-semibold disabled:opacity-45 ds-pressable"
             style={
               recorder.recording
-                ? { background: "var(--error)", color: "#fff" }
+                ? { background: "var(--error-solid)", color: "#fff" }
                 : { background: "var(--tone-sunken)", color: "var(--text-primary)" }
             }
           >

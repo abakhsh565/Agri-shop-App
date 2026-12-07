@@ -90,6 +90,14 @@ interface CustomersState {
   ready: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /**
+   * One customer by id, even when the record lives in another branch.
+   *
+   * The list is branch-scoped on purpose, but a farmer profile that is CONNECTED to a customer
+   * in another branch still has to open that person's record. This reads the single row, does
+   * NOT put it in the branch list or its cache, and returns null when the row is not readable.
+   */
+  loadOne: (customerId: string) => Promise<Customer | null>;
   subscribe: () => () => void;
   createCustomer: (input: {
     name: string;
@@ -222,6 +230,32 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
       if (!cached) {
         set({ loading: false, ready: true, error: "Offline — showing cached data" });
       }
+    }
+  },
+
+  loadOne: async (customerId) => {
+    if (!customerId) return null;
+    const loaded = get().customers.find((row) => row.id === customerId);
+    if (loaded) return loaded;
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("id", customerId)
+        .maybeSingle();
+      if (error || !data) return null;
+      // The row's running columns are shop-wide. This branch has no activity for a customer
+      // from another branch, so its branch figures start at zero — the same answer the
+      // branch balance RPC would give. Deliberately NOT cached and NOT merged into the list:
+      // the list must keep showing only the branch being worked in.
+      return {
+        ...customerFromRow(data as CustomerRow),
+        totalPurchases: 0,
+        totalPaid: 0,
+        outstandingBalance: 0,
+      };
+    } catch {
+      return null;
     }
   },
 

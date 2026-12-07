@@ -415,7 +415,7 @@ export default function MoneyStatementPage() {
                 onClick={() => navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } })}
                 data-testid="money-record"
                 className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-13 font-semibold active:opacity-80"
-                style={{ background: "#2c2c2a", color: "var(--brand)" }}
+                style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
               >
                 <Plus size={16} />
                 {t("money.recordAction")}
