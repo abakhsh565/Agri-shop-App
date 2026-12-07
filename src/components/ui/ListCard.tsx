@@ -11,8 +11,12 @@ interface ListCardProps {
    * no surface, for a list that stands INSIDE a card that is already there. That is the one case
    * where a second block would show as a box inside a box; the separators stay this component's
    * business either way, so there is still exactly one rule drawing them.
+   *
+   * `outline` keeps the page fill and draws one border. It is for the employee profile's action
+   * groups, where the owner asked for the reference's outlined groups instead of a second raised
+   * plate; the rows and separators are unchanged.
    */
-  variant?: "card" | "plain";
+  variant?: "card" | "plain" | "outline";
   /**
    * Whether rows draw the hairline between them. Defaults to true. A flat menu that already
    * separates its actions with an icon, a label and a line of context can turn the rule off;
@@ -44,7 +48,12 @@ export default function ListCard({
   separated = true,
   sectionSeparator = false,
 }: ListCardProps) {
-  const listClass = `${variant === "plain" ? "ds-listcard ds-listcard-plain" : "ds-listcard"}${separated ? "" : " ds-listcard-unseparated"}`;
+  const baseClass = variant === "plain"
+    ? "ds-listcard ds-listcard-plain"
+    : variant === "outline"
+      ? "ds-listcard ds-listcard-outline"
+      : "ds-listcard";
+  const listClass = `${baseClass}${separated ? "" : " ds-listcard-unseparated"}`;
   if (!sectionSeparator) {
     return (
       <div className={className}>

@@ -295,7 +295,7 @@ export default function PINLoginPage() {
               on a short screen (see the max-height rule in the stylesheet). */}
           <p className="ds-auth-hint text-xs sm:text-sm text-caption">{t("auth.pinPrompt")}</p>
           {error && (
-            <p className="text-xs sm:text-sm text-[#ef4444]">{error}</p>
+            <p className="text-xs sm:text-sm text-[var(--error)]">{error}</p>
           )}
         </div>
 
@@ -381,7 +381,7 @@ export default function PINLoginPage() {
           >
             {bioState === "working" ? t("fingerprint.checking") : t("fingerprint.sheetBody")}
           </p>
-          {error && <p className="text-13 mt-2 text-[#ef4444]">{error}</p>}
+          {error && <p className="text-13 mt-2 text-[var(--error)]">{error}</p>}
 
           <Button
             variant="ghost"

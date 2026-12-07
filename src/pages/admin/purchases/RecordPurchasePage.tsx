@@ -164,7 +164,8 @@ export default function RecordPurchasePage() {
       await useCompaniesStore.getState().load();
 
       addToast(t("copy.stockedPurchase", { qty: String(qtyNum), variant: variant.name, amount: formatCurrency(total) }), "success");
-      if (base === "/admin") navigate("/admin/purchases", { replace: true });
+      // The one purchases screen is the History ledger; `/admin/purchases` only forwards there.
+      if (base === "/admin") navigate("/admin/history/purchases", { replace: true });
       else navigate(`${base}/purchases`, { replace: true });
     } catch (e) {
       // The key is KEPT on failure: the retry must not be treated as a new delivery.

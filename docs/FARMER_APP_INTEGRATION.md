@@ -1,57 +1,144 @@
 # Talking to the shop — the farmer app contract
 
 This is the whole surface between AgriShop and the farmer app. Nothing in the farmer app needs
-the shop's database, its service key, or a login: it needs one credential and five calls.
+the shop's database, its service key, or a login: it needs one credential and a handful of calls.
+
+**Status by environment (2026-12-03).** Staging (`bpybjrjenwccowvtrevu`, ledger through `0372`)
+carries everything below and is the environment to build and test against. Production
+(`gkswcfljxlutkfdvvqng`) does **not** yet have the farmer live layer — it is missing `0338`,
+`0339`, `0341`, `0348` and `0354`–`0358` — so a production farmer build has no `realtime_topic`
+and no `farmer_api_contact_shop`. See *Which environment to test against* at the end.
 
 ## What the shop needs from the farmer app
 
 Three things, and only three:
 
-1. **The farmer's credential** (`token`, 64 characters). It is issued by the shop when the farmer
-   joins — either by walking in with the shop code, or by an invitation the owner sends. Every
-   call carries it. It is the farmer's identity; there is no farmer login.
+1. **The farmer's credential** (`token`, 64 characters). There is no farmer login. Since `0358`
+   the farmer can mint his own credential from his phone number (`farmer_api_start`), and the shop
+   can still issue one by invitation or by the shop code. Every call carries the token as a
+   **parameter**, never as the bearer.
 2. **A phone token** for push, registered once after the credential is stored (see below).
-3. **A pull on open.** Push is best-effort; the outbox is the truth. On launch and on resume, read
-   the thread and the notifications once, then render. A farmer must see his conversation even
-   if he never granted notification permission.
+3. **A pull on open.** Push is best-effort; the outbox is the truth. On launch, on resume and on
+   every reconnect, read the thread and the notifications once, then render. A farmer must see his
+   conversation even if he never granted notification permission.
+
+## Three requirements added 2026-12-03 (dealer `0372` / `0339` / `0358`)
+
+Text chat keeps working without these; reliability does not. Each is explained where it applies
+below, and these three are the only changes the farmer app must make:
+
+1. **Send a `p_client_id` on every message** — one UUID generated when the farmer taps send, reused
+   on every retry and across app restarts. The server answers the first row with `duplicate: true`
+   instead of writing a second one. Without it, a retry on a flaky connection is a second message.
+2. **Subscribe to `me.realtime_topic`** (a public channel) for `message`, `request` and `visit`,
+   and pull the thread on launch, resume, reconnect and after `online`. Merge by message `id`.
+3. **Call `farmer_api_start` only at first registration or after `NOT_AUTHORIZED`** — never on an
+   ordinary launch. It retires the live token on every call (`0358`), so a launch-time call
+   knocks the farmer's other device offline.
 
 ## Getting in
 
-Two doors, both already live in the shop app:
+Three doors; all of them end with the same credential.
 
 | How | What the farmer does | Result |
 | --- | --- | --- |
-| Shop code | Owner: Messages → `+` → *Show shop code* (6 characters, QR `agrishop://join?code=XXXXXX`). Farmer enters it once. | `farmer_api_join_shop` returns `{ token, farmer_id, shop_id, … }`. He is connected to that shop immediately — no approval step. |
+| His own phone | Enters phone number and name. | `farmer_api_start` returns `{ farmer_id, token, name, village, already_connected, token_rotated }`. **It always rotates**: the previous token is retired in the same statement, so a reinstall is never stuck with a dead key. That is why it must not be called on launch. |
+| Shop code | Owner: Messages → `+` → *Show shop code* (6 characters, QR `agrishop://join?code=XXXXXX`). Farmer enters it once. | `farmer_api_join_shop` returns `{ token, farmer_id, shop_id, … }`. He is connected to that shop immediately — no approval step. Since `0358` the code may also be empty, in which case it registers him and links nothing. |
 | Invitation | Owner: farmer profile → *Invite to farmer app* → QR `agrishop://farmer?token=…` or WhatsApp share. | The same token, already tied to the farmer the owner was looking at. |
 
 Re-issuing an invitation rotates the token and the old one stops working (`NOT_AUTHORIZED`).
 A second join with the same code and phone returns `token: null` with `already_connected: true` —
 keep the token already stored; do not overwrite it with null.
 
+The conversation itself starts with `farmer_api_contact_shop` (branch he can already see, **no
+code**). Registering and joining link nothing; opening the chat is what creates the link.
+
 ## The calls
 
 All are `POST {SUPABASE_URL}/rest/v1/rpc/{name}` with headers `apikey: <anon key>` and
 `Authorization: Bearer <anon key>` — the farmer's token is a **parameter**, never the bearer.
+Every door below is granted to `anon` and explicitly revoked from `authenticated`: a signed-in
+Supabase JWT cannot call them, so the farmer app must use the anon key even if it also has a
+signed-in session for its own features.
 
 | Call | Parameters | What it does |
 | --- | --- | --- |
-| `farmer_api_me` | `p_token` | The farmer and the shop he is connected to. Use on launch to validate a stored token. |
-| `farmer_api_thread` | `p_token`, `p_shop_id` (null = his only shop) | The conversation: messages, open credit asks, visit asks, the shop's identity. |
-| `farmer_api_send_message` | `p_token`, `p_body`, `p_shop_id` | Writes a chat message **and** notifies the shop — in-app, plus a push to the owner's phone. |
-| `farmer_api_create_credit_request` | `p_token`, `p_amount`, `p_note`, `p_shop_id`, `p_branch_id` | A credit ask. Appears in the shop's thread as one event, not a message beside a request. |
+| `farmer_api_start` | `p_phone`, `p_name`, `p_village` | The front door since `0358`. Normalises the phone into one identity and returns a **fresh** token, retiring the previous one (`token_rotated: true`). No shop code is read. Call at first registration, or after a `NOT_AUTHORIZED`, never on every launch. |
+| `farmer_api_me` | `p_token` | The farmer, `shops[]` (`shop_id`, `shop_name` — the branches he is linked to) and `realtime_topic`. Use on launch to validate a stored token. |
+| `farmer_api_thread` | `p_token`, `p_shop_id` (null = his only shop) | The conversation: `messages` (last 200), open credit asks with `request_lines`, visit asks, the branch's public profile (`shop`), and `realtime_topic`. Marks the branch as read. |
+| `farmer_api_send_message` | `p_token`, `p_body`, `p_shop_id`, **`p_client_id`** | Writes one chat message **and** notifies the shop in the same transaction. Returns `{ id, duplicate }`. A repeated `p_client_id` returns the first row with `duplicate: true` and writes nothing. `p_body` is 1–2000 characters. |
+| `farmer_api_send_attachment` | `p_token`, `p_kind` (`voice`/`image`), `p_storage_path`, `p_mime_type`, `p_size_bytes`, `p_duration_ms`, `p_body`, `p_shop_id` | Records a message for a file already uploaded through `farmer-media`. **Has no `p_client_id` yet** — a retried attachment is still a second message (see *Known gap* below). |
+| `farmer_api_create_credit_request` | `p_token`, `p_amount`, `p_note`, `p_shop_id`, `p_branch_id`, `p_lines`, `p_payment_type`, `p_pay_now`, `p_delivery_option` | The order. Since `0371`, `p_lines` is the product list `[{name, qty, unit, price}]`; when it is present the note is optional and the thread shows a "Products request". Since `0373` it also carries how the farmer will pay (`full` or `credit`), what he pays at the counter (`p_pay_now`, defaulting to the whole total on `full` and to zero on `credit`), and the delivery he picked (e.g. `Standard`). The dealer sees those three plus the products and answers with **one tap — accept or reject**; there is no offer to wait for. |
 | `farmer_api_request_visit` | `p_token`, `p_purpose`, `p_window`, `p_shop_id`, `p_branch_id` | A field-visit ask. |
 | `farmer_api_answer_offer` | `p_token`, `p_request_id`, `p_accept`, `p_note` | Accept or decline the shop's offer. The owner is told immediately. |
-| `farmer_api_notifications` | `p_token` | The shop→farmer outbox: replies, offers, visit changes (`kind`, `title`, `body`, `payload`, `created_at`). |
+| `farmer_api_report_credit_score` | `p_token`, `p_score` | Stores the farmer's credit score, **0–900** since `0371`. Null until reported. |
+| `farmer_api_notifications` | `p_token` | The shop→farmer outbox: replies, offers, visit changes (`kind`, `title`, `body`, `payload`, `created_at`). Pulling marks them delivered, so it is a drain, not a re-read. |
 | `farmer_api_register_device` | `p_token`, `p_device_token`, `p_platform` | Registers this phone for push. `p_platform` is `android`, `ios` or `web`. |
-| `farmer_api_contact_shop` | `p_token`, `p_shop_id` | Opens the conversation with one branch the farmer discovered — **no shop code**. Needs the credential and a branch that opted into the marketplace; creates at most one link and one "Started a conversation from the marketplace." line per branch, and answers `is_new_link: false` when it already existed. The shop code stays as an optional way in, never the only one. |
-| `farmer_api_shops` | `p_token` | The dealers he can see: every shop that opted into the marketplace, plus every shop he is already linked to (`is_linked`). Public profile only — name, city, address, phone, type, logo, coordinates. No staff code, email or documents. |
+| `farmer_api_contact_shop` | `p_token`, `p_shop_id` | Opens the conversation with one branch the farmer discovered — **no shop code** (`0338`). Needs the credential and a branch that opted into the marketplace; creates at most one link and one "Started a conversation from the marketplace." line per branch, and answers `is_new_link: false` when it already existed. It never rotates a credential and never creates a second link. The shop code stays as an optional way in, never the only one. |
+| `farmer_api_shops` | `p_token` | The dealers he can see: every shop that opted into the marketplace, plus every shop he is already linked to (`is_linked`). Public profile only — name, city, address, phone, WhatsApp, type, logo, coordinates rounded to ~11 m, owner display name, `is_verified`. No staff code, email or documents. |
 | `farmer_api_products` | `p_token`, `p_shop_id` (null = his own shop), `p_search`, `p_limit` (1–100, default 50), `p_offset` | That shop's active catalogue: `product_id`, name, category, base unit, image, `featured`, `price_from`/`price_to`, and `variants[]` with `price`, `in_stock`, `low_stock`. Answers `count` so the app can page. |
+
+### The dealer's answer is one tap
+
+An order is not negotiated. `farmer_api_create_credit_request` already states the products, the
+total, the payment (`full` or `credit`), what the farmer pays now and the delivery; the dealer's
+screen shows exactly that and answers with `decide_farmer_credit_request` (accept or reject) from
+the shop's own session. That answer is written into the conversation as an owner message, so the
+farmer learns it through the path that already exists — the `message` notification, its push, and
+the `message` broadcast on his realtime topic. There is nothing new to poll and no offer to answer:
+pull `farmer_api_thread`, read the request's `status` (`accepted` / `declined`), and show the
+message the dealer's answer produced.
+
+### Idempotency, exactly
+
+```ts
+const clientId = crypto.randomUUID();     // once per composed message
+
+await rpc('farmer_api_send_message', {
+  p_token: token, p_body: body, p_shop_id: shopId, p_client_id: clientId,
+});
+// { id: "<uuid>", duplicate: false | true }
+```
+
+The database keeps `farmer_messages.client_id` with a unique index over
+`(shop_id, farmer_id, direction, client_id)`. The same key returns the first row; a new key is a
+new message. Generate the key at tap time, store it beside the pending message, and reuse it until
+the row is confirmed. The old three-argument call still resolves (the parameter defaults to null)
+and returns `{ id }` with no `duplicate` key — so an un-updated build keeps working, it just
+duplicates on retry.
+
+### Realtime: subscribe to the topic, and still pull
+
+`farmer_api_me` answers `realtime_topic` — `farmer:` followed by the first 40 hex characters of the
+farmer's live token hash (`0339`). It is derived from his own credential, so it is unguessable
+without it, and rotating the token changes the topic. Subscribe as a **public** channel:
+
+```ts
+const me = await rpc('farmer_api_me', { p_token: token });
+const channel = supabase.channel(me.realtime_topic);
+channel.on('broadcast', { event: 'message' }, ({ payload }) => upsertById(payload));
+channel.on('broadcast', { event: 'request' }, ({ payload }) => upsertRequest(payload));
+channel.on('broadcast', { event: 'visit' },   ({ payload }) => upsertVisit(payload));
+channel.subscribe();
+```
+
+- The database broadcasts in the same transaction as the write, so a dealer's reply arrives as a
+  WebSocket frame, not on a poll interval.
+- `message` payloads carry `id, shop_id, farmer_id, direction, channel, body, delivered_to_app_at,
+  created_at`. Use `direction === 'owner'` for the shop's side.
+- Never build the topic yourself from an id, and never subscribe to `farmer:<farmer_id>` or
+  `shop:<shop_id>` — those are not this app's topics.
+- Push is best-effort; the pull (`farmer_api_thread`, `farmer_api_notifications`) is the truth. Do
+  both, and merge by `id` so a message that arrives twice renders once.
+- A backgrounded Android app loses its socket. Reconnect with backoff, re-subscribe after a token
+  change, and pull on `online` and on return to foreground.
 
 ### Rendering the catalogue honestly
 
 `in_stock` / `low_stock` are STATES, never quantities — the shop does not publish how many bags it
 holds, and a farmer token must not become a way to count a competitor's shelves. Show "in stock" /
-"running low" / "out", not a number.
+"running low" / "out", not a number. Since `0339` a pack is sellable only when it is active, in
+stock **and** priced above zero, which is the same rule discovery applies.
 
 The two calls answer `count` and echo `limit`/`offset`; page with them instead of loading everything.
 `farmer_api_products` with no `p_shop_id` uses the farmer's only shop, so a one-shop app needs one
@@ -60,9 +147,10 @@ it as "that dealer is not available", not as a crash.
 
 ### One branch, one conversation
 
-`farmer_api_thread`, `farmer_api_send_message`, `farmer_api_send_attachment` and `farmer_api_media`
-all take `p_shop_id`, and they are what keeps two branches apart. Pass the branch the farmer is
-looking at, always — `farmer_shop_scope` refuses a farmer who deals with two shops and names none
+`farmer_api_me`, `farmer_api_contact_shop`, `farmer_api_thread`, `farmer_api_send_message`,
+`farmer_api_send_attachment` and `farmer_api_media` all take `p_shop_id`, and they are what keeps
+two branches apart. Pass the branch the farmer is looking at, always — `farmer_shop_scope` refuses
+a farmer who deals with two shops and names none
 (`VALIDATION: this farmer deals with more than one shop — name the shop`) rather than guessing and
 landing a message in the wrong conversation. The dealer side is scoped the same way: his thread is
 the branch he is standing in, and the payload now says which one.
@@ -84,8 +172,16 @@ row and the bucket allowlist want the bare type. A record-then-refuse loop costs
 clip he just spoke.
 
 Errors come back as `{ code: "P0001", message: "NOT_AUTHORIZED: …" }`. Treat `NOT_AUTHORIZED` as
-"the credential is gone — ask the shop for a new invitation", and `NOT_FOUND`/`VALIDATION` as
-something to show the farmer.
+"the credential is gone — call `farmer_api_start` to get a fresh one" (`0358`), `NOT_FOUND` as "that
+dealer is not available", and `VALIDATION` as something to show the farmer.
+
+### Known gap: attachments are not yet idempotent
+
+`farmer_api_send_attachment` takes no `p_client_id`, so a retried voice note or photo after a
+network failure is recorded twice. Proposed migration `0373` (review copy at
+`docs/proposals/2026-12-03-farmer-attachment-sent-once.md`) adds the same column and unique index
+to the attachment path. Until it is applied, the farmer app should retry an attachment only after
+re-checking the thread for the `storage_path` it just uploaded.
 
 ## Push on the farmer's phone
 
@@ -107,6 +203,9 @@ something to show the farmer.
 }
 ```
 
+Since `0370`, a credit offer and a visit change also write a thread message and queue their own
+notification, so the farmer app receives those kinds without polling the request row.
+
 `data.route` is `/` for the farmer — open the conversation. `notification_id` is the outbox row,
 so a tap can mark exactly that row read locally.
 
@@ -118,7 +217,9 @@ the id `agrishop` (the shop app uses the same id, so one channel name in the OS 
 One composer, and the channel is a choice at send time:
 
 - **In the app** → `send_farmer_message(farmer_id, body, 'app')`. The message lands in the farmer's
-  thread, the outbox gets a `message` row, and his phone gets a push. This is the default.
+  thread, the outbox gets a `message` row, and his phone gets a push. This is the default. Since
+  `0372` it also accepts `p_client_id` and answers `{ id, duplicate }`, so the dealer's own retry
+  cannot double-send either.
 - **On WhatsApp** → the same call with `'whatsapp'` records what was said *and* opens WhatsApp with
   the text, for a farmer who has not installed the app yet. The thread is still the record.
 
@@ -130,6 +231,29 @@ The rest happens in the conversation, never in a separate module:
 
 So: **the shop never needs the farmer app to send him something.** WhatsApp works today; the app
 adds the read receipt, the offer answer and the push.
+
+## Which environment to test against
+
+| Environment | Dealer project | Farmer live layer | Use |
+| --- | --- | --- | --- |
+| development | local Docker stack | present | the dealer app is built here |
+| **staging** | `bpybjrjenwccowvtrevu` | **present, ledger through `0372`** | **the farmer app's test target** |
+| production | `gkswcfljxlutkfdvvqng` | **missing `0338`, `0339`, `0341`, `0348`, `0354`–`0358`** | not ready for the farmer app |
+
+What staging was measured to do on 2026-12-03, with a real farmer account:
+
+- four test farmers created through `farmer_api_start` (`923001110001`–`923001110004`);
+- `farmer_api_contact_shop` opened a branch with **no code** and answered `is_new_link: true`;
+- `farmer_api_me` returned a non-empty `realtime_topic`;
+- the same `p_client_id` sent twice returned the same `id` with `duplicate: true`, and a new key
+  created a new row;
+- each round trip took roughly 210 ms.
+
+Production is a **gated** step, not a configuration choice: the batch has to be replayed against a
+recaptured production baseline and applied through
+`Apply migrations to production (gated batch)`. A production build of the farmer app pointed at
+production today gets `404` on `farmer_api_contact_shop` and no topic to subscribe to. Point the
+test build at staging and leave the production build alone until that dispatch is authorised.
 
 ## What still has to be switched on (owner/server side)
 
@@ -149,7 +273,8 @@ code that talks to Firebase, and it needs three things this repo must not contai
 2. `PUSH_DISPATCH_SECRET` — any random string; the caller must send it as `x-push-secret`.
 3. A schedule: run the function every minute (`pg_cron` + `pg_net`, or the Supabase dashboard's
    scheduled functions). Until it runs, notifications queue in `push_deliveries` and nothing is
-   lost.
+   lost. Since `0339` an insert into `push_deliveries` also wakes the dispatcher immediately, and
+   the cron stays as the safety net.
 
 Deploy: `supabase functions deploy send-push --no-verify-jwt`, then set the two secrets with
 `supabase secrets set`. Test without Firebase first:
@@ -173,6 +298,10 @@ push addressed to the farmer's phone; an employee's sale stamps `sale` with the 
 queues a push for the owner. Routes are `/admin/messages/<farmerId>`, `/admin/sales/<saleId>`,
 `/admin/notifications`.
 
+Verified against **staging** (2026-12-03): the five bullets under *Which environment to test
+against*. Duplicate-suppression is a database guarantee (unique index), not a client one.
+
 Not verified here: an actual FCM delivery (no Firebase service-account key in this environment, and
 the Android build needs Java), so "FCM accepted the message" is the sender's contract, not an
-observed banner. The sender's dry run needs the edge runtime to exercise.
+observed banner. The sender's dry run needs the edge runtime to exercise. No Android device test of
+the farmer app has been run from this repository; `adb` is not available here.

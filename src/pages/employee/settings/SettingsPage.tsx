@@ -4,6 +4,7 @@ import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import Photo from "@/components/ui/Photo";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ImageCrop from "@/components/ui/ImageCrop";
 import { useAuthStore } from "@/stores/authStore";
@@ -408,7 +409,7 @@ export default function SettingsPage() {
               trailing={
                 <div className="flex items-center gap-2 shrink-0">
                   {useNotificationStore.getState().unread() > 0 && (
-                    <span className="text-10 font-bold px-1.5 py-0.5 rounded-full" style={{ background: "#ef4444", color: "#fff" }}>
+                    <span className="text-10 font-bold px-1.5 py-0.5 rounded-full" style={{ background: "var(--error-solid)", color: "#fff" }}>
                       {useNotificationStore.getState().unread()}
                     </span>
                   )}
@@ -446,20 +447,13 @@ export default function SettingsPage() {
 
       </div>
 
-      {/* Edit Profile Bottom Sheet */}
-      {editingName && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => { setEditingName(false); setNameValue(user?.name ?? ""); }}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div
-            className="relative w-full max-w-md rounded-t-[24px] p-6 pb-8 animate-slide-up"
-            style={{ background: "var(--tone-sheet)", border: "1px solid var(--divider)", borderBottom: "none" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Handle bar */}
-            <div className="flex justify-center mb-4">
-              <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-            </div>
-            <p className="text-base font-bold text-center mb-5" style={{ color: "var(--text-primary)" }}>{t("common.edit")}</p>
+      {/* Edit Profile — the shared sheet, with the same title, close and footer as every form. */}
+      <Sheet
+        open={editingName}
+        title={t("common.edit")}
+        onClose={() => { setEditingName(false); setNameValue(user?.name ?? ""); }}
+      >
+          <div className="px-6 pb-8 flex flex-col">
             {/* Photo in popup */}
             <div className="flex flex-col items-center mb-5">
               <div className="relative">
@@ -501,8 +495,7 @@ export default function SettingsPage() {
               >{savingName ? t("common.saving") : t("common.save")}</button>
             </div>
           </div>
-        </div>
-      )}
+      </Sheet>
 
       {/* One destructive row, alone, at the foot — the reference's shape. */}
       <div className="px-4 pt-3.5 pb-6 animate-fade-in-up delay-225">

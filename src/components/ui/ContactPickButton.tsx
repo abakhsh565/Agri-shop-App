@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { ContactRound } from "lucide-react";
 import {
-  canPickContact,
+  canListContacts,
   pickContact,
+  requestContactAccess,
   ContactPickError,
   type PickedContact,
 } from "@/lib/contacts";
+import ContactPickerScreen from "@/components/ui/ContactPickerScreen";
 import { useT } from "@/lib/i18n";
 import { useUIStore } from "@/stores/uiStore";
 
@@ -22,11 +25,16 @@ import { useUIStore } from "@/stores/uiStore";
  */
 export default function ContactPickButton({
   onPick,
+  onPickMany,
+  multiple = false,
   testId,
   variant = "pill",
   disabled = false,
 }: {
   onPick: (contact: PickedContact) => void;
+  /** A field that stores several numbers receives all chosen rows at once. */
+  onPickMany?: (contacts: PickedContact[]) => void;
+  multiple?: boolean;
   testId?: string;
   /** `pill` is the labelled control beside a field label; `icon` is the round one beside an input. */
   variant?: "pill" | "icon";
@@ -34,9 +42,24 @@ export default function ContactPickButton({
 }) {
   const t = useT();
   const addToast = useUIStore((s) => s.addToast);
-  if (!canPickContact()) return null;
+  const [screenOpen, setScreenOpen] = useState(false);
 
   async function choose() {
+    // The installed app can list the address book, so it gets the full screen. The browser's
+    // Contact Picker API only opens the system chooser; use that path rather than pretending a
+    // list can be read from it.
+    if (canListContacts()) {
+      // ASK FIRST, THEN OPEN (owner, 2026-12-05). The full screen used to open and only then ask,
+      // so the OS dialog appeared over a list that had already painted its empty state. Asking on
+      // the tap makes the permission the first thing the reader sees, and the screen only opens
+      // once the answer is known.
+      const access = await requestContactAccess();
+      if (access === "blocked" || access === "denied") {
+        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
+      }
+      setScreenOpen(true);
+      return;
+    }
     try {
       const contact = await pickContact();
       if (contact) onPick(contact);
@@ -45,15 +68,30 @@ export default function ContactPickButton({
       if (code === "blocked") {
         addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
       } else if (code === "unsupported") {
-        addToast(t("contacts.notSupported"), "error");
+        // No address book on this shell: still open the screen, which explains that and lets the
+        // person enter the number without leaving the form.
+        setScreenOpen(true);
       } else {
         addToast(t("contacts.failed"), "error");
       }
     }
   }
 
+  const screen = (
+    <ContactPickerScreen
+      open={screenOpen}
+      multiple={multiple}
+      onClose={() => setScreenOpen(false)}
+      onPick={(contacts) => {
+        if (multiple && onPickMany) onPickMany(contacts);
+        else if (contacts[0]) onPick(contacts[0]);
+      }}
+    />
+  );
+
   if (variant === "icon") {
     return (
+      <>
       <button
         type="button"
         onClick={() => void choose()}
@@ -70,10 +108,13 @@ export default function ContactPickButton({
       >
         <ContactRound size={17} />
       </button>
+      {screen}
+      </>
     );
   }
 
   return (
+    <>
     <button
       type="button"
       onClick={() => void choose()}
@@ -86,7 +127,9 @@ export default function ContactPickButton({
         border: "1px solid var(--divider)",
       }}
     >
-      <ContactRound size={12} /> {t("contacts.pick")}
+      <ContactRound size={12} /> {t("contact.pick")}
     </button>
+    {screen}
+    </>
   );
 }

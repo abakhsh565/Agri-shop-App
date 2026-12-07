@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { BadgeCheck, Camera, Copy, Loader2, X } from "lucide-react";
+import { BadgeCheck, Camera, Copy, Loader2, Pencil, X } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ImageCrop from "@/components/ui/ImageCrop";
@@ -8,7 +8,6 @@ import { SkeletonList } from "@/components/ui/Skeleton";
 import BusinessProfileSheet, { type BusinessField } from "@/components/shop/BusinessProfileSheet";
 import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
-import { useEmployeesStore } from "@/stores/employeesStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
@@ -68,9 +67,6 @@ export default function BusinessProfilePage() {
   const user = useAuthStore((s) => s.user);
 
   const activeShopId = useShopStore((s) => s.activeShopId);
-  const branches = useShopStore((s) => s.branches);
-  const employees = useEmployeesStore((s) => s.employees);
-  const loadEmployees = useEmployeesStore((s) => s.load);
 
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
@@ -139,13 +135,6 @@ export default function BusinessProfilePage() {
   }, []);
 
   useEffect(() => { void read(); }, [read, activeShopId]);
-
-  // The organisation's size is a fact about the company, so it is read here from the same lists the
-  // rest of the app uses rather than counted by a second query that could disagree with them.
-  useEffect(() => {
-    if (employees.length === 0) void loadEmployees();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for a page that was opened directly
-  }, []);
 
   const shop = profile?.shop ?? null;
 
@@ -348,11 +337,6 @@ export default function BusinessProfilePage() {
     },
   ];
 
-  const organizationFields = {
-    branches: branches.length,
-    people: employees.filter((person) => person.isActive !== false).length,
-  };
-
   const globalFields: DetailField[] = [
     {
       key: "currency",
@@ -446,9 +430,20 @@ export default function BusinessProfilePage() {
             </button>
 
             <div className="min-w-0 flex-1">
-              <h1 className="text-16 font-semibold break-words leading-snug" data-testid="business-name">
-                {shop?.name ?? t("business.noName")}
-              </h1>
+              {/* The name is the heading, so it is not repeated as a field below. Tapping it is
+                  the one way to change it from here. */}
+              <button
+                type="button"
+                onClick={() => setEditing("name")}
+                className="flex items-center gap-1.5 max-w-full text-start ds-pressable"
+                aria-label={t("business.name")}
+                data-testid="business-name-edit"
+              >
+                <h1 className="text-16 font-semibold break-words leading-snug" data-testid="business-name">
+                  {shop?.name ?? t("business.noName")}
+                </h1>
+                <Pencil size={12} className="shrink-0" style={{ color: "var(--text-tertiary)" }} aria-hidden />
+              </button>
               <p className="flex items-center gap-1.5 mt-0.5 min-w-0">
                 {/* A phone number is left-to-right wherever the reader is: in Urdu the bare
                     string "+92 300 1234567" is reordered by the bidi algorithm and reads
@@ -492,13 +487,6 @@ export default function BusinessProfilePage() {
                   label={t("business.established")}
                   value={shop?.created_at ? new Date(shop.created_at).getFullYear().toString() : null}
                   testId="business-field-established"
-                />
-                <DetailLine
-                  label={t("business.name")}
-                  value={shop?.name}
-                  testId="business-field-name"
-                  onChange={() => setEditing("name")}
-                  changeLabel={changeCta(Boolean(shop?.name))}
                 />
                 <DetailLine
                   label={t("business.whatsapp")}
@@ -658,40 +646,6 @@ export default function BusinessProfilePage() {
                   onChange={() => setEditingGroup("global")}
                   changeLabel={changeCta(Boolean(shop?.financial_year_start))}
                 />
-              </div>
-            </div>
-          </section>
-
-          {/* ── How big the company is ─────────────────────────────────────────── */}
-          {/* Two counts and nothing else: what the business owns, not how it is trading. Sales,
-              profit and stock live in the reports, and a company screen that repeated them would
-              be a second, staler dashboard (owner, 2026-11-27). Each count opens its own list. */}
-          <section style={{ borderTop: "1px solid var(--divider)" }} data-testid="business-organization">
-            <div className="px-5 py-5">
-              <h2 className="ds-section-label">{t("business.organization")}</h2>
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => navigate(`${base}/settings/hub/branches`)}
-                  className="text-start ds-pressable"
-                  data-testid="business-count-branches"
-                >
-                  <p className="text-22 font-bold leading-none">{organizationFields.branches}</p>
-                  <p className="mt-1.5 text-11" style={{ color: "var(--text-secondary)" }}>
-                    {t("business.branchesCount")}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(`${base}/employees`)}
-                  className="text-start ds-pressable"
-                  data-testid="business-count-people"
-                >
-                  <p className="text-22 font-bold leading-none">{organizationFields.people}</p>
-                  <p className="mt-1.5 text-11" style={{ color: "var(--text-secondary)" }}>
-                    {t("business.peopleCount")}
-                  </p>
-                </button>
               </div>
             </div>
           </section>

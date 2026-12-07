@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { MessageCircle, MoreVertical, Pencil, Plus, Printer, ReceiptText, Settings, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
+import SheetActionGroups from "@/components/ui/SheetActionGroups";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import Button from "@/components/ui/Button";
@@ -267,59 +268,78 @@ export default function InvoiceListPage() {
       )}
 
       {/* Everything an invoice can do, in one sheet — the row keeps only its two fastest actions. */}
+      {/* One action sheet for the whole app: grouped rounded cards, no heading (owner,
+          2026-12-05). The bill's number and customer were a heading restating the row behind it. */}
       <Sheet
         open={menuInvoice !== null}
         title={menuInvoice ? `${menuInvoice.invoice_number} · ${menuInvoice.customer_name}` : ""}
         onClose={() => setMenuInvoice(null)}
         closeButton={false}
+        hideTitle
+        flush
       >
         {menuInvoice && (
-          <div className="px-4 pt-1">
-            <ListRow
-              icon={ReceiptText}
-              title={t("invoice.openInvoice")}
-              testId="invoice-action-open"
-              onClick={() => {
-                const id = menuInvoice.id;
-                setMenuInvoice(null);
-                navigate(`${base}/invoices/${id}`);
-              }}
-            />
-            <ListRow
-              icon={Share}
-              title={t("invoice.share")}
-              testId="invoice-action-share"
-              onClick={() => void share(menuInvoice)}
-            />
-            <ListRow
-              icon={Printer}
-              title={t("invoice.preview")}
-              testId="invoice-action-preview"
-              onClick={() => {
-                const id = menuInvoice.id;
-                setMenuInvoice(null);
-                navigate(`${base}/invoices/${id}/print`);
-              }}
-            />
-            <ListRow
-              icon={Pencil}
-              title={t("invoice.edit")}
-              testId="invoice-action-edit"
-              onClick={() => {
-                const id = menuInvoice.id;
-                setMenuInvoice(null);
-                navigate(`${base}/invoices/${id}/edit`);
-              }}
-            />
-            {menuInvoice.status !== "paid" && menuInvoice.customer_phone && (
-              <ListRow
-                icon={MessageCircle}
-                title={t("invoice.sendReminder")}
-                testId="invoice-action-remind"
-                onClick={() => sendReminder(menuInvoice)}
-              />
-            )}
-          </div>
+          <SheetActionGroups
+            groups={[
+              {
+                id: "invoice",
+                title: "",
+                actions: [
+                  {
+                    id: "open",
+                    icon: ReceiptText,
+                    title: t("invoice.openInvoice"),
+                    onClick: () => {
+                      const id = menuInvoice.id;
+                      setMenuInvoice(null);
+                      navigate(`${base}/invoices/${id}`);
+                    },
+                  },
+                  {
+                    id: "share",
+                    icon: Share,
+                    title: t("invoice.share"),
+                    onClick: () => void share(menuInvoice),
+                  },
+                  {
+                    id: "preview",
+                    icon: Printer,
+                    title: t("invoice.preview"),
+                    onClick: () => {
+                      const id = menuInvoice.id;
+                      setMenuInvoice(null);
+                      navigate(`${base}/invoices/${id}/print`);
+                    },
+                  },
+                  {
+                    id: "edit",
+                    icon: Pencil,
+                    title: t("invoice.edit"),
+                    onClick: () => {
+                      const id = menuInvoice.id;
+                      setMenuInvoice(null);
+                      navigate(`${base}/invoices/${id}/edit`);
+                    },
+                  },
+                ],
+              },
+              {
+                id: "remind",
+                title: "",
+                actions:
+                  menuInvoice.status !== "paid" && menuInvoice.customer_phone
+                    ? [
+                        {
+                          id: "remind",
+                          icon: MessageCircle,
+                          title: t("invoice.sendReminder"),
+                          onClick: () => sendReminder(menuInvoice),
+                        },
+                      ]
+                    : [],
+              },
+            ]}
+          />
         )}
       </Sheet>
     </div>

@@ -1,6 +1,6 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { supabase } from "@/lib/supabase";
+import { openLiveChannel, type LiveChannelHandle } from "@/lib/liveSync";
 import { prepareChatImage, uploadChatMedia, type ChatMediaMeta } from "@/lib/chatMedia";
 
 /**
@@ -9,7 +9,7 @@ import { prepareChatImage, uploadChatMedia, type ChatMediaMeta } from "@/lib/cha
  * shop is the only subscriber the channel's policy admits. One channel per open screen: a second
  * subscriber replaces the first rather than stacking listeners.
  */
-let shopChannel: RealtimeChannel | null = null;
+let shopChannel: { shopId: string; handle: LiveChannelHandle } | null = null;
 
 /**
  * Farmer conversations: the store behind the Messages tab.
@@ -45,20 +45,49 @@ export interface FarmerMessage {
   created_at: string;
 }
 
+export interface FarmerRequestLine {
+  name?: string;
+  qty?: number;
+  unit?: string;
+  price?: number;
+  /** Present when the farmer app sends the catalogue id; the precise match on a product page. */
+  product_id?: string;
+}
+
 export interface CreditRequest {
   id: string;
   status: "submitted" | "offer_sent" | "accepted" | "declined" | "cancelled";
   requested_amount: number | null;
   requested_note: string | null;
   /** The products the farmer picked in the app; one or more, same shape as offer_lines. */
-  request_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
-  offer_lines: Array<{ name?: string; qty?: number; unit?: string; price?: number }> | null;
+  request_lines: FarmerRequestLine[] | null;
+  /** How he said he will pay. Null on a request made before 0373. */
+  payment_type: "full" | "credit" | null;
+  /** What he pays at the counter now; the rest is the credit part. */
+  pay_now: number | null;
+  /** The delivery he picked in the app (e.g. Standard). */
+  delivery_option: string | null;
+  offer_lines: FarmerRequestLine[] | null;
   offer_total: number | null;
   offer_due_on: string | null;
   offer_note: string | null;
   revision: number;
   created_at: string;
   decided_at: string | null;
+}
+
+/**
+ * One open Farmer App order for a product, with the farmer already resolved by the server.
+ *
+ * The product page shows these before the owner answers: the request carries a total and may
+ * contain other products, so the same order can appear on more than one product page. The
+ * answer is still the conversation's one-tap decision, never a second approval path.
+ */
+export interface ProductFarmerRequest extends CreditRequest {
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  farmer_village: string | null;
 }
 
 export interface VisitRequest {
@@ -157,6 +186,8 @@ interface FarmerMessagesState {
   loadThreads: (search?: string) => Promise<void>;
   /** `markRead: false` opens the record without consuming the conversation's unread count. */
   loadThread: (farmerId: string, options?: { markRead?: boolean }) => Promise<void>;
+  /** Open Farmer App orders that name one product, for the product's own detail screen. */
+  loadProductRequests: (productId: string) => Promise<ProductFarmerRequest[]>;
   loadActions: () => Promise<void>;
   loadMyVisits: () => Promise<void>;
   registerFarmer: (input: { phone: string; name: string; village?: string }) => Promise<string>;
@@ -165,6 +196,17 @@ interface FarmerMessagesState {
   /** The shop's printed farmer code, made on first look and stable afterwards. */
   shopJoinCode: () => Promise<{ code: string; shop_name: string }>;
   send: (farmerId: string, body: string, via: "app" | "whatsapp") => Promise<{ delivered_to_app: boolean }>;
+  /** Close one conversation and remove the person from the Messages list. Customer rows stay. */
+  deleteChat: (farmerId: string) => Promise<void>;
+  removeMessage: (farmerId: string, messageId: string) => Promise<void>;
+  /** Correct a request only while the shop has not answered it yet (enforced by the RPC). */
+  updateRequest: (
+    kind: "credit" | "visit",
+    id: string,
+    input: { amount?: number | null; note?: string | null; purpose?: string | null },
+  ) => Promise<void>;
+  /** Withdraw a request only while it is still untouched (enforced by the RPC). */
+  deleteRequest: (kind: "credit" | "visit", id: string) => Promise<void>;
   /** Record a voice note: upload the bytes, then let the server write the message. */
   sendVoice: (farmerId: string, blob: Blob, mimeType: string, durationMs: number) => Promise<void>;
   /** Send a photo, with an optional caption. */
@@ -172,14 +214,14 @@ interface FarmerMessagesState {
   /** The conversation's files, keyed by message id. Called with the thread. */
   loadMedia: (farmerId: string) => Promise<void>;
   markRead: (farmerId: string) => Promise<void>;
-  reviseOffer: (input: {
-    requestId: string;
-    lines: Array<{ name: string; qty: number; unit: string; price: number }>;
-    total: number;
-    dueOn?: string | null;
-    note?: string | null;
-  }) => Promise<void>;
-  closeRequest: (requestId: string) => Promise<void>;
+  /**
+   * The shop's answer, in one tap: accept or reject the order the farmer sent.
+   *
+   * There is no offer to compose any more — the farmer already stated the products, the payment
+   * and the delivery, so the dealer's decision is one word. The server writes the answer into the
+   * conversation, which is what tells the farmer and rings his phone (0329/0373).
+   */
+  decideRequest: (requestId: string, accept: boolean) => Promise<void>;
   scheduleVisit: (input: {
     visitId: string;
     employeeId: string;
@@ -195,12 +237,49 @@ interface FarmerMessagesState {
    */
   subscribeShop: (
     shopId: string,
-    onChange: (event: "message" | "request" | "visit") => void,
+    onChange: (event: "message" | "request" | "visit" | "resync") => void,
   ) => Promise<() => Promise<void>>;
 }
 
 function fail(error: { message: string } | null): never {
   throw new Error(error?.message ?? "UNKNOWN");
+}
+
+/**
+ * The idempotency key for one composed message, held briefly so a retry is the same send.
+ *
+ * A new tap on send after the minute is a new message on purpose: the shop can legitimately say
+ * "ok" twice, and a key that never expired would swallow the second one.
+ */
+const recentSends = new Map<string, { id: string; at: number }>();
+const SEND_KEY_TTL_MS = 60_000;
+
+function newClientId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  // A WebView old enough to lack randomUUID still needs a unique-enough key, not cryptography.
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function clientKeyFor(farmerId: string, body: string, via: string): string {
+  const key = `${farmerId}|${via}|${body}`;
+  const now = Date.now();
+  for (const [k, v] of recentSends) if (now - v.at > SEND_KEY_TTL_MS) recentSends.delete(k);
+  const kept = recentSends.get(key);
+  if (kept) {
+    kept.at = now;
+    return kept.id;
+  }
+  const id = newClientId();
+  recentSends.set(key, { id, at: now });
+  return id;
 }
 
 export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => ({
@@ -213,6 +292,14 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
   myVisits: [],
   media: {},
   myVisitsLoading: false,
+
+  async loadProductRequests(productId) {
+    const { data, error } = await supabase.rpc("get_product_farmer_requests", {
+      p_product_id: productId,
+    });
+    if (error) fail(error);
+    return (data ?? []) as ProductFarmerRequest[];
+  },
 
   async loadThreads(search) {
     set({ threadsLoading: true });
@@ -286,13 +373,68 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
   },
 
   async send(farmerId, body, via) {
-    const { data, error } = await supabase.rpc("send_farmer_message", {
-      p_farmer_id: farmerId,
-      p_body: body,
-      p_via: via,
+    /*
+     * ONE KEY PER MESSAGE, REUSED ON A RETRY.
+     *
+     * A drop mid-send is indistinguishable from a drop mid-answer: the row may be on the server
+     * and the reply lost on the way back. Retrying with a fresh key would then write the message
+     * twice and ring the farmer's phone twice — so the key is generated once per composed text and
+     * kept for a minute. A second tap on "send" for the same sentence is the same message; a
+     * genuinely new "ok" a minute later is a new one.
+     */
+    const key = clientKeyFor(farmerId, body, via);
+    let lastError: { message: string } | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await supabase.rpc("send_farmer_message", {
+        p_farmer_id: farmerId,
+        p_body: body,
+        p_via: via,
+        p_client_id: key,
+      });
+      if (!error) return data as { delivered_to_app: boolean };
+      lastError = error;
+      // A refusal is an answer, not a network failure: retrying it only delays the message to the
+      // owner that the number is not on the app.
+      if (/^(VALIDATION|NOT_FOUND|NOT_AUTHORIZED|FORBIDDEN)/.test(error.message)) fail(error);
+      if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 500 * 2 ** attempt));
+    }
+    fail(lastError);
+  },
+
+  async deleteChat(farmerId) {
+    const { error } = await supabase.rpc("delete_farmer_chat", { p_farmer_id: farmerId });
+    if (error) fail(error);
+    set({
+      threads: get().threads.filter((row) => row.farmer_id !== farmerId),
+      thread: get().thread?.farmer.id === farmerId ? null : get().thread,
+    });
+  },
+
+  async removeMessage(farmerId, messageId) {
+    const { error } = await supabase.rpc("delete_farmer_message", { p_message_id: messageId });
+    if (error) fail(error);
+    // The transcript is the server's answer, not a local splice: reload it so a delete the server
+    // refused cannot look like a delete on this phone.
+    await get().loadThread(farmerId, { markRead: false });
+  },
+
+  async updateRequest(kind, id, input) {
+    const { error } = await supabase.rpc("update_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+      p_amount: input.amount ?? null,
+      p_note: input.note ?? null,
+      p_purpose: input.purpose ?? null,
     });
     if (error) fail(error);
-    return data as { delivered_to_app: boolean };
+  },
+
+  async deleteRequest(kind, id) {
+    const { error } = await supabase.rpc("delete_pending_farmer_request", {
+      p_kind: kind,
+      p_id: id,
+    });
+    if (error) fail(error);
   },
 
   async sendVoice(farmerId, blob, mimeType, durationMs) {
@@ -360,21 +502,11 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
     await supabase.rpc("mark_farmer_thread_read", { p_farmer_id: farmerId });
   },
 
-  async reviseOffer(input) {
-    const { error } = await supabase.rpc("revise_farmer_credit_request", {
-      p_request_id: input.requestId,
-      p_lines: input.lines,
-      p_total: input.total,
-      p_due_on: input.dueOn ?? null,
-      p_note: input.note ?? null,
-    });
-    if (error) fail(error);
-  },
-
-  async closeRequest(requestId) {
-    const { error } = await supabase.rpc("close_farmer_credit_request", {
+  async decideRequest(requestId, accept) {
+    const { error } = await supabase.rpc("decide_farmer_credit_request", {
       p_request_id: requestId,
-      p_reason: null,
+      p_accept: accept,
+      p_note: null,
     });
     if (error) fail(error);
   },
@@ -409,33 +541,28 @@ export const useFarmerMessagesStore = create<FarmerMessagesState>((set, get) => 
     if (shopChannel) {
       const previous = shopChannel;
       shopChannel = null;
-      await supabase.removeChannel(previous);
+      await previous.handle.close();
     }
     if (!shopId) return async () => undefined;
 
-    const channel = supabase.channel(`shop:${shopId}`, {
+    /*
+     * The socket is now expected to die — backgrounded, out of signal, or with an expired token —
+     * and to come back on its own. Every reconnect reads the conversation once ("resync"), so the
+     * gap is filled from the server rather than left to the poll. The poll stays: two paths that
+     * agree are what makes "a message is never lost" a property instead of a hope.
+     */
+    const handle = openLiveChannel({
+      createClient: () => supabase,
+      topic: `shop:${shopId}`,
       config: { private: true, broadcast: { self: false } },
+      events: ["message", "request", "visit"],
+      onEvent: (event) => onChange(event as "message" | "request" | "visit" | "resync"),
     });
-    channel.on("broadcast", { event: "message" }, () => onChange("message"));
-    channel.on("broadcast", { event: "request" }, () => onChange("request"));
-    channel.on("broadcast", { event: "visit" }, () => onChange("visit"));
-    shopChannel = channel;
-
-    await new Promise<void>((resolve) => {
-      let settled = false;
-      channel.subscribe((status) => {
-        if (settled) return;
-        // `CHANNEL_ERROR` is a real answer too: the screen keeps its poll instead of hanging.
-        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          settled = true;
-          resolve();
-        }
-      });
-    });
+    shopChannel = { shopId, handle };
 
     return async () => {
-      if (shopChannel === channel) shopChannel = null;
-      await supabase.removeChannel(channel);
+      if (shopChannel?.handle === handle) shopChannel = null;
+      await handle.close();
     };
   },
 }));

@@ -109,6 +109,14 @@ describe("notification scope", () => {
       expect(visibleToCurrentUser(row({ kind: "app_update", actor_id: "me" }))).toBe(false);
     });
 
+    it("never hears a message addressed to a customer", () => {
+      // `audience = 'customer'` is the database's statement that this row is a delivery, not
+      // shop news (0368). Showing it put a customer's English sale copy in the owner's feed
+      // and left one paragraph untranslated when the language changed.
+      expect(visibleToCurrentUser(row({ kind: "sale", audience: "customer" }))).toBe(false);
+      expect(visibleToCurrentUser(row({ kind: "sale", audience: "staff" }))).toBe(true);
+    });
+
     it("is judged by the role held in the row's OWN branch", () => {
       // An account that owns one branch and merely works in another must not be handed the
       // owner's view of the branch where it is an employee.

@@ -1,6 +1,8 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { useSwipeNavigation, type SwipeDirection } from "@/hooks/useSwipeNavigation";
+import { registerSwipeStepper, type SwipeStepper } from "@/lib/swipeTabs";
 
 /**
  * The app's one period tab: three presets in a sunken pill, and the range filter beside it.
@@ -73,6 +75,25 @@ export default function PeriodTabs<K extends string>({
   const stripRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
 
+  /** The same swipe rule as every tab: towards the inline end is the next choice. */
+  const step = useCallback<SwipeStepper>(
+    (direction: SwipeDirection) => {
+      const index = options.findIndex((option) => option.key === value);
+      if (index < 0) return false;
+      const next = options[index + (direction === "next" ? 1 : -1)];
+      if (!next) return false;
+      onChange(next.key);
+      return true;
+    },
+    [options, value, onChange],
+  );
+
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => registerSwipeStepper((direction) => stepRef.current(direction), stripRef.current), []);
+
+  const swipe = useSwipeNavigation({ onSwipe: (direction) => void step(direction) });
+
   useLayoutEffect(() => {
     if (underline) return;
     const strip = stripRef.current;
@@ -101,6 +122,7 @@ export default function PeriodTabs<K extends string>({
         style={underline ? { borderColor: "var(--hairline)" } : { background: "var(--tone-sunken)" }}
         role="group"
         aria-label={label}
+        {...swipe}
       >
         {!underline && thumb && (
           <span

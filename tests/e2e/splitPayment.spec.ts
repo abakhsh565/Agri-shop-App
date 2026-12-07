@@ -132,7 +132,10 @@ test.describe('Split Payment Recording', () => {
     await amountInputs.nth(1).fill('3000');
 
     // ─── Step 5: Verify total ────────────────────────────────────────
-    await expect(page.locator('text=8,000').first()).toBeVisible();
+    // On-screen money is `formatCurrency`, which abbreviates from 1,000 up: 5000 + 3000 renders
+    // "Rs. 8K" (the split total row also states the branch's outstanding, "Rs. 20K"). The exact
+    // figures are asserted from the database below, which is the judge for amounts.
+    await expect(page.locator('text=Rs. 8K').first()).toBeVisible();
 
     // ─── Step 6: Submit ──────────────────────────────────────────────
     const confirmBtn = page.locator('button').filter({ hasText: /Confirm/ });

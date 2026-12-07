@@ -78,6 +78,59 @@ type Entry =
   | { kind: "finance"; draft: AssistantFinanceDraft }
   | { kind: "error"; text: string };
 
+/**
+ * The conversation belongs to the app session.
+ *
+ * Closing the assistant screen is not closing the app: the person moves to Sales, comes back, and
+ * the questions they already asked are still there. `sessionStorage` is exactly that lifetime — it
+ * survives navigation and a view reload inside the same WebView, and the browser drops it when the
+ * app is fully closed. It is per account (the key carries the user id), so a second person signing
+ * in on the same phone never inherits the first person's conversation.
+ *
+ * Photos are left out of the stored copy. A base64 image would spend the whole storage quota and
+ * fail the write for every later message; the words are what the person is reading again.
+ */
+const CHAT_KEY_PREFIX = "agrishop.assistant.session.";
+
+function chatStorageKey(userId?: string): string {
+  return `${CHAT_KEY_PREFIX}${userId ?? "signed-out"}`;
+}
+
+function readStoredChat(userId?: string): { entries: Entry[]; history: AssistantTurn[] } {
+  try {
+    const raw = window.sessionStorage.getItem(chatStorageKey(userId));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return {
+      entries: Array.isArray(parsed?.entries) ? (parsed.entries as Entry[]) : [],
+      history: Array.isArray(parsed?.history) ? (parsed.history as AssistantTurn[]) : [],
+    };
+  } catch {
+    return { entries: [], history: [] };
+  }
+}
+
+function writeStoredChat(userId: string | undefined, entries: Entry[], history: AssistantTurn[]) {
+  try {
+    const slim = entries.map((entry) =>
+      entry.kind === "user" && entry.photo ? { kind: "user" as const, text: entry.text } : entry,
+    );
+    window.sessionStorage.setItem(
+      chatStorageKey(userId),
+      JSON.stringify({ entries: slim, history }),
+    );
+  } catch {
+    // Storage can be full or disabled. Losing the restore is better than breaking the chat.
+  }
+}
+
+function clearStoredChat(userId?: string) {
+  try {
+    window.sessionStorage.removeItem(chatStorageKey(userId));
+  } catch {
+    /* nothing to do */
+  }
+}
+
 const MAX_ASSISTANT_PHOTO_BYTES = HARD_MAX_IMAGE_BYTES;
 const SPEECH_LANG_EN = "en-US";
 const SPEECH_LANG_UR = "ur-PK";
@@ -106,13 +159,20 @@ function AssistantOrb({ compact = false }: { compact?: boolean }) {
     <span
       className={`ds-assistant-orb${compact ? " ds-assistant-orb--compact" : ""}`}
       aria-hidden="true"
+      // The mark beside every reply is a 40px disc with a dark grey plate (owner, 2026-12-05):
+      // at 30px with no background it read as a loose glyph instead of the assistant's avatar.
+      style={
+        compact
+          ? { width: 40, height: 40, borderRadius: "9999px", background: "var(--dark-plate)", display: "grid", placeItems: "center", flex: "0 0 auto" }
+          : undefined
+      }
     >
       {/* The shop's own mark, not a second invented identity: the same chrome-mesh glyph the
           launcher wears, at the top of a conversation and beside every reply. */}
       <BrandLogo
         variant="mark"
         tone="mesh"
-        size={compact ? 30 : 80}
+        size={compact ? 32 : 80}
         animated={!compact}
         className={compact ? "ds-assistant-orb-mark" : "ds-assistant-orb-mark ds-assistant-orb-mark--lg"}
       />
@@ -184,8 +244,12 @@ export default function AssistantPage() {
     language === "ur" ? translations.en["assistant.placeholder"] : t("assistant.placeholder");
   const canRecordMoney = user?.membershipRole === "owner";
 
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [history, setHistory] = useState<AssistantTurn[]>([]);
+  const initialChat = useRef<{ entries: Entry[]; history: AssistantTurn[] } | null>(null);
+  if (initialChat.current === null) initialChat.current = readStoredChat(user?.id);
+  const bootChat = initialChat.current;
+  const [entries, setEntries] = useState<Entry[]>(bootChat.entries);
+  const [history, setHistory] = useState<AssistantTurn[]>(bootChat.history);
+  const [chatFor, setChatFor] = useState(chatStorageKey(user?.id));
   const [draft, setDraft] = useState("");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -464,9 +528,27 @@ export default function AssistantPage() {
     setListening(true);
   }
 
+  // A different account on this phone starts with its own conversation, never the previous one.
+  useEffect(() => {
+    const key = chatStorageKey(user?.id);
+    if (key === chatFor) return;
+    const next = readStoredChat(user?.id);
+    setEntries(next.entries);
+    setHistory(next.history);
+    setChatFor(key);
+  }, [user?.id, chatFor]);
+
+  // Persist on every change. The guard makes sure the first render after an account switch
+  // cannot write the previous account's conversation under the new key.
+  useEffect(() => {
+    if (chatFor !== chatStorageKey(user?.id)) return;
+    writeStoredChat(user?.id, entries, history);
+  }, [entries, history, chatFor, user?.id]);
+
   function newChat() {
     stopMic();
     stopVoice();
+    clearStoredChat(user?.id);
     setEntries([]);
     setHistory([]);
     setDraft("");
@@ -983,18 +1065,18 @@ export default function AssistantPage() {
             style={{ background: "var(--surface-2)" }}
             data-testid="assistant-composer"
           >
+            {/* Attach leads and the microphone is the trailing control (owner, 2026-12-05):
+                the thumb lands on the mic beside Send, which is the pair a chat is used with. */}
             <button
               type="button"
-              onClick={() => (listening ? stopMic() : startListening())}
-              aria-label={listening ? t("assistant.listening") : t("assistant.speak")}
-              aria-pressed={listening}
-              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full"
-              style={{
-                background: listening ? "var(--brand-light)" : "transparent",
-                color: listening ? "var(--brand-dark)" : "var(--text-secondary)",
-              }}
+              onClick={() => setAttachOpen(true)}
+              disabled={preparingPhoto || busy}
+              aria-label={t("assistant.attachPhoto")}
+              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+              style={{ color: "var(--text-secondary)" }}
+              data-testid="assistant-attach"
             >
-              {listening ? <Square size={16} fill="currentColor" /> : <Mic size={19} strokeWidth={1.5} />}
+              <Paperclip size={18} strokeWidth={1.5} />
             </button>
 
             <textarea
@@ -1019,14 +1101,16 @@ export default function AssistantPage() {
 
             <button
               type="button"
-              onClick={() => setAttachOpen(true)}
-              disabled={preparingPhoto || busy}
-              aria-label={t("assistant.attachPhoto")}
-              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-              style={{ color: "var(--text-secondary)" }}
-              data-testid="assistant-attach"
+              onClick={() => (listening ? stopMic() : startListening())}
+              aria-label={listening ? t("assistant.listening") : t("assistant.speak")}
+              aria-pressed={listening}
+              className="ds-pressable flex size-10 shrink-0 items-center justify-center rounded-full"
+              style={{
+                background: listening ? "var(--brand-light)" : "transparent",
+                color: listening ? "var(--brand-dark)" : "var(--text-secondary)",
+              }}
             >
-              <Paperclip size={18} strokeWidth={1.5} />
+              {listening ? <Square size={16} fill="currentColor" /> : <Mic size={19} strokeWidth={1.5} />}
             </button>
           </div>
 

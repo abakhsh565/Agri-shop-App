@@ -124,7 +124,7 @@ export default function PINSetPage() {
               : t("auth.pinReenterHint")}
           </p>
           {error && (
-            <p className="text-sm text-[#ef4444]">
+            <p className="text-sm text-[var(--error)]">
               {saveError ? t("copy.storageError") : t("auth.pinMismatch")}
             </p>
           )}

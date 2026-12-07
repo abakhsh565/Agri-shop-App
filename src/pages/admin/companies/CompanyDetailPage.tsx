@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom"
 import StatusBar from "@/components/ui/StatusBar";
 import Photo from "@/components/ui/Photo";
 import NavHeader from "@/components/ui/NavHeader";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ImageUpload from "@/components/ui/ImageUpload";
@@ -11,6 +12,7 @@ import PaymentReminderSheet from "@/components/ui/PaymentReminderSheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import LogoTile from "@/components/ui/LogoTile";
 import { useCompaniesStore } from "@/stores/companiesStore";
 import { useProductsStore } from "@/stores/productsStore";
@@ -43,7 +45,6 @@ import {
   Plus,
   Pencil,
   Archive,
-  X,
   MoreVertical,
   Printer,
   Share,
@@ -125,7 +126,6 @@ export default function CompanyDetailPage() {
   const [tab, setTab] = useState<Tab>("bills");
   const [showEdit, setShowEdit] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [edit, setEdit] = useState({ name: "", contactPerson: "", phone: "", address: "" });
   const [editLogo, setEditLogo] = useState<string | null>(null);
@@ -364,56 +364,45 @@ export default function CompanyDetailPage() {
         title={t("supplierDetail.title")}
         backTo={returnTo}
         right={
-          <div className="relative">
-            <button
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label={t("common.more")}
-              data-testid="supplier-actions"
-              className="flex items-center justify-center size-9 rounded-full active:opacity-60 transition-opacity"
-              style={{ color: "var(--text-primary)" }}
-            >
-              <MoreVertical size={18} />
-            </button>
-            {menuOpen && (
-              <>
-                {/* Tap anywhere else to dismiss */}
-                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                <div
-                  className="absolute z-50 mt-1 min-w-[190px] rounded-[var(--radius-card)] overflow-hidden shadow-lg"
-                  style={{ background: "var(--surface)", border: "1px solid var(--divider)", [isUrdu ? "left" : "right"]: 0 }}
-                >
-                  <MenuItem
-                    icon={Plus}
-                    label={t("company.addProduct")}
-                    onClick={() => { setMenuOpen(false); navigate(`${base}/inventory/new?companyId=${supplier.id}`); }}
-                  />
-                  <MenuItem
-                    icon={Pencil}
-                    label={t("common.edit")}
-                    onClick={() => { setMenuOpen(false); openEdit(); }}
-                  />
-                  {/* The account on paper, and the same account in a message: the two ways an
-                      owner takes this page to a supplier or an accountant. */}
-                  <MenuItem
-                    icon={Printer}
-                    label={t("supplierDetail.print")}
-                    onClick={() => { setMenuOpen(false); printStatement(); }}
-                  />
-                  <MenuItem
-                    icon={Share}
-                    label={t("supplierDetail.share")}
-                    onClick={() => { setMenuOpen(false); void shareStatement(); }}
-                  />
-                  <MenuItem
-                    icon={Archive}
-                    label={t("company.removeSupplier")}
-                    destructive
-                    onClick={() => { setMenuOpen(false); setShowArchive(true); }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
+          // One three-dot menu in the app (owner, 2026-12-05): this page drew its own dropdown,
+          // so the same control opened a popover here and a grouped sheet everywhere else, and
+          // the action list had a heading it did not need.
+          <OverflowMenu
+            testId="supplier-actions"
+            title={t("supplierDetail.title")}
+            label={t("common.more")}
+            groups={[
+              {
+                id: "record",
+                actions: [
+                  {
+                    icon: Plus,
+                    label: t("company.addProduct"),
+                    onClick: () => navigate(`${base}/inventory/new?companyId=${supplier.id}`),
+                  },
+                  { icon: Pencil, label: t("common.edit"), onClick: openEdit },
+                ],
+              },
+              {
+                id: "paper",
+                actions: [
+                  { icon: Printer, label: t("supplierDetail.print"), onClick: printStatement },
+                  { icon: Share, label: t("supplierDetail.share"), onClick: () => void shareStatement() },
+                ],
+              },
+              {
+                id: "danger",
+                actions: [
+                  {
+                    icon: Archive,
+                    label: t("company.removeSupplier"),
+                    destructive: true,
+                    onClick: () => setShowArchive(true),
+                  },
+                ],
+              },
+            ]}
+          />
         }
       />
 
@@ -807,26 +796,6 @@ export function SupplierDetailRedirect() {
   return <Navigate to={`${base}/companies/${companyId}`} replace state={location.state} />;
 }
 
-function MenuItem({
-  icon: Icon, label, onClick, destructive,
-}: {
-  icon: typeof Phone;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3.5 text-start active:opacity-60 transition-opacity"
-      style={{ borderBottom: "1px solid var(--divider)", color: destructive ? "var(--error, #ef4444)" : "var(--text-primary)" }}
-    >
-      <Icon size={16} />
-      <span className="text-13 font-semibold">{label}</span>
-    </button>
-  );
-}
-
 function EditSupplierSheet({
   edit, setEdit, logo, setLogo, error, saving, onSave, onClose,
 }: {
@@ -840,8 +809,6 @@ function EditSupplierSheet({
   onClose: () => void;
 }) {
   const t = useT();
-  const { language } = useThemeStore();
-  const isUrdu = language === "ur";
   const fieldStyle = {
     background: "var(--field-bg)",
     color: "var(--text-primary)",
@@ -849,24 +816,8 @@ function EditSupplierSheet({
   const labelCls = "ds-section-label mb-2";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end"
-      style={{ background: "var(--scrim)" }}
-      onClick={() => !saving && onClose()}
-    >
-      <div
-        className="w-full max-h-[90vh] overflow-y-auto rounded-t-[22px] p-5 pb-7"
-        style={{ background: "var(--tone-sheet)", direction: isUrdu ? "rtl" : "ltr" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>{t("company.editSupplier")}</p>
-          <button onClick={onClose} disabled={saving} style={{ color: "var(--text-secondary)" }}>
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-4">
+    <Sheet open title={t("company.editSupplier")} onClose={() => !saving && onClose()}>
+        <div className="px-5 pb-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <ImageUpload bucket="company-logos" value={logo} onChange={setLogo} shape="square" label={t("company.addLogo")} />
           </div>
@@ -904,17 +855,15 @@ function EditSupplierSheet({
           </div>
 
           {error && <p className="text-xs" style={{ color: "var(--error)" }}>{error}</p>}
+          <button
+            onClick={onSave}
+            disabled={saving}
+            className="w-full h-12 mt-1 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+            style={{ background: "var(--brand)", color: "#0a0a0a" }}
+          >
+            {saving ? t("common.saving") : t("common.save")}
+          </button>
         </div>
-
-        <button
-          onClick={onSave}
-          disabled={saving}
-          className="w-full h-12 mt-5 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-          style={{ background: "var(--brand)", color: "#0a0a0a" }}
-        >
-          {saving ? t("common.saving") : t("common.save")}
-        </button>
-      </div>
-    </div>
+    </Sheet>
   );
 }

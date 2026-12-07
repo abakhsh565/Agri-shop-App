@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import Photo from "@/components/ui/Photo";
-import DateField from "@/components/ui/DateField";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import { PaymentBadge, CreditHealthBadge } from "@/components/ui/Badge";
 import ListCard from "@/components/ui/ListCard";
 import { groupSalesByDateSections } from "@/lib/salesGrouping";
@@ -183,43 +183,26 @@ export default function CustomerPurchaseHistoryPage() {
         ))}
       </div>
 
-      {/* Custom Date Range Modal */}
-      {showDateModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setShowDateModal(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div className="relative w-full max-w-md rounded-t-2xl p-5 pb-8 animate-slide-up" style={{ background: "var(--tone-sheet)" }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-15 font-bold" style={{ color: "var(--text-primary)" }}>{t("admin.selectDateRange")}</p>
-              <button onClick={() => setShowDateModal(false)} className="text-xl" style={{ color: "var(--text-secondary)" }}>×</button>
-            </div>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="ds-section-label mb-1 block" style={{ color: "var(--text-secondary)" }}>{t("admin.from")}</label>
-                <DateField
-                  value={customFrom}
-                  max={customTo || todayISO}
-                  onChange={setCustomFrom}
-                  testId="history-from"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="ds-section-label mb-1 block" style={{ color: "var(--text-secondary)" }}>{t("admin.to")}</label>
-                <DateField
-                  value={customTo}
-                  min={customFrom || undefined}
-                  max={todayISO}
-                  onChange={setCustomTo}
-                  testId="history-to"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => { setCustomFrom(""); setCustomTo(""); setFilter("custom"); setShowDateModal(false); }} className="flex-1 h-10 rounded-[var(--radius-tile)] text-13 font-semibold" style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}>{t("reports.clear")}</button>
-              <button onClick={() => { setShowDateModal(false); setFilter("custom"); }} className="flex-1 h-10 rounded-[var(--radius-tile)] text-13 font-bold" style={{ background: "var(--text-primary)", color: "var(--background)" }}>{t("reports.apply")}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Custom range — the shared date sheet. */}
+      <DateRangeSheet
+        open={showDateModal}
+        from={customFrom}
+        to={customTo}
+        max={todayISO}
+        onClose={() => setShowDateModal(false)}
+        onClear={() => {
+          setCustomFrom("");
+          setCustomTo("");
+          setFilter("custom");
+          setShowDateModal(false);
+        }}
+        onApply={(from, to) => {
+          setCustomFrom(from);
+          setCustomTo(to);
+          setFilter("custom");
+          setShowDateModal(false);
+        }}
+      />
 
       {!ready ? (
         <SkeletonList rows={4} tile />

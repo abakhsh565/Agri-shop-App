@@ -36,6 +36,8 @@ interface OfficerDraft {
   day: string;
   clock: string;
   note: string;
+  /** Kept while the customer visit form sends the owner here and back. */
+  purpose?: string;
 }
 
 interface PickState {
@@ -61,7 +63,9 @@ export default function VisitOfficerPage() {
   // Where the request lives once a person is chosen. Stated by the sheet that opened this screen,
   // so the way back lands on the visit request with its sheet open rather than on the chat at the
   // newest message, where the request has to be found again.
-  const backTo = routeState?.returnTo ?? `${base}/messages/${farmerId}?ask=visit:${visitId}`;
+  const backTo =
+    routeState?.returnTo ??
+    (farmerId && visitId ? `${base}/messages/${farmerId}?ask=visit:${visitId}` : `${base}/customers`);
 
   useEffect(() => {
     let alive = true;

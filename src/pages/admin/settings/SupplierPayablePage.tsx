@@ -235,29 +235,47 @@ export default function SupplierPayablePage() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={t("payable.title")}
-        actions={[
-          // Recording a payment is what this book is for, so the menu offers it too — the same
-          // picker the button under the search opens, not a second form.
+        groups={[
           {
             id: "pay",
-            icon: Plus,
-            title: t("supplierPayments.record"),
-            description: t("supplierPayments.recordHint"),
-            onClick: () => { setMenuOpen(false); setPayOpen(true); },
+            title: "",
+            actions: [
+              // Recording a payment is what this book is for, so the menu offers it too — the same
+              // picker the button under the search opens, not a second form.
+              {
+                id: "pay",
+                icon: Plus,
+                title: t("supplierPayments.record"),
+                description: t("supplierPayments.recordHint"),
+                onClick: () => { setMenuOpen(false); setPayOpen(true); },
+              },
+              {
+                id: "new-supplier",
+                icon: Building2,
+                title: t("supplier.addNew"),
+                onClick: () => { setMenuOpen(false); navigate(`${base}/companies/new`); },
+              },
+            ],
           },
           {
-            id: "export",
-            icon: Download,
-            title: t("data.export"),
-            description: t("data.exportHint"),
-            onClick: () => { void exportPayable(); },
-          },
-          {
-            id: "share",
-            icon: Share,
-            title: t("sales.shareReport"),
-            description: t("sales.shareReportHint"),
-            onClick: () => { void sharePayable(); },
+            id: "report",
+            title: "",
+            actions: [
+              {
+                id: "export",
+                icon: Download,
+                title: t("data.export"),
+                description: t("data.exportHint"),
+                onClick: () => { void exportPayable(); },
+              },
+              {
+                id: "share",
+                icon: Share,
+                title: t("sales.shareReport"),
+                description: t("sales.shareReportHint"),
+                onClick: () => { void sharePayable(); },
+              },
+            ],
           },
         ]}
       />

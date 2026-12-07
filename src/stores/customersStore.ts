@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/authStore";
+import { useShopStore } from "@/stores/shopStore";
 import { getCachedData, setCachedData, clearCachedData, captureDataContext, isDataContextCurrent } from "@/lib/localCache";
 import { enqueueOperation } from "@/lib/offlineQueue";
 import { isStorablePlace, type PickedPlace } from "@/lib/geo";
@@ -62,6 +63,13 @@ function customerFromRow(r: CustomerRow): Customer {
   };
 }
 
+export type CreateCustomerResult = Customer & {
+  /** The number already belonged to a customer, so the form opened that record instead. */
+  wasExisting?: boolean;
+  /** An archived customer was revived rather than a second one written. */
+  wasRestored?: boolean;
+};
+
 export interface CreditLimitRequest {
   id: string;
   customerId: string;
@@ -82,6 +90,14 @@ interface CustomersState {
   ready: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /**
+   * One customer by id, even when the record lives in another branch.
+   *
+   * The list is branch-scoped on purpose, but a farmer profile that is CONNECTED to a customer
+   * in another branch still has to open that person's record. This reads the single row, does
+   * NOT put it in the branch list or its cache, and returns null when the row is not readable.
+   */
+  loadOne: (customerId: string) => Promise<Customer | null>;
   subscribe: () => () => void;
   createCustomer: (input: {
     name: string;
@@ -97,7 +113,7 @@ interface CustomersState {
      * (see lib/geo.ts). The database refuses a point outside Pakistan either way (0172).
      */
     place?: PickedPlace | null;
-  }) => Promise<Customer>;
+  }) => Promise<CreateCustomerResult>;
   updateCustomerImage: (id: string, imageUrl: string | null) => Promise<void>;
   /**
    * Set a customer's credit limit directly, for an actor who holds `customers.edit`.
@@ -160,11 +176,15 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
       set({ customers: cached, loading: false, ready: true });
     }
 
+    const branchId = useShopStore.getState().activeBranchId;
+    if (!branchId) return;
+
     try {
       const { data, error } = await supabase
         .from("customers")
         .select("*")
         .eq("is_archived", false)
+        .eq("branch_id", branchId)
         .order("name");
       if (!isDataContextCurrent(context)) return;
       if (error) {
@@ -213,6 +233,32 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
     }
   },
 
+  loadOne: async (customerId) => {
+    if (!customerId) return null;
+    const loaded = get().customers.find((row) => row.id === customerId);
+    if (loaded) return loaded;
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("id", customerId)
+        .maybeSingle();
+      if (error || !data) return null;
+      // The row's running columns are shop-wide. This branch has no activity for a customer
+      // from another branch, so its branch figures start at zero — the same answer the
+      // branch balance RPC would give. Deliberately NOT cached and NOT merged into the list:
+      // the list must keep showing only the branch being worked in.
+      return {
+        ...customerFromRow(data as CustomerRow),
+        totalPurchases: 0,
+        totalPaid: 0,
+        outstandingBalance: 0,
+      };
+    } catch {
+      return null;
+    }
+  },
+
   subscribe: () => {
     if (channel) return () => {};
     channel = supabase
@@ -233,6 +279,7 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
     // refused by the table, so sending one would turn a saved customer into a failed save.
     const place = isStorablePlace(input.place) ? input.place : null;
     const rowPayload: Record<string, unknown> = {
+      branchId: useShopStore.getState().activeBranchId ?? null,
       name: input.name,
       phone: input.phone,
       address: input.address ?? null,
@@ -256,10 +303,49 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
         payload: rowPayload,
       });
       if (error) throw error;
-      
+
+      const result = data as {
+        id: string;
+        name?: string;
+        phone?: string;
+        address?: string | null;
+        credit_limit?: number | string | null;
+        existing?: boolean;
+        restored?: boolean;
+      };
+
+      // The same phone in this shop is the same person. The server answers with that row rather
+      // than writing a duplicate, so the form can open it instead of showing a constraint error.
+      if (result.existing) {
+        const alreadyLoaded = get().customers.find((row) => row.id === result.id);
+        if (alreadyLoaded) {
+          return { ...alreadyLoaded, wasExisting: true, wasRestored: Boolean(result.restored) };
+        }
+        const revived: CreateCustomerResult = {
+          id: result.id,
+          name: result.name ?? input.name,
+          phone: result.phone ?? input.phone,
+          address: result.address ?? input.address,
+          creditLimit: Number(result.credit_limit ?? input.creditLimit ?? 0),
+          outstandingBalance: 0,
+          totalPurchases: 0,
+          totalPaid: 0,
+          dueDate: null,
+          createdAt: new Date().toISOString(),
+          createdBy: input.createdBy ?? "",
+          isArchived: false,
+          wasExisting: true,
+          wasRestored: Boolean(result.restored),
+        };
+        const updated = [revived, ...get().customers.filter((row) => row.id !== revived.id)];
+        set({ customers: updated });
+        setCachedData(CACHE_KEY, updated);
+        return revived;
+      }
+
       // Build customer from RPC response + input data (avoids fragile re-fetch)
-      const customer: Customer = {
-        id: data.id,
+      const customer: CreateCustomerResult = {
+        id: result.id,
         name: input.name,
         phone: input.phone,
         address: input.address,
@@ -270,8 +356,9 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
         dueDate: null,
         createdAt: new Date().toISOString(),
         createdBy: input.createdBy ?? "",
+        wasExisting: false,
       };
-      const updated = [customer, ...get().customers];
+      const updated = [customer, ...get().customers.filter((row) => row.id !== customer.id)];
       set({ customers: updated });
       setCachedData(CACHE_KEY, updated);
       return customer;

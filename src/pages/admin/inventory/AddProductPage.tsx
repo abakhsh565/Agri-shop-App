@@ -34,7 +34,7 @@ import {
   resolveClassification,
   unitGroupForBaseUnit,
 } from "@/lib/classification";
-import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, Boxes, HandCoins } from "lucide-react";
+import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, HandCoins } from "lucide-react";
 import ConfettiBurst from "@/components/ui/ConfettiBurst";
 import NumberStepper from "@/components/ui/NumberStepper";
 import ScanButton from "@/components/ui/ScanButton";
@@ -161,6 +161,20 @@ interface CreatedProduct {
   packCount: number;
   unitCount: number;
 }
+
+/**
+ * The form's save lifecycle, as one value.
+ *
+ * `loading`, `error` and `created` used to be three independent pieces of state for one act. A
+ * validation refusal and the confirmation are both terminal outcomes of the same submit, so they
+ * belong in the same union: the screen cannot be saving and showing a created product at once,
+ * and a new attempt necessarily clears the previous refusal.
+ */
+type SaveState =
+  | { phase: "idle" }
+  | { phase: "saving" }
+  | { phase: "failed"; message: string }
+  | { phase: "created"; product: CreatedProduct };
 
 /** The one sheet this screen still opens. */
 
@@ -381,10 +395,11 @@ export default function AddProductPage() {
   // One key per product being added. A retry after a lost response must not book the delivery a
   // second time — the server answers an existing key with the bill it already wrote.
   const billKeyRef = useRef(crypto.randomUUID());
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [save, setSave] = useState<SaveState>({ phase: "idle" });
+  const loading = save.phase === "saving";
+  const error = save.phase === "failed" ? save.message : "";
   /** Set only after a create: the form becomes the confirmation, with its own actions. */
-  const [created, setCreated] = useState<CreatedProduct | null>(null);
+  const created = save.phase === "created" ? save.product : null;
   const savingRef = useRef(false);
 
   /**
@@ -677,42 +692,44 @@ export default function AddProductPage() {
   }
 
   async function handleSave() {
-    setError("");
+    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
+    // `false` and the same product is created twice, opening its stock twice. Checked before
+    // clearing the state: a second tap while the first request is still in flight must not
+    // return the spinner to idle.
+    if (savingRef.current) return;
+    setSave({ phase: "idle" });
     if (!name.trim()) {
-      setError(t("copy.enterProductName"));
+      setSave({ phase: "failed", message: t("copy.enterProductName") });
       return;
     }
     if (!company.trim()) {
-      setError(t("copy.selectSupplier"));
+      setSave({ phase: "failed", message: t("copy.selectSupplier") });
       return;
     }
     if (packs.length === 0) {
-      setError(t("copy.addOneUnit"));
+      setSave({ phase: "failed", message: t("copy.addOneUnit") });
       return;
     }
     if (packs.some((p) => !(Number(p.sizeValue) > 0))) {
-      setError(t("copy.enterPackSize"));
+      setSave({ phase: "failed", message: t("copy.enterPackSize") });
       return;
     }
     if (packs.some((p) => !(Number(p.sellingPrice) > 0))) {
-      setError(t("copy.sellingPriceFor", { name: name.trim() }));
+      setSave({ phase: "failed", message: t("copy.sellingPriceFor", { name: name.trim() }) });
       return;
     }
     if (clashes.some(Boolean)) {
-      setError(t("addProduct.packSizeDuplicate"));
+      setSave({ phase: "failed", message: t("addProduct.packSizeDuplicate") });
       return;
     }
     if (billActive && paidNow.trim() !== "" && Number(paidNow) > openingTotal) {
-      setError(t("addProduct.paidTooMuch"));
+      setSave({ phase: "failed", message: t("addProduct.paidTooMuch") });
       return;
     }
 
 
-    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
-    // `false` and the same product is created twice, opening its stock twice.
-    if (savingRef.current) return;
     savingRef.current = true;
-    setLoading(true);
+    setSave({ phase: "saving" });
     try {
       const variants = packs.map((p, i) => ({
         id: p.id,
@@ -791,31 +808,37 @@ export default function AddProductPage() {
             },
           });
           await useCompaniesStore.getState().load();
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: result.purchase?.id ?? null,
-            total: result.billTotal ?? openingTotal,
-            paid: result.amountPaid ?? paidAmount,
-            payable: result.outstandingPayable ?? payableNow,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: result.purchase?.id ?? null,
+              total: result.billTotal ?? openingTotal,
+              paid: result.amountPaid ?? paidAmount,
+              payable: result.outstandingPayable ?? payableNow,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         } else {
           const result = await rpcCreateProduct(productPayload);
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: null,
-            total: 0,
-            paid: 0,
-            payable: 0,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: null,
+              total: 0,
+              paid: 0,
+              payable: 0,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         }
         await useProductsStore.getState().load();
@@ -834,10 +857,14 @@ export default function AddProductPage() {
       clearNav();
       navigate(returnTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.saveProductFailed"));
+      setSave({
+        phase: "failed",
+        message: err instanceof Error ? err.message : t("errors.saveProductFailed"),
+      });
     } finally {
       savingRef.current = false;
-      setLoading(false);
+      // A created product stays on screen; only a request that never resolved returns to idle.
+      setSave((current) => (current.phase === "saving" ? { phase: "idle" } : current));
     }
   }
 
@@ -1028,8 +1055,7 @@ export default function AddProductPage() {
    * answer as a replay of this one.
    */
   function addAnotherProduct() {
-    setCreated(null);
-    setError("");
+    setSave({ phase: "idle" });
     setName("");
     setBarcode("");
     setImageUrl(null);
@@ -1116,16 +1142,7 @@ export default function AddProductPage() {
               >
                 <HandCoins size={17} strokeWidth={2} /> {t("addProduct.paySupplier")}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                data-testid="product-created-view"
-                className="w-full h-[52px] rounded-full text-14 font-semibold inline-flex items-center justify-center gap-2 bg-ink text-ink-fg ds-pressable"
-              >
-                <Package size={17} strokeWidth={2} /> {t("addProduct.viewProduct")}
-              </button>
-            )}
+            ) : null}
 
             {created.billId && (
               <button
@@ -1138,35 +1155,27 @@ export default function AddProductPage() {
               </button>
             )}
 
-            {owed && (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                className="mx-auto text-13 font-semibold underline underline-offset-2"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {t("addProduct.viewProduct")}
-              </button>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={addAnotherProduct}
-                data-testid="product-created-another"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Plus size={15} strokeWidth={2.5} /> {t("addProduct.addAnother")}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products`)}
-                data-testid="product-created-inventory"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Boxes size={15} strokeWidth={2} /> {t("addProduct.toInventory")}
-              </button>
-            </div>
+            {/* One stack, in the order a shopkeeper settles a delivery: pay what is owed, print
+                the bill, look at the product, then start the next one. The two record actions that
+                are not about this purchase are text, so the money and the paper stay the loud ones. */}
+            <button
+              type="button"
+              onClick={() => navigate(`${base}/products/${created.id}`)}
+              data-testid="product-created-view"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.viewProduct")}
+            </button>
+            <button
+              type="button"
+              onClick={addAnotherProduct}
+              data-testid="product-created-another"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.addAnother")}
+            </button>
           </div>
         </div>
       </div>
@@ -1527,14 +1536,22 @@ export default function AddProductPage() {
                     </button>
                   </div>
                 ) : (
-                  <NumberStepper
-                    value={Number(p.stockQty) || 0}
-                    min={0}
-                    width={148}
-                    ariaLabel={t("addProduct.itemsLabel")}
-                    inputTestId={`product-pack-stock-${i}`}
-                    onChange={(v) => setPack(i, { stockQty: String(v) })}
-                  />
+                  <>
+                    {/* `live`: the opening figure decides whether the purchase block below
+                        exists, so it has to reach this form as it is typed. Committed only on
+                        blur, it mounted that block during the Save tap itself, moving the button
+                        out from under the pointer — the tap produced no click and the product was
+                        never created (measured 2026-12-03). */}
+                    <NumberStepper
+                      value={Number(p.stockQty) || 0}
+                      min={0}
+                      width={148}
+                      live
+                      ariaLabel={t("addProduct.itemsLabel")}
+                      inputTestId={`product-pack-stock-${i}`}
+                      onChange={(v) => setPack(i, { stockQty: String(v) })}
+                    />
+                  </>
                 )}
               </div>
 

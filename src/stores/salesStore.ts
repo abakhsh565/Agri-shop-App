@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { formatCurrency } from "@/lib/formatters";
 import { supabase } from "@/lib/supabase";
 import { rpcCreateSale } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
@@ -272,7 +273,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
 
     const notifPayload = {
       kind: "sale",
-      title: `New sale: Rs. ${computedTotal.toLocaleString("en-PK")} (${paymentLabel})`,
+      title: `New sale: ${formatCurrency(computedTotal)} (${paymentLabel})`,
       body: `${input.customerName} — sold by ${soldByLabel}`,
       entityId: null as string | null,
       actor_id: input.employeeId || null,

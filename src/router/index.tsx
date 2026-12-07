@@ -28,6 +28,7 @@ import RegisterStatusPage from "@/pages/register/RegisterStatusPage";
 import EmployeeLayout from "@/components/layout/EmployeeLayout";
 import AppGuidePage from "@/pages/shared/AppGuidePage";
 import GuideDetailPage from "@/pages/shared/GuideDetailPage";
+import GuideAreaPage from "@/pages/shared/GuideAreaPage";
 import IntroPage from "@/pages/onboarding/IntroPage";
 import AdminLayout from "@/components/layout/AdminLayout";
 
@@ -51,6 +52,7 @@ import AdminMessagesPage from "@/pages/admin/messages/AdminMessagesPage";
 import FarmerThreadPage from "@/pages/admin/messages/FarmerThreadPage";
 import FarmerContactPage from "@/pages/admin/messages/FarmerContactPage";
 import VisitOfficerPage from "@/pages/admin/messages/VisitOfficerPage";
+import CustomerChatPage from "@/pages/employee/customers/CustomerChatPage";
 import BranchDetailPage from "@/pages/admin/more/BranchDetailPage";
 const EmployeesListPage = React.lazy(() => import("@/pages/admin/employees/EmployeesListPage"));
 const EmployeeDetailPage = React.lazy(() => import("@/pages/admin/employees/EmployeeDetailPage"));
@@ -76,6 +78,7 @@ import SupplierPayablePage from "@/pages/admin/settings/SupplierPayablePage";
 // The pending and overdue books behind the collection tiles, and one supplier's own payable page.
 import SupplierCreditPage from "@/pages/admin/settings/SupplierCreditPage";
 import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
+import RoleMembersPage from "@/pages/admin/settings/RoleMembersPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
 import NotificationDeliveryPage from "@/pages/admin/notifications/NotificationDeliveryPage";
 import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
@@ -109,6 +112,7 @@ import RoleEditorPage from "@/pages/admin/people/RoleEditorPage";
 import CoOwnersPage from "@/pages/admin/people/CoOwnersPage";
 import OwnerOwnershipTransferPage from "@/pages/admin/people/OwnerOwnershipTransferPage";
 import CoOwnerWizardPage from "@/pages/admin/people/CoOwnerWizardPage";
+import CoOwnerInvitePage from "@/pages/admin/people/CoOwnerInvitePage";
 import CoOwnerDetailPage from "@/pages/admin/people/CoOwnerDetailPage";
 import CoOwnerLayout from "@/components/layout/CoOwnerLayout";
 import CoOwnerDashboardPage from "@/pages/co-owner/CoOwnerDashboardPage";
@@ -129,6 +133,7 @@ const CategoryFormPage = React.lazy(() => import("@/pages/admin/inventory/Catego
 const UnitsPage = React.lazy(() => import("@/pages/admin/inventory/UnitsPage"));
 import PurchaseDetailPage from "@/pages/admin/purchases/PurchaseDetailPage";
 import StockMovementHistoryPage from "@/pages/admin/inventory/StockMovementHistoryPage";
+import ProductMovementHistoryPage from "@/pages/admin/inventory/ProductMovementHistoryPage";
 import ReorderSuggestionsPage from "@/pages/admin/inventory/ReorderSuggestionsPage";
 import CashPositionPage from "@/pages/admin/payments/CashPositionPage";
 import RecordCashPage from "@/pages/admin/payments/RecordCashPage";
@@ -173,6 +178,7 @@ import SearchPersonPickerPage from "@/pages/employee/search/SearchPersonPickerPa
 import SettingsPage from "@/pages/employee/settings/SettingsPage";
 import MyReportsPage from "@/pages/employee/reports/MyReportsPage";
 import ActivityLogPage from "@/pages/employee/activity/ActivityLogPage";
+import AdminActivityEventDetailPage from "@/pages/admin/people/AdminActivityEventDetailPage";
 import EmployeeNotificationsPage from "@/pages/employee/notifications/EmployeeNotificationsPage";
 import EmployeeMorePage from "@/pages/employee/more/MorePage";
 import MyVisitsPage from "@/pages/employee/visits/MyVisitsPage";
@@ -272,6 +278,10 @@ export const router = createBrowserRouter([
       // Every ledger, read through one date range. The screen is an index over the screens that
       // already own each book; it does not keep a second copy of any of them.
       { path: "history",    element: <AdminHistoryPage /> },
+      // Stock movements has ONE screen (owner, 2026-12-04). The History ledger that drew the
+      // same shelf rows is gone; its old address lands on the surviving screen, which now
+      // carries that screen's date strip. It stays ahead of `:kind`.
+      { path: "history/stock", element: <Navigate to="/admin/inventory/movements" replace /> },
       // One ledger, with its own date range and transaction cards. The address names the book;
       // the screen reads it for the period chosen there.
       { path: "history/:kind", element: <AdminHistoryListPage /> },
@@ -280,6 +290,8 @@ export const router = createBrowserRouter([
       // screen or opening a sheet with no words in it.
       { path: "guide/:kind/:id", element: <GuideDetailPage /> },
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },
+      // The middle level of the guide: one area's capabilities, flows and recordings.
+      { path: "guide/area/:areaId", element: <GuideAreaPage /> },
       { path: "search", element: <SearchPage /> },
       { path: "search/filters", element: <SearchFiltersPage /> },
       { path: "search/filters/people", element: <SearchPersonPickerPage /> },
@@ -307,6 +319,13 @@ export const router = createBrowserRouter([
               { path: "customers/credit-requests", element: <CreditLimitRequestsPage /> },
               { path: "customers/reminders", element: <PaymentRemindersPage /> },
             ] },
+          // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
+          // visit request uses. The draft returns through router state so no typed answer is lost.
+          { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+          // A customer is messageable as themselves. The chat screen resolves the Farmer App
+          // identity and, when there is none, shows the message as not delivered instead of
+          // sending the owner to the add-farmer form.
+          { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/payments",  element: <CustomerPaymentHistoryPage /> },
@@ -332,6 +351,7 @@ export const router = createBrowserRouter([
             ] },
           { path: "inventory/:productId/edit", element: <AddProductPage /> },
           { path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> },
+          { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
           { path: "inventory/stockvalues", element: <StockManagementPage /> },
           // The old address keeps working: a bookmark, a notification or a link already shared
           // before the rename still lands on the screen it named.
@@ -370,7 +390,12 @@ export const router = createBrowserRouter([
       // ── Purchases (requires purchases.view) ──────────────────────────────
       { element: <PermissionGuard requires="purchases.view" />,
         children: [
-          { path: "purchases",  element: <AdminPurchasesPage /> },
+          // ONE purchases screen (owner, 2026-12-04). The delivery list and the History ledger
+          // drew the same rows; the ledger survives at `/history/purchases`, and this address
+          // forwards there so an old bookmark, a notification or a module link still lands on
+          // the one screen. The component stays mounted for the Co-Owner and employee shells,
+          // which have no History tree of their own.
+          { path: "purchases",  element: <Navigate to="/admin/history/purchases" replace /> },
           // The supplier a delivery came from is a screen of its own, not a sheet over the form.
           { path: "purchases/party", element: <SelectSupplierPage /> },
           { path: "purchases/new", element: <RecordPurchasePage /> },
@@ -469,7 +494,7 @@ export const router = createBrowserRouter([
               { path: "settings/hub/people/activity", element: <AdminEmployeeActivityPage /> },
               { path: "settings/hub/people/activity/:employeeId", element: <AdminEmployeeActivityDetailPage /> },
               { path: "settings/hub/people/co-owners", element: <CoOwnersPage /> },
-              { path: "settings/hub/people/co-owners/new", element: <CoOwnerWizardPage /> },
+              { path: "settings/hub/people/co-owners/new", element: <CoOwnerInvitePage /> },
               // The static transfer address must stay ahead of `:grantId`; otherwise a grant id
               // called "transfer" would be treated as the handover screen.
               { path: "settings/hub/people/co-owners/transfer", element: <OwnerOwnershipTransferPage /> },
@@ -482,6 +507,7 @@ export const router = createBrowserRouter([
             children: [
               { path: "settings/roles", element: <RolesAccessPage /> },
               { path: "settings/roles/new", element: <RoleEditorPage /> },
+              { path: "settings/roles/:roleId/members", element: <RoleMembersPage /> },
               { path: "settings/roles/:roleId", element: <RoleEditorPage /> },
             ] },
           // Profit is a canonical report detail. The old settings address forwards to it so a
@@ -550,6 +576,7 @@ export const router = createBrowserRouter([
       { element: <PermissionGuard requires="activity.view" />,
         children: [
           { path: "activity",   element: <ActivityLogPage /> },
+          { path: "activity/event/:eventId", element: <AdminActivityEventDetailPage /> },
         ] },
 
       // Co-Owner decisions are owner-only. The RPC itself also refuses any non-owner.
@@ -620,12 +647,29 @@ export const router = createBrowserRouter([
       { path: "approvals", element: <CoOwnerApprovalsPage /> },
       { path: "ownership-transfer", element: <CoOwnerOwnershipTransferPage /> },
       { path: "more", element: <CoOwnerMorePage /> },
+      // Messaging is a person action, not an admin-only screen: a co-owner opening a customer's
+      // record must land in the same conversation the owner sees. These routes used to exist only
+      // under /admin, so the Message action navigated to an address this shell did not have.
+      { path: "messages", element: <AdminMessagesPage /> },
+      { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
+      { path: "messages/:farmerId/visit-officer/:visitId", element: <VisitOfficerPage /> },
+      { path: "messages/:farmerId/request/:kind/:requestId", element: <FarmerRequestRedirect /> },
       { path: "settings", element: <CoOwnerSettingsPage /> },
       { element: <PermissionGuard requires="employees.view" fallback="/co-owner/dashboard" />,
         children: [
           { path: "team", element: <CoOwnerTeamPage /> },
           { path: "team/new", element: <AddEmployeePage /> },
           { path: "team/:employeeId", element: <EmployeeDetailPage /> },
+          // Legacy employee links built while this shell was a destination. The layout forwards
+          // them to the canonical admin screens; registering the paths keeps a direct link from
+          // falling through to the not-found page before that forward can run.
+          { path: "employees/:employeeId", element: <EmployeeDetailPage /> },
+          { path: "employees/:employeeId/role", element: <EmployeeRolePage /> },
+          { path: "employees/:employeeId/branches", element: <EmployeeBranchesPage /> },
+          { path: "employees/:employeeId/salary", element: <EmployeeSalaryPage /> },
+          { path: "employees/:employeeId/performance", element: <EmployeePerformancePage /> },
+          { path: "employees/:employeeId/invitation", element: <EmployeeInvitationPage /> },
         ] },
       { element: <PermissionGuard requires="sales.view" fallback="/co-owner/dashboard" />,
         children: [
@@ -657,10 +701,15 @@ export const router = createBrowserRouter([
             children: [{ path: "inventory/:productId/edit", element: <AddProductPage /> }] },
           { element: <PermissionGuard requires="inventory.adjust" fallback="/co-owner/products" />,
             children: [{ path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> }] },
+          { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
         ] },
       { element: <PermissionGuard requires="customers.view" fallback="/co-owner/dashboard" />,
         children: [
           { path: "customers", element: <CustomersListPage /> },
+          // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
+          // visit request uses. The draft returns through router state so no typed answer is lost.
+          { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+          { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
           { path: "customers/:customerId", element: <CustomerProfilePage /> },
           { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
           { path: "customers/:customerId/reminders", element: <ReminderHistoryPage /> },
@@ -736,6 +785,8 @@ export const router = createBrowserRouter([
       { path: "sales/:saleId/return/success", element: <ReturnSuccessPage /> },
       { path: "customers", element: <CustomersListPage /> },
       { path: "customers/new", element: <AddCustomerPage /> },
+      { path: "customers/:customerId/visit-officer", element: <VisitOfficerPage /> },
+      { path: "customers/:customerId/chat", element: <CustomerChatPage /> },
       { path: "customers/:customerId", element: <CustomerProfilePage /> },
       { path: "customers/:customerId/purchases", element: <CustomerPurchaseHistoryPage /> },
       { path: "customers/:customerId/payments", element: <CustomerPaymentHistoryPage /> },
@@ -760,6 +811,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "inventory/:productId/adjust", element: <InventoryAdjustPage /> },
         ] },
+      { path: "inventory/:productId/movements", element: <ProductMovementHistoryPage /> },
       { path: "finance", element: <MoneyStatementPage /> },
       { path: "purchases", element: <AdminPurchasesPage /> },
       { path: "purchases/party", element: <SelectSupplierPage /> },
@@ -780,9 +832,17 @@ export const router = createBrowserRouter([
       { path: "activity", element: <ActivityLogPage /> },
       { path: "notifications", element: <EmployeeNotificationsPage /> },
       { path: "more", element: <EmployeeMorePage /> },
+      // The customer record's Message action uses this shell's own base. Without these routes the
+      // tap fell through to the catch-all redirect instead of opening the conversation.
+      { path: "messages", element: <AdminMessagesPage /> },
+      { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
+      { path: "messages/:farmerId/visit-officer/:visitId", element: <VisitOfficerPage /> },
+      { path: "messages/:farmerId/request/:kind/:requestId", element: <FarmerRequestRedirect /> },
       { path: "guide", element: <AppGuidePage /> },
       { path: "guide/:kind/:id", element: <GuideDetailPage /> },
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },
+      { path: "guide/area/:areaId", element: <GuideAreaPage /> },
     ],
   }],
   },

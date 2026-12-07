@@ -1,6 +1,6 @@
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { Home, RotateCcw, Receipt } from "lucide-react";
-import { formatCurrency, formatDateTime } from "@/lib/formatters";
+import { formatCurrencyExact, formatDateTime } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 
@@ -33,7 +33,7 @@ export default function AdminReturnSuccessPage() {
     ...(result.reason ? [{ label: t("saleDetail.reason"), value: result.reason }] : []),
     { divider: true as const },
     { label: t("return.itemsReturned"), value: `${result.itemsReturned} ${t("common.items")}` },
-    { label: t("return.refundAmount"), value: formatCurrency(result.refundAmount), highlight: true },
+    { label: t("return.refundAmount"), value: formatCurrencyExact(result.refundAmount), highlight: true },
     { label: t("return.resolution"), value: isCash ? t("return.cashRefundApplied") : t("return.creditNoteApplied") },
     { divider: true as const },
     { label: t("return.processedBy"), value: result.processedBy },
@@ -51,7 +51,7 @@ export default function AdminReturnSuccessPage() {
           <div className="flex flex-col gap-[8px] items-center text-center w-full animate-fade-in-up delay-150">
             <p className="font-bold text-28" style={{ color: "var(--text-primary)" }}>{t("returns.success")}</p>
             <p className="font-normal text-14" style={{ color: "var(--text-secondary)" }}>
-              {isCash ? `${formatCurrency(result.refundAmount)} ${t("return.refundedCash")}` : `${formatCurrency(result.refundAmount)} ${t("return.creditedToAccount")}`}
+              {isCash ? `${formatCurrencyExact(result.refundAmount)} ${t("return.refundedCash")}` : `${formatCurrencyExact(result.refundAmount)} ${t("return.creditedToAccount")}`}
             </p>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-full animate-scale-in delay-225"

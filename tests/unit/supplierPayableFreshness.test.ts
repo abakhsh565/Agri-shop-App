@@ -52,12 +52,19 @@ const SCREENS: Screen[] = [
   {
     file: 'src/pages/admin/purchases/RecordPurchasePage.tsx',
     write: 'rpcCreatePurchase(',
-    then: 'navigate("/admin/purchases"',
+    then: 'navigate("/admin/history/purchases"',
   },
   {
     file: 'src/pages/admin/payments/RecordSupplierPaymentPage.tsx',
     write: 'rpcRecordSupplierPayment(',
     then: 'navigate("/admin/payments"',
+  },
+  {
+    // Stock that ARRIVES through an adjustment can be recorded as a delivery: the same write, so
+    // the same payable, so the same refresh (added 2026-12-03).
+    file: 'src/pages/admin/inventory/InventoryAdjustPage.tsx',
+    write: 'rpcCreatePurchase(',
+    then: 'navigate(`${base}/purchases`',
   },
 ];
 

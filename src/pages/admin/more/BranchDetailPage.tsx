@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowRightLeft, Crown, Loader2, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowRightLeft, Crown, Loader2, MapPin, Pencil, ShieldCheck } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import BranchEditor from "@/components/shop/BranchEditor";
@@ -109,7 +109,9 @@ export default function BranchDetailPage() {
         return;
       }
       addToast(t("branchFlow.archived"), "success");
-      navigate(`${base}/settings`);
+      // The branch is gone from the list, so this screen must not stay in history: Back would
+      // land on a branch that no longer exists. Replace it with the settings hub.
+      navigate(`${base}/settings`, { replace: true });
     } finally { submitting.current = false; setBusy(false); }
   }
 
@@ -321,6 +323,15 @@ export default function BranchDetailPage() {
                 },
               ]),
           {
+            id: "edit-details",
+            icon: Pencil,
+            title: t("branchPage.operations"),
+            onClick: () => {
+              setMenuOpen(false);
+              setEditingOps(true);
+            },
+          },
+          {
             id: "share-location",
             icon: MapPin,
             title: t("branchPage.shareLocation"),
@@ -344,16 +355,8 @@ export default function BranchDetailPage() {
       <div className="px-4 pt-6" data-testid="branch-operations">
         <p className="ds-section-label mb-2">{t("branchPage.operations")}</p>
         <ListCard>
-          {/* The branch's own name is the first fact about the place and the one people say out
-              loud, so it is edited here like every other fact on the record rather than through a
-              separate "rename" screen. It goes through `rename_branch`, the database function that
-              owns the rules (a name is required, a duplicate inside this business is refused). */}
-          <ListRow
-            title={t("branchPage.name")}
-            value={record?.name ?? branch.name}
-            testId="branch-field-name"
-            onClick={() => setEditingOps(true)}
-          />
+          {/* The branch's name is already the heading of this page, so it is not repeated here.
+              These are the facts that are not written anywhere else on the record. */}
           <ListRow
             title={t("branchPage.code")}
             value={record?.code ?? t("branchPage.notSet")}
@@ -371,11 +374,6 @@ export default function BranchDetailPage() {
             value={hoursLine ?? t("branchPage.notSet")}
             testId="branch-field-hours"
             onClick={() => setEditingOps(true)}
-          />
-          <ListRow
-            title={t("branchPage.status")}
-            value={t(record?.is_active === false ? "branchPage.statusArchived" : "branchPage.statusActive")}
-            testId="branch-field-status"
           />
         </ListCard>
       </div>

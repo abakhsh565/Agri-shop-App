@@ -237,7 +237,7 @@ export default function ShopSwitcherSheet() {
                   {(unread > 0 || branch.roleName) && (
                     <p className="flex items-center gap-1.5 mt-1 text-12" style={{ color: "var(--text-tertiary)" }}>
                       {unread > 0 && (
-                        <span className="size-1.5 rounded-full shrink-0" style={{ background: "var(--error)" }} />
+                        <span className="size-1.5 rounded-full shrink-0" style={{ background: "var(--error-solid)" }} />
                       )}
                       {unread > 0
                         ? t(unread === 1 ? "shop.alertOne" : "shop.alertOther", { count: String(unread) })

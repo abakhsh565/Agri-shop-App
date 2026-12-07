@@ -16,7 +16,16 @@ const POLL_INTERVAL_MS = 30_000; // 30 seconds
  * database already scopes rows to the shops the account belongs to, and this narrows an
  * employee's view inside their own shop, so a bell never surfaces an owner-only event.
  */
-const EMPLOYEE_KINDS = new Set(["sale", "payment", "return", "stock_adjust", "low_stock"]);
+const EMPLOYEE_KINDS = new Set([
+  "sale",
+  "payment",
+  "return",
+  "stock_adjust",
+  "low_stock",
+  // A field visit is the employee's own work: assigned to them, then moved by them.
+  "visit_assigned",
+  "visit_status",
+]);
 
 /** Kinds that are an employee's own activity rather than the shop's business. */
 const PERSONAL_KINDS = new Set(["sale", "payment", "return"]);
@@ -80,6 +89,11 @@ export function visibleToCurrentUser(
 
   if (RETIRED_KINDS.has(row.kind)) return false;
 
+  // A message TO a customer is not an event in the shop's feed. The database writes it with
+  // `audience = 'customer'` so staff cannot read it (0368); a local or older schema may still
+  // deliver the row, and it must not surface as an English paragraph in an Urdu feed either.
+  if (row.audience === "customer") return false;
+
   // Addressed to one person (0367): the database already answered this — the row reached the
   // device because RLS allowed it. Belt-and-braces for an older row object without the field.
   if (row.user_id) return row.user_id === userId;
@@ -112,6 +126,12 @@ export interface AppNotification {
    * of the shop may read, or history written before the recipient existed.
    */
   user_id?: string | null;
+  /**
+   * Who the row is FOR: the shop's feed (`staff`) or a message delivered to a customer
+   * (`customer`, 0368). A customer message is not shop news, even when an older database still
+   * returns it through RLS.
+   */
+  audience?: "staff" | "customer" | null;
   /** Which business this happened in. Stamped by the database, not the caller. */
   shop_id: string | null;
   /**
@@ -127,7 +147,13 @@ export interface AppNotification {
    * whole business, which is what it was before, and it belongs to no branch tab.
    */
   branch_id: string | null;
+  entity_type?: string | null;
   entity_id: string | null;
+  /**
+   * The record inside the subject (a visit request, a products request). `entity_id` names the
+   * person or business object; this names the exact row a tap should open.
+   */
+  context_id?: string | null;
   actor_id: string | null;
   actor_name: string | null;
   read: boolean;
@@ -213,20 +239,33 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     const context = captureDataContext();
     if (!isDataContextCurrent(context)) return;
     set({ loading: true, error: null });
-    const { data, error } = await supabase
-      .from("notifications")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (!isDataContextCurrent(context)) return;
-    if (error) {
+    // History is permanent, so the screen reads all of it, not the newest page. The reads are
+    // paged because PostgREST caps a response; the cap below is a safety valve for a shop that
+    // has kept millions of rows, far above any list a person reads in one sitting.
+    const PAGE = 500;
+    const MAX = 5000;
+    const all: AppNotification[] = [];
+    let readError: { message: string } | null = null;
+    for (let from = 0; from < MAX; from += PAGE) {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .range(from, from + PAGE - 1);
+      if (!isDataContextCurrent(context)) return;
+      if (error) {
+        readError = error;
+        break;
+      }
+      all.push(...((data as AppNotification[]) ?? []));
+      if (!data || data.length < PAGE) break;
+    }
+    if (readError) {
       // Most likely the read was refused, or the table is not there yet — show empty,
       // not broken. The reason is kept so a screen can say something truthful.
-      set({ loading: false, ready: true, error: error.message, items: [] });
+      set({ loading: false, ready: true, error: readError.message, items: [] });
       return;
     }
-    const all = (data as AppNotification[]) ?? [];
     set({ items: all.filter((row) => visibleToCurrentUser(row)), loading: false, ready: true });
   },
 

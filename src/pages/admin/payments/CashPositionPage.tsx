@@ -435,7 +435,7 @@ export default function CashPositionPage() {
             disabled={!ready}
             data-testid="cash-position-add"
             className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-14 font-bold active:opacity-70 disabled:opacity-40"
-            style={{ background: "#2c2c2a", color: "var(--brand)" }}
+            style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
           >
             <Plus size={16} />
             {t("cashPosition.record")}

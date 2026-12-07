@@ -18,6 +18,12 @@ interface SheetProps {
    * values keeps a visible Cancel/action where one is genuinely needed.
    */
   closeButton?: boolean;
+  /**
+   * Keep the title for assistive technology without drawing it (owner's instruction,
+   * 2026-12-04): an action sheet is a list of actions, not a second page heading. Menus that
+   * only carry actions pass this; forms and pickers keep their visible title.
+   */
+  hideTitle?: boolean;
   /** Optional single trailing icon action, as on the reference board. */
   actionIcon?: LucideIcon;
   actionLabel?: string;
@@ -26,6 +32,11 @@ interface SheetProps {
   maxHeight?: string;
   /** A centred popup instead of the bottom sheet, for a short confirmation of state. */
   centered?: boolean;
+  /**
+   * Draw the sheet edge-to-edge at the bottom, without the floating-card margin. Action menus use
+   * this so their grouped rows sit on the sheet itself instead of becoming a card inside a card.
+   */
+  flush?: boolean;
 }
 
 /**
@@ -47,6 +58,7 @@ export default function Sheet({
   title,
   onClose,
   closeButton = false,
+  hideTitle = false,
   actionIcon: ActionIcon,
   actionLabel,
   onAction,
@@ -56,6 +68,7 @@ export default function Sheet({
   // left no backdrop to tap.
   maxHeight = "min(76dvh, calc(100dvh - 92px))",
   centered = false,
+  flush = false,
 }: SheetProps) {
   const t = useT();
   const { mounted, leaving, finishExit } = usePresence(open, SHEET_MS);
@@ -76,44 +89,52 @@ export default function Sheet({
       // A floating card, not a wall: on any screen the sheet keeps a margin from the edges and caps
       // its own width, so a tablet or a wide preview does not stretch one sheet across the page.
       className={`fixed inset-0 z-50 flex flex-col ds-backdrop ${
-        centered ? "items-center justify-center p-6" : "justify-end px-4 pb-4"
+        centered
+          ? "items-center justify-center p-6"
+          : flush
+            ? "justify-end"
+            : "justify-end px-4 pb-4"
       } ${leaving ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"}`}
       onClick={leaving ? undefined : onClose}
     >
       <div
-        className={`ds-sheet w-full mx-auto flex flex-col ${centered ? "max-w-[380px]" : "max-w-[520px]"} rounded-[24px] ${
-          leaving ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
-        }`}
+        className={`ds-sheet w-full mx-auto flex flex-col ${centered ? "max-w-[412px]" : "max-w-[552px]"} ${
+          flush ? "rounded-t-[24px]" : "rounded-[24px]"
+        } ${leaving ? "ds-anim-sheet-out" : "ds-anim-sheet-in"}`}
         style={{ maxHeight }}
         onAnimationEnd={finishExit}
         onClick={(e) => e.stopPropagation()}
       >
         {!centered && <div className="ds-grabber" />}
 
-        <div className="relative flex items-center justify-center px-16 pt-3 pb-2">
-          {closeButton && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t("common.close")}
-              data-testid="sheet-close"
-              className="ds-iconbtn absolute start-4"
-            >
-              <X size={18} />
-            </button>
-          )}
-          <p className="ds-title-sheet text-center">{title}</p>
-          {ActionIcon && (
-            <button
-              type="button"
-              onClick={onAction}
-              aria-label={actionLabel}
-              className="ds-iconbtn absolute end-4"
-            >
-              <ActionIcon size={18} />
-            </button>
-          )}
-        </div>
+        {hideTitle ? (
+          <h2 className="sr-only">{title}</h2>
+        ) : (
+          <div className="relative flex items-center justify-center px-16 pt-3 pb-2">
+            {closeButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t("common.close")}
+                data-testid="sheet-close"
+                className="ds-iconbtn absolute start-4"
+              >
+                <X size={18} />
+              </button>
+            )}
+            <p className="ds-title-sheet text-center">{title}</p>
+            {ActionIcon && (
+              <button
+                type="button"
+                onClick={onAction}
+                aria-label={actionLabel}
+                className="ds-iconbtn absolute end-4"
+              >
+                <ActionIcon size={18} />
+              </button>
+            )}
+          </div>
+        )}
 
         {/*
           `min-h-0` belongs with `overflow-y-auto` here: a flex item's default `min-height` is its

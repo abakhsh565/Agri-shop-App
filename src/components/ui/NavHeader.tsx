@@ -23,9 +23,11 @@ interface NavHeaderProps {
    * same either way — this only changes the glyph and the name a screen reader announces.
    */
   backIcon?: "arrow" | "close";
+  /** A settings sub-screen reads its title from the leading edge, beside the back arrow. */
+  align?: "center" | "start";
 }
 
-export default function NavHeader({ title, backTo, historyBack, onBack, right, noBack, backIcon = "arrow" }: NavHeaderProps) {
+export default function NavHeader({ title, backTo, historyBack, onBack, right, noBack, backIcon = "arrow", align = "center" }: NavHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   function handleBack() {
@@ -73,7 +75,7 @@ export default function NavHeader({ title, backTo, historyBack, onBack, right, n
         </button>
       )}
       <p
-        className="text-15 font-bold w-full text-center"
+        className={`text-15 font-bold w-full ${align === "center" ? "text-center" : "text-start ps-14"}`}
         style={{ color: "var(--text-primary)" }}
       >
         {title}

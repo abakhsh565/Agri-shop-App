@@ -8,7 +8,7 @@ import ListRow from "@/components/ui/ListRow";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { SkeletonList } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDateTime } from "@/lib/formatters";
+import { formatCurrencyExact, formatDateTime } from "@/lib/formatters";
 import {
   calculatePaymentStatus,
   getPaymentStatusColor,
@@ -405,7 +405,7 @@ export default function SaleDetailView() {
               {creditState && (
                 <p className="ds-row-meta truncate" style={{ color: creditState.color }}>
                   {t("creditOverrides.limitUsed", {
-                    outstanding: formatCurrency(customer.outstandingBalance),
+                    outstanding: formatCurrencyExact(customer.outstandingBalance),
                     pct: String(creditPct),
                   })}
                 </p>
@@ -417,8 +417,8 @@ export default function SaleDetailView() {
                   is stated once, on the line under his name, so it is not repeated here. */}
               <div className="flex items-stretch">
                 {[
-                  { label: t("saleDetail.thisSale"), value: formatCurrency(sale.totalAmount) },
-                  { label: t("saleDetail.customerPaid"), value: formatCurrency(sale.amountPaid) },
+                  { label: t("saleDetail.thisSale"), value: formatCurrencyExact(sale.totalAmount) },
+                  { label: t("saleDetail.customerPaid"), value: formatCurrencyExact(sale.amountPaid) },
                 ].map((stat, index) => (
                   <div
                     key={stat.label}
@@ -456,7 +456,7 @@ export default function SaleDetailView() {
                   key={item.id}
                   tile={<ProductThumb name={item.productName} imageUrl={product?.imageUrl} />}
                   title={`${item.productName} ${item.variantName}`}
-                  meta={`${item.qty} × ${formatCurrency(item.unitPrice)}`}
+                  meta={`${item.qty} × ${formatCurrencyExact(item.unitPrice)}`}
                   description={
                     returned > 0
                       ? fullyReturned
@@ -465,7 +465,7 @@ export default function SaleDetailView() {
                       : undefined
                   }
                   trailing={
-                    <p className="text-14 font-bold shrink-0 tabular-nums">{formatCurrency(item.lineTotal)}</p>
+                    <p className="text-14 font-bold shrink-0 tabular-nums">{formatCurrencyExact(item.lineTotal)}</p>
                   }
                 />
               );
@@ -480,36 +480,36 @@ export default function SaleDetailView() {
                     paid against it, and the total closes the group: read top to bottom it
                     is the ledger line a shopkeeper says out loud — "4,750 of goods, 4,050
                     still on him, he has given 700, 4,750 in all". */}
-                <AmountRow label={t("sale.subtotal")} value={formatCurrency(sale.subtotal)} />
+                <AmountRow label={t("sale.subtotal")} value={formatCurrencyExact(sale.subtotal)} />
                 {/* The discount that was given at the counter is part of what this bill was, so
                     it is a line in the arithmetic rather than a smaller subtotal that nobody
                     can explain later (owner, 2026-11-17). */}
                 {(sale.discount ?? 0) > 0 && (
                   <AmountRow
                     label={t("sale.discount")}
-                    value={`-${formatCurrency(sale.discount ?? 0)}`}
+                    value={`-${formatCurrencyExact(sale.discount ?? 0)}`}
                     tone="var(--error)"
                   />
                 )}
                 {sale.taxAmount > 0 && (
-                  <AmountRow label={t("saleDetail.tax")} value={formatCurrency(sale.taxAmount)} />
+                  <AmountRow label={t("saleDetail.tax")} value={formatCurrencyExact(sale.taxAmount)} />
                 )}
                 {totalReturned > 0 && (
                   <AmountRow
                     label={t("saleDetail.returns")}
-                    value={`-${formatCurrency(totalReturned)}`}
+                    value={`-${formatCurrencyExact(totalReturned)}`}
                     tone="var(--error)"
                   />
                 )}
                 {owes && (
                   <AmountRow
                     label={t("sales.outstandingBalance")}
-                    value={formatCurrency(sale.outstandingBalance)}
+                    value={formatCurrencyExact(sale.outstandingBalance)}
                     tone="var(--warning)"
                     strong
                   />
                 )}
-                <AmountRow label={t("sales.amountPaid")} value={formatCurrency(sale.amountPaid)} />
+                <AmountRow label={t("sales.amountPaid")} value={formatCurrencyExact(sale.amountPaid)} />
                 <div
                   className="flex items-baseline justify-between gap-3 pt-3 mt-1"
                   style={{ borderTop: "1px solid var(--divider)" }}
@@ -518,7 +518,7 @@ export default function SaleDetailView() {
                     {t("saleSuccess.totalAmount")}
                   </span>
                   <span className="text-20 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
-                    {formatCurrency(sale.totalAmount)}
+                    {formatCurrencyExact(sale.totalAmount)}
                   </span>
                 </div>
               </div>
@@ -564,7 +564,7 @@ export default function SaleDetailView() {
                 <span className="text-13 font-semibold tabular-nums" style={{ color: "var(--text-secondary)" }}>
                   {summary.cogs === 0 && summary.unknownLines > 0
                     ? t("saleDetail.costNotRecorded")
-                    : formatCurrency(Math.round(baseCost))}
+                    : formatCurrencyExact(Math.round(baseCost))}
                 </span>
               </div>
               <div className="flex justify-between items-center pt-2" style={{ borderTop: "1px solid var(--divider)" }}>
@@ -574,7 +574,7 @@ export default function SaleDetailView() {
                 <span className="text-17 font-bold tabular-nums" style={{ color: "var(--brand-dark)" }}>
                   {profit.kind === "unknown"
                     ? "—"
-                    : `${profit.kind === "atLeast" ? t("saleDetail.atLeast") + " " : ""}${formatCurrency(Math.round(netProfit))}`}
+                    : `${profit.kind === "atLeast" ? t("saleDetail.atLeast") + " " : ""}${formatCurrencyExact(Math.round(netProfit))}`}
                   {profit.kind !== "unknown" && (
                     <span className="text-12 font-medium ms-2" style={{ color: "var(--text-secondary)" }}>
                       {margin}%
@@ -614,14 +614,14 @@ export default function SaleDetailView() {
                   description={[
                     ...ret.items.map(
                       (rit) =>
-                        `${rit.productName} ${rit.variantName} × ${rit.qty} — ${formatCurrency(rit.unitPrice * rit.qty)}`
+                        `${rit.productName} ${rit.variantName} × ${rit.qty} — ${formatCurrencyExact(rit.unitPrice * rit.qty)}`
                     ),
                     ...(ret.reason ? [`${t("saleDetail.reason")} ${ret.reason}`] : []),
                   ].join(" · ")}
                   value={ret.resolution === "refund_cash" ? t("saleDetail.cashRefund") : t("saleDetail.creditNote")}
                   trailing={
                     <span className="text-13 font-bold tabular-nums shrink-0" style={{ color: "var(--error)" }}>
-                      -{formatCurrency(ret.totalRefund)}
+                      -{formatCurrencyExact(ret.totalRefund)}
                     </span>
                   }
                 />

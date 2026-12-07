@@ -1,36 +1,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Mail } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
-import Photo from "@/components/ui/Photo";
 import NavHeader from "@/components/ui/NavHeader";
+import ListCard from "@/components/ui/ListCard";
+import ListRow from "@/components/ui/ListRow";
+import CoOwnerAvatar from "@/components/people/CoOwnerAvatar";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { isCurrentUserOwner } from "@/lib/tenantContext";
 import { coOwnerEnabled } from "@/lib/experience";
-import { useCoOwnersStore, type CoOwnerStatus } from "@/stores/coOwnersStore";
 
-const STATUS_LABEL: Record<CoOwnerStatus, string> = {
-  active: "coOwners.statusActive",
-  invited: "coOwners.statusInvited",
-  suspended: "coOwners.statusSuspended",
-  revoked: "coOwners.statusRevoked",
-};
+import { useAuthStore } from "@/stores/authStore";
+import { useCoOwnersStore, type CoOwnerSummary } from "@/stores/coOwnersStore";
 
-const STATUS_TONE: Record<CoOwnerStatus, { bg: string; fg: string }> = {
-  active: { bg: "color-mix(in srgb, var(--brand) 18%, transparent)", fg: "var(--brand-dark)" },
-  invited: { bg: "var(--tone-sunken)", fg: "var(--text-secondary)" },
-  suspended: { bg: "color-mix(in srgb, #f59e0b 16%, transparent)", fg: "#92400e" },
-  revoked: { bg: "color-mix(in srgb, #ef4444 12%, transparent)", fg: "#b91c1c" },
-};
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+function sentWhen(iso: string, t: ReturnType<typeof useT>): string {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+  if (days === 0) return t("coOwners.sentToday");
+  if (days === 1) return t("coOwners.sentYesterday");
+  return t("coOwners.sentDaysAgo", { count: String(days) });
 }
 
 export default function CoOwnersPage() {
@@ -39,8 +27,9 @@ export default function CoOwnersPage() {
   const navigate = useNavigate();
   const owner = isCurrentUserOwner();
   const enabled = coOwnerEnabled();
+  const currentUser = useAuthStore((s) => s.user);
   const { grants, loading, ready, load } = useCoOwnersStore();
-  const [tab, setTab] = useState<"active" | "archived">("active");
+  const [showArchived, setShowArchived] = useState(false);
 
   useEffect(() => {
     if (owner && enabled) void load();
@@ -50,7 +39,7 @@ export default function CoOwnersPage() {
     return (
       <div className="flex flex-col min-h-full" style={{ background: "var(--background)" }}>
         <StatusBar />
-        <NavHeader title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
+        <NavHeader align="start" title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
         <div className="px-4 pt-6" data-testid="co-owners-not-owner">
           <p className="text-16 font-bold">{t("coOwners.notOwner")}</p>
           <p className="text-13 mt-1" style={{ color: "var(--text-secondary)" }}>
@@ -65,7 +54,7 @@ export default function CoOwnersPage() {
     return (
       <div className="flex flex-col min-h-full" style={{ background: "var(--background)" }}>
         <StatusBar />
-        <NavHeader title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
+        <NavHeader align="start" title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
         <p className="px-4 pt-6 text-13" style={{ color: "var(--text-secondary)" }}>
           {t("coOwners.featureOff")}
         </p>
@@ -73,153 +62,185 @@ export default function CoOwnersPage() {
     );
   }
 
-  // What the Active tab lists is every grant that still stands — active, invited and suspended
-  // alike — so the number on the tab is that list's length, not just the activated ones.
   const liveGrants = grants.filter((g) => g.status !== "revoked");
-  const archivedGrants = grants.filter(
+  const people = liveGrants.filter((g) => g.status !== "invited");
+  const pending = liveGrants.filter((g) => g.status === "invited");
+  const archived = grants.filter(
     (g) => g.status === "revoked" && g.revocationReason !== "ownership_transferred",
   );
-  const archived = archivedGrants.length;
-  const visible = tab === "archived" ? archivedGrants : liveGrants;
+
+  /** A co-owner spans the business; a delegate is limited to the branches chosen for them. */
+  function roleOf(grant: CoOwnerSummary): string {
+    return grant.scope?.branches_mode === "selected"
+      ? t("coOwners.roleDelegate")
+      : t("coOwners.roleCoOwner");
+  }
+
+  function branchLine(grant: CoOwnerSummary): string {
+    if (grant.scope?.branches_mode === "all") return t("coOwners.branchModeAll");
+    if (grant.branches.length > 0) return grant.branches.map((branch) => branch.name).join(" · ");
+    return t("coOwners.branchModeNone");
+  }
+
+  function accessRow(grant: CoOwnerSummary) {
+    return (
+      <ListRow
+        key={grant.id}
+        tile={<CoOwnerAvatar name={grant.name || grant.phone} />}
+        title={grant.name || grant.phone}
+        badge={
+          grant.userId === currentUser?.id ? (
+            <span
+              className="text-9 font-semibold px-2 py-0.5 rounded-full"
+              style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+            >
+              {t("coOwners.you")}
+            </span>
+          ) : undefined
+        }
+        description={`${roleOf(grant)} · ${branchLine(grant)}`}
+        trailing={<ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />}
+        onClick={() => navigate(`${base}/settings/hub/people/co-owners/${grant.id}`)}
+        testId={`co-owner-${grant.id}`}
+      />
+    );
+  }
+
+  function pendingRow(grant: CoOwnerSummary) {
+    return (
+      <ListRow
+        key={grant.id}
+        tile={
+          <span
+            className="size-9 rounded-[8px] flex items-center justify-center shrink-0"
+            style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+            aria-hidden="true"
+          >
+            <Mail size={15} />
+          </span>
+        }
+        title={grant.phone}
+        description={`${roleOf(grant)} · ${sentWhen(grant.invitedAt, t)}`}
+        trailing={
+          <span className="flex items-center gap-2 shrink-0">
+            <span
+              className="text-10 font-semibold px-2 py-1 rounded-full"
+              style={{ background: "var(--warning-bg)", color: "var(--warning)" }}
+            >
+              {t("coOwners.pendingBadge")}
+            </span>
+            <ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />
+          </span>
+        }
+        onClick={() => navigate(`${base}/settings/hub/people/co-owners/${grant.id}`)}
+        testId={`co-owner-${grant.id}`}
+      />
+    );
+  }
+
+  function archivedRow(grant: CoOwnerSummary) {
+    return (
+      <ListRow
+        key={grant.id}
+        tile={<CoOwnerAvatar name={grant.name || grant.phone} />}
+        title={grant.name || grant.phone}
+        description={`${roleOf(grant)} · ${t("coOwners.archived")}`}
+        trailing={<ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />}
+        onClick={() => navigate(`${base}/settings/hub/people/co-owners/${grant.id}`)}
+        testId={`co-owner-${grant.id}`}
+      />
+    );
+  }
 
   return (
     <div
-      className="flex flex-col w-full min-h-full pb-10"
+      className="flex flex-col w-full min-h-full pb-10 co-owner-group"
       style={{ background: "var(--background)", color: "var(--text-primary)" }}
       data-testid="co-owners-page"
     >
       <StatusBar />
-      <NavHeader title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
+      <NavHeader align="start" title={t("coOwners.title")} backTo={`${base}/settings/hub/people`} />
 
-      <div className="px-4 pt-1">
-        <p className="text-12" style={{ color: "var(--text-secondary)" }}>
-          {t("coOwners.subtitle")}
-        </p>
-      </div>
-
-      {/* One action and one list. This page used to open with three counter tiles and then offer
-          four more doors (assign a branch, approvals, transfer ownership); every one of those is
-          either a co-owner's own screen or a shortcut to somewhere else in the app, and together
-          they buried the list of co-owners this page exists to show. */}
-      <div className="px-4 pt-4">
+      <div className="px-4">
         <button
           type="button"
           onClick={() => navigate(`${base}/settings/hub/people/co-owners/new`)}
-          className="w-full h-12 rounded-full flex items-center justify-center gap-2 font-bold text-13 ds-pressable"
-          style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
+          className="w-full h-12 rounded-[10px] flex items-center justify-center text-15 font-medium ds-pressable"
+          style={{
+            background: "transparent",
+            border: "1px solid var(--border-control)",
+            color: "var(--text-primary)",
+          }}
           data-testid="co-owners-add"
         >
-          <Plus size={16} />
-          {t("coOwners.add")}
+          {t("coOwners.inviteCta")}
         </button>
       </div>
 
-      <div className="px-4 pt-4 flex flex-col gap-2.5">
-        <div className="flex gap-1.5" data-testid="co-owners-tabs">
-          <button
-            type="button"
-            onClick={() => setTab("active")}
-            className="h-8 px-3 rounded-full text-11 font-semibold"
-            style={{
-              background: tab === "active" ? "var(--brand)" : "var(--tone-sunken)",
-              color: tab === "active" ? "#0a0a0a" : "var(--text-secondary)",
-            }}
-          >
-            {t("coOwners.tabActive")} · {liveGrants.length}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("archived")}
-            className="h-8 px-3 rounded-full text-11 font-semibold flex items-center gap-1.5"
-            style={{
-              background: tab === "archived" ? "var(--brand)" : "var(--tone-sunken)",
-              color: tab === "archived" ? "#0a0a0a" : "var(--text-secondary)",
-            }}
-            data-testid="co-owners-archived-tab"
-          >
-            <Archive size={12} />
-            {t("coOwners.tabArchived")} · {archived}
-          </button>
-        </div>
+      {loading && !ready && (
+        <p className="text-12 py-8 text-center" style={{ color: "var(--text-secondary)" }}>
+          {t("common.loading")}
+        </p>
+      )}
 
-        {loading && !ready && (
-          <p className="text-12 py-6 text-center" style={{ color: "var(--text-secondary)" }}>
-            {t("common.loading")}
-          </p>
-        )}
-
-        {ready && visible.length === 0 && (
+      {ready && liveGrants.length === 0 && (
+        <div className="px-4 pt-5" data-testid="co-owners-empty">
           <div
-            className="rounded-[var(--radius-tile)] p-5"
-            style={{ background: "var(--tone-card)", border: "1px solid var(--border-control)" }}
-            data-testid="co-owners-empty"
+            className="rounded-[12px] p-5"
+            style={{ background: "var(--background)", boxShadow: "inset 0 0 0 1px var(--divider)" }}
           >
-            <p className="text-15 font-bold">
-              {tab === "archived" ? t("coOwners.emptyArchived") : t("coOwners.empty")}
-            </p>
+            <p className="text-15 font-semibold">{t("coOwners.empty")}</p>
             <p className="text-12 mt-1" style={{ color: "var(--text-secondary)" }}>
-              {tab === "archived" ? t("coOwners.emptyArchivedHint") : t("coOwners.emptyHint")}
+              {t("coOwners.emptyHint")}
             </p>
           </div>
-        )}
+        </div>
+      )}
 
-        {visible.map((grant) => {
-          const tone = STATUS_TONE[grant.status] ?? STATUS_TONE.invited;
-          return (
-            <button
-              key={grant.id}
-              type="button"
-              onClick={() => navigate(`${base}/settings/hub/people/co-owners/${grant.id}`)}
-              className="w-full text-start rounded-[var(--radius-tile)] p-4 ds-pressable"
-              style={{ background: "var(--tone-card)", border: "1px solid var(--border-control)" }}
-              data-testid={`co-owner-${grant.id}`}
-            >
-              <div className="flex items-center gap-3">
-                <Photo
-                  src={grant.photoUrl}
-                  className="size-11 rounded-full object-cover shrink-0"
-                  fallback={
-                    <span
-                      className="size-11 rounded-full flex items-center justify-center text-13 font-bold shrink-0"
-                      style={{ background: "var(--tone-sunken)", color: "var(--text-primary)" }}
-                    >
-                      {initials(grant.name || grant.phone)}
-                    </span>
-                  }
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-14 font-bold truncate">{grant.name}</span>
-                    {/* The body, said on the person: this person is the business's co-owner, not
-                        one of its employees. */}
-                    <span
-                      className="text-9 font-bold px-1.5 py-0.5 rounded-full shrink-0"
-                      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
-                    >
-                      {t("people.coOwner")}
-                    </span>
-                    <span
-                      className="text-10 font-bold px-2 py-0.5 rounded-full shrink-0"
-                      style={{ background: tone.bg, color: tone.fg }}
-                    >
-                      {t(STATUS_LABEL[grant.status] as Parameters<typeof t>[0])}
-                    </span>
-                  </span>
-                  <span className="block text-11 mt-0.5 truncate" style={{ color: "var(--text-secondary)" }} dir="ltr">
-                    {grant.phone}
-                  </span>
-                  <span className="block text-11 mt-1 truncate" style={{ color: "var(--text-tertiary)" }}>
-                    {grant.branches.length > 0
-                      ? grant.branches.map((b) => b.name).join(" · ")
-                      : t("coOwners.noBranches")}
-                  </span>
-                </span>
-                <ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
-              </div>
-            </button>
-          );
-        })}
+      <div className="px-4 pt-5">
+        <p className="ds-section-label mb-2">{t("coOwners.peopleWithAccess")}</p>
+        <ListCard>
+          <ListRow
+            tile={<CoOwnerAvatar name={currentUser?.name || t("coOwners.roleOwner")} />}
+            title={currentUser?.name || t("coOwners.roleOwner")}
+            badge={
+              <span
+                className="text-9 font-semibold px-2 py-0.5 rounded-full"
+                style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+              >
+                {t("coOwners.you")}
+              </span>
+            }
+            description={`${t("coOwners.roleOwner")} · ${t("coOwners.branchModeAll")}`}
+            trailing={<ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />}
+            onClick={() => navigate(`${base}/settings/profile`)}
+            testId="co-owner-owner-row"
+          />
+          {people.map(accessRow)}
+        </ListCard>
       </div>
+
+      {pending.length > 0 && (
+        <div className="px-4 pt-5">
+          <p className="ds-section-label mb-2">{t("coOwners.pendingInvites")}</p>
+          <ListCard>{pending.map(pendingRow)}</ListCard>
+        </div>
+      )}
+
+      {archived.length > 0 && (
+        <div className="px-4 pt-5">
+          <button
+            type="button"
+            onClick={() => setShowArchived((value) => !value)}
+            className="h-8 text-12 font-medium ds-pressable"
+            style={{ color: "var(--text-secondary)" }}
+            data-testid="co-owners-archived-toggle"
+          >
+            {t("coOwners.archived")} · {archived.length}
+          </button>
+          {showArchived && <ListCard>{archived.map(archivedRow)}</ListCard>}
+        </div>
+      )}
     </div>
   );
 }

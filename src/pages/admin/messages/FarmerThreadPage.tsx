@@ -14,6 +14,10 @@ import {
   MapPin,
   Phone,
   Send,
+  Star,
+  Copy,
+  Forward,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -28,12 +32,15 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import LogoTile from "@/components/ui/LogoTile";
 import { useT, tNow, type TranslateFn } from "@/lib/i18n";
+import SheetActionGroups, { type SheetActionGroup } from "@/components/ui/SheetActionGroups";
+import { useUIStore } from "@/stores/uiStore";
 import { pkToday } from "@/lib/pkDate";
 import { useChatViewport } from "@/hooks/useChatViewport";
 import { useShellBase } from "@/lib/useShellBase";
 import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/formatters";
 import { whatsappShareUrl } from "@/lib/appInvite";
-import { checkFarmerRegistration, fetchFarmerCustomerLink } from "@/lib/customerFarmer";
+import { fetchFarmerCustomerLink } from "@/lib/customerFarmer";
+import { useCustomersStore } from "@/stores/customersStore";
 import { playChatSendSound } from "@/lib/chatSound";
 import { PhotoMessage, VoiceNote } from "@/components/chat/MessageMedia";
 import { prepareChatImage } from "@/lib/chatMedia";
@@ -99,13 +106,21 @@ export default function FarmerThreadPage() {
   const media = useFarmerMessagesStore((s) => s.media);
   const sendVoice = useFarmerMessagesStore((s) => s.sendVoice);
   const sendImage = useFarmerMessagesStore((s) => s.sendImage);
-  const reviseOffer = useFarmerMessagesStore((s) => s.reviseOffer);
-  const closeRequest = useFarmerMessagesStore((s) => s.closeRequest);
+  const decideRequest = useFarmerMessagesStore((s) => s.decideRequest);
   const scheduleVisit = useFarmerMessagesStore((s) => s.scheduleVisit);
   const advanceVisit = useFarmerMessagesStore((s) => s.advanceVisit);
   const listOfficers = useFarmerMessagesStore((s) => s.listOfficers);
+  const customers = useCustomersStore((s) => s.customers);
+  const customersReady = useCustomersStore((s) => s.ready);
+  const loadCustomers = useCustomersStore((s) => s.load);
+  const addToast = useUIStore((s) => s.addToast);
 
-  const [draft, setDraft] = useState("");
+  // A failed attempt in the customer's direct chat can resolve to a real thread. The text the
+  // owner already typed travels with that hand-over instead of being thrown away.
+  const initialChatDraftRef = useRef(
+    (location.state as { chatDraft?: string } | null)?.chatDraft ?? "",
+  );
+  const [draft, setDraft] = useState(initialChatDraftRef.current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // A send waits on the farmer registry; saying so is better than looking frozen or shouting an
@@ -117,16 +132,27 @@ export default function FarmerThreadPage() {
   const [linkedCustomerId, setLinkedCustomerId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!customersReady) void loadCustomers();
+  }, [customersReady, loadCustomers]);
+
+  useEffect(() => {
     let active = true;
-    fetchFarmerCustomerLink(farmerId)
-      .then((link) => {
-        if (active) setLinkedCustomerId(link.customer?.id ?? null);
-      })
-      .catch(() => {
-        if (active) setLinkedCustomerId(null);
-      });
+    const load = () =>
+      fetchFarmerCustomerLink(farmerId)
+        .then((link) => {
+          if (active) setLinkedCustomerId(link.customer?.id ?? null);
+        })
+        .catch(() => {
+          if (active) setLinkedCustomerId(null);
+        });
+    void load();
+    // Connecting happens in a sheet over this conversation. When it lands, the header has to lead
+    // to the customer record and the strip has to come down in the same breath.
+    const onChanged = () => void load();
+    window.addEventListener("person-connection-changed", onChanged);
     return () => {
       active = false;
+      window.removeEventListener("person-connection-changed", onChanged);
     };
   }, [farmerId]);
   // Voice: pressing the mic mounts the recorder pill, which owns the microphone, the wave, the
@@ -143,9 +169,9 @@ export default function FarmerThreadPage() {
   const [photoCaption, setPhotoCaption] = useState("");
 
   const [openAsk, setOpenAsk] = useState<AskRef | null>(null);
-  const [offerTotal, setOfferTotal] = useState("");
-  const [offerDue, setOfferDue] = useState("");
-  const [offerNote, setOfferNote] = useState("");
+  // The double tap a state flag cannot stop: two taps in one task both read `busy` as false, and
+  // both would decide the order. The ref is claimed synchronously, before the first await.
+  const decidingRef = useRef(false);
   // The day and the clock are two answers, so the sheet asks them as two fields: the app's own
   // calendar for the day, and a time beside it. A native `datetime-local` showed the raw
   // "mm/dd/yyyy --:--" of the platform, in the platform's language, inside a designed sheet.
@@ -155,6 +181,21 @@ export default function FarmerThreadPage() {
   const [officerId, setOfficerId] = useState("");
   const [officers, setOfficers] = useState<AssignableOfficer[]>([]);
   const [editingVisit, setEditingVisit] = useState(false);
+
+  // ── Message actions (owner, 2026-12-05) ────────────────────────────────────────────────────
+  // A long press on a bubble opens what a messenger owes a message: copy it, keep it, pass it on.
+  // Stars are this phone's own bookmark — the conversation on the server is untouched — so they
+  // survive a reload and belong to one farmer's thread, not to the screen's lifetime.
+  const threads = useFarmerMessagesStore((s) => s.threads);
+  const loadThreads = useFarmerMessagesStore((s) => s.loadThreads);
+  const [actionMessage, setActionMessage] = useState<FarmerMessage | null>(null);
+  const [starred, setStarred] = useState<StarredMessage[]>(() => readStarred(farmerId));
+  const [starsOpen, setStarsOpen] = useState(false);
+  const [forwardOpen, setForwardOpen] = useState(false);
+  const [forwardBusy, setForwardBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<FarmerMessage | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const removeMessage = useFarmerMessagesStore((s) => s.removeMessage);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const atBottomRef = useRef(true);
@@ -167,6 +208,82 @@ export default function FarmerThreadPage() {
   useChatViewport();
 
   const current = thread && thread.farmer.id === farmerId ? thread : null;
+
+  useEffect(() => {
+    // The thread is a different farmer after a forward lands on another conversation.
+    setStarred(readStarred(farmerId));
+  }, [farmerId]);
+
+  useEffect(() => {
+    if (forwardOpen && threads.length === 0) void loadThreads().catch(() => {});
+  }, [forwardOpen, threads.length, loadThreads]);
+
+  function toggleStar(message: FarmerMessage) {
+    const exists = starred.some((row) => row.id === message.id);
+    const next = exists
+      ? starred.filter((row) => row.id !== message.id)
+      : [
+          { id: message.id, body: message.body, at: message.created_at, direction: message.direction },
+          ...starred,
+        ].slice(0, 200);
+    setStarred(next);
+    writeStarred(farmerId, next);
+  }
+
+  /** Remove one message for both sides, after the confirm sheet has asked. */
+  async function deleteMessage() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setError("");
+    try {
+      await removeMessage(farmerId, deleteTarget.id);
+      // A kept message that no longer exists is not kept anywhere: drop its bookmark too.
+      const next = starred.filter((row) => row.id !== deleteTarget.id);
+      setStarred(next);
+      writeStarred(farmerId, next);
+      setDeleteTarget(null);
+      addToast(t("chat.deleted"), "success");
+    } catch {
+      setError(t("chat.actionFailed"));
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  async function copyMessage(message: FarmerMessage) {
+    try {
+      await navigator.clipboard.writeText(message.body);
+    } catch {
+      // A WebView without the async clipboard still has the old selection command.
+      const area = document.createElement("textarea");
+      area.value = message.body;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(area);
+      }
+    }
+    addToast(t("chat.copied"), "success");
+  }
+
+  async function forwardTo(targetId: string) {
+    if (!actionMessage || forwardBusy) return;
+    setForwardBusy(true);
+    try {
+      await send(targetId, actionMessage.body, "app");
+      setForwardOpen(false);
+      setActionMessage(null);
+      addToast(t("chat.forwarded"), "success");
+    } catch {
+      addToast(t("chat.actionFailed"), "error");
+    } finally {
+      setForwardBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!farmerId) return;
@@ -188,11 +305,8 @@ export default function FarmerThreadPage() {
   useEffect(() => {
     if (!openAsk || !current) return;
     if (openAsk.kind === "credit") {
-      const request = current.requests.find((r) => r.id === openAsk.id);
-      if (!request) return;
-      setOfferTotal(String(request.offer_total ?? request.requested_amount ?? ""));
-      setOfferDue(request.offer_due_on ?? "");
-      setOfferNote(request.offer_note ?? "");
+      // The order sheet is read-only now: the farmer stated the terms, the shop answers.
+      return;
     } else {
       const visit = current.visits.find((v) => v.id === openAsk.id);
       if (!visit) return;
@@ -385,75 +499,50 @@ export default function FarmerThreadPage() {
     atBottomRef.current = true;
     try {
       /*
-       * This chat is a Farmer App channel: a number the app does not know cannot receive anything,
-       * and the send never falls back to opening WhatsApp. The answer is retried, because one empty
-       * reply is not proof, and a "no" turns the bubble already on screen into the error.
+       * SEND FIRST, ASK WHY ONLY IF IT IS REFUSED.
+       *
+       * This used to call `farmer_registration_check` up to three times with 1.2 s between every
+       * attempt *before* sending anything — up to 2.4 s of waiting on every message, on a screen
+       * whose whole promise is "instant", and an extra round trip that could fail on its own. The
+       * check cannot see anything the send does not already enforce server-side:
+       * `send_farmer_message` refuses a number with no live credential itself. So the happy path is
+       * one call, and the same refusal is translated for the owner only when it actually happens.
        */
-      let check = await checkFarmerRegistration(farmer.phone);
-      for (let attempt = 1; attempt < 3 && !(check.registered && check.app_ready); attempt++) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1200));
-        check = await checkFarmerRegistration(farmer.phone);
-      }
-      if (!check.registered || !check.app_ready) {
-        setGhost((g) => (g ? { ...g, failed: true } : g));
-        setError(t("chat.notDeliveredReason", { name: farmer.name }));
-        return;
-      }
       await send(farmerId, text, "app");
       await loadThread(farmerId);
       setGhost(null);
-    } catch {
+    } catch (err) {
       setGhost((g) => (g ? { ...g, failed: true } : g));
-      setError(t("messages.actionFailed"));
+      const message = err instanceof Error ? err.message : "";
+      setError(
+        /not opened the farmer app|not linked to this shop/i.test(message)
+          ? t("chat.notDeliveredReason", { name: farmer.name })
+          : t("messages.actionFailed"),
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  async function submitOffer() {
+  /**
+   * The shop's whole answer. The farmer already chose the products, the payment and the delivery,
+   * so there is nothing to rewrite and nothing to send back: one tap settles it, and the server
+   * writes the answer into this conversation (which is what reaches him).
+   */
+  async function decideCredit(accept: boolean) {
     if (!openCredit) return;
-    const total = Number(offerTotal);
-    if (!Number.isFinite(total) || total <= 0) {
-      setError(t("messages.validTotal"));
-      return;
-    }
+    if (decidingRef.current) return;
+    decidingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      await reviseOffer({
-        requestId: openCredit.id,
-        lines: [
-          {
-            name: offerNote.trim() || t("messages.creditRequest"),
-            qty: 1,
-            unit: "",
-            price: total,
-          },
-        ],
-        total,
-        dueOn: offerDue || null,
-        note: offerNote || null,
-      });
+      await decideRequest(openCredit.id, accept);
       await loadThread(farmerId);
       closeAsk();
     } catch {
       setError(t("messages.actionFailed"));
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function closeCredit() {
-    if (!openCredit) return;
-    setBusy(true);
-    setError("");
-    try {
-      await closeRequest(openCredit.id);
-      await loadThread(farmerId);
-      closeAsk();
-    } catch {
-      setError(t("messages.actionFailed"));
-    } finally {
+      decidingRef.current = false;
       setBusy(false);
     }
   }
@@ -532,6 +621,9 @@ export default function FarmerThreadPage() {
   }
 
   const farmer = current.farmer;
+  // A connected customer's own photo is the real face of this conversation; initials are only
+  // the fallback while no record is linked or the record has no picture.
+  const linkedCustomer = linkedCustomerId ? customers.find((row) => row.id === linkedCustomerId) ?? null : null;
 
   // The one ask still waiting on the shop, surfaced above the composer so answering never
   // depends on scrolling back through the conversation to find it.
@@ -574,10 +666,16 @@ export default function FarmerThreadPage() {
         <button
           type="button"
           onClick={() => {
-            // One person, one screen: a linked farmer opens the customer record. Before that, the
-            // short contact page is all there is — who he is, and the action that connects him.
+            // One person, one screen, but only when that customer is visible in this branch. A
+            // shop-wide link can point at a customer whose activity is in another branch; opening
+            // that id here renders "record no longer available". Until the customer list has
+            // answered, use the farmer's own page, which makes the same decision with data.
+            const linkedVisible =
+              linkedCustomerId && customersReady
+                ? customers.some((row) => row.id === linkedCustomerId)
+                : false;
             navigate(
-              linkedCustomerId
+              linkedCustomerId && linkedVisible
                 ? `${base}/customers/${linkedCustomerId}`
                 : `${base}/messages/${farmerId}/profile`,
             );
@@ -586,7 +684,7 @@ export default function FarmerThreadPage() {
           className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
           data-testid="farmer-open-profile"
         >
-          <LogoTile name={farmer.name} size={38} />
+          <LogoTile name={farmer.name} src={linkedCustomer?.imageUrl} size={38} />
           <span className="min-w-0 flex flex-col">
             <span className="text-16 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
               {farmer.name}
@@ -600,6 +698,24 @@ export default function FarmerThreadPage() {
               </span>
             )}
           </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setStarsOpen(true)}
+          aria-label={t("chat.starred")}
+          className="relative flex size-11 shrink-0 items-center justify-center"
+          style={{ color: starred.length ? "var(--brand-dark)" : "var(--text-secondary)" }}
+          data-testid="farmer-starred"
+        >
+          <Star size={18} strokeWidth={1.5} fill={starred.length ? "currentColor" : "none"} />
+          {starred.length > 0 && (
+            <span
+              className="absolute end-1 top-1 min-w-4 rounded-full px-1 text-9 font-bold leading-4 text-center"
+              style={{ background: "var(--brand)", color: "#0a0a0a" }}
+            >
+              {starred.length}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -666,6 +782,8 @@ export default function FarmerThreadPage() {
                     message={entry.message}
                     file={media[entry.message.id]}
                     undelivered={undeliveredIds.has(entry.message.id)}
+                    starred={starred.some((row) => row.id === entry.message.id)}
+                    onLongPress={() => setActionMessage(entry.message)}
                   />
                 );
               if (entry.kind === "credit") {
@@ -806,6 +924,7 @@ export default function FarmerThreadPage() {
           )}
           {!voiceActive && (
             <textarea
+              autoFocus
               value={draft}
               rows={1}
               onChange={(e) => {
@@ -864,6 +983,9 @@ export default function FarmerThreadPage() {
         open={Boolean(openAsk)}
         title={openVisit ? t("messages.visitRequest") : t("messages.creditRequest")}
         onClose={closeAsk}
+        /* The owner asked for the cross back on the order sheet (2026-12-04): closing a decision
+           without answering it must be one visible tap, not a swipe or the back gesture. */
+        closeButton
       >
         {openCredit && (
           <div className="px-4 pb-6 flex flex-col gap-3">
@@ -895,6 +1017,32 @@ export default function FarmerThreadPage() {
               <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
                 {formatDateTime(openCredit.created_at)}
               </span>
+              {openCredit.payment_type && (
+                <span className="flex items-baseline justify-between gap-3 text-12 pt-2" style={{ borderTop: "1px solid var(--divider)" }}>
+                  <span style={{ color: "var(--text-secondary)" }}>
+                    {openCredit.payment_type === "full" ? t("messages.fullPayment") : t("messages.creditPayment")}
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {openCredit.payment_type === "full"
+                      ? formatCurrency(openCredit.requested_amount ?? 0)
+                      : `${formatCurrency(openCredit.pay_now ?? 0)} ${t("messages.paidNow")}`}
+                  </span>
+                </span>
+              )}
+              {openCredit.payment_type === "credit" && (
+                <span className="flex items-baseline justify-between gap-3 text-12">
+                  <span style={{ color: "var(--text-secondary)" }}>{t("messages.onCredit")}</span>
+                  <span className="tabular-nums">
+                    {formatCurrency(Math.max(0, (openCredit.requested_amount ?? 0) - (openCredit.pay_now ?? 0)))}
+                  </span>
+                </span>
+              )}
+              {openCredit.delivery_option && (
+                <span className="flex items-baseline justify-between gap-3 text-12">
+                  <span style={{ color: "var(--text-secondary)" }}>{t("messages.deliveryOption")}</span>
+                  <span>{openCredit.delivery_option}</span>
+                </span>
+              )}
               {openCredit.offer_total != null && (
                 <span className="text-12 mt-1" style={{ color: "var(--brand-dark)" }}>
                   {t("messages.yourOffer")}: {formatCurrency(openCredit.offer_total)}
@@ -904,33 +1052,36 @@ export default function FarmerThreadPage() {
 
             {openCredit.status === "submitted" || openCredit.status === "offer_sent" ? (
               <>
-                <Input
-                  label={t("messages.total")}
-                  value={offerTotal}
-                  onChange={(e) => setOfferTotal(e.target.value)}
-                  inputMode="numeric"
-                />
-                <Input
-                  label={t("messages.dueOn")}
-                  type="date"
-                  value={offerDue}
-                  onChange={(e) => setOfferDue(e.target.value)}
-                />
-                <Input
-                  label={t("messages.note")}
-                  value={offerNote}
-                  onChange={(e) => setOfferNote(e.target.value)}
-                />
-                <Button fullWidth loading={busy} onClick={() => void submitOffer()} testId="request-send-offer">
-                  {openCredit.offer_total == null ? t("messages.sendOffer") : t("messages.changeTerms")}
+                {error && (
+                  <p className="text-11" style={{ color: "var(--error)" }} data-testid="order-error">
+                    {error}
+                  </p>
+                )}
+                {/* Two answers, nothing else. The negotiation this sheet used to carry is gone:
+                    the farmer stated the products, the payment and the delivery, so the shop's
+                    decision is accept or reject. */}
+                <Button
+                  variant="cta"
+                  fullWidth
+                  loading={busy}
+                  onClick={() => void decideCredit(true)}
+                  testId="order-accept"
+                >
+                  {t("messages.acceptOrder")}
                 </Button>
-                <Button variant="ghost" fullWidth disabled={busy} onClick={() => void closeCredit()}>
-                  {t("messages.closeRequest")}
+                <Button
+                  variant="outline"
+                  fullWidth
+                  disabled={busy}
+                  onClick={() => void decideCredit(false)}
+                  testId="order-reject"
+                >
+                  {t("messages.rejectOrder")}
                 </Button>
               </>
             ) : (
-              <p className="text-13" style={{ color: "var(--text-secondary)" }}>
-                {t("messages.creditDone")}
+              <p className="text-13" style={{ color: "var(--text-secondary)" }} data-testid="order-answered">
+                {t("messages.orderAnswered")}
               </p>
             )}
           </div>
@@ -942,7 +1093,7 @@ export default function FarmerThreadPage() {
                 farmer asked for. Everything the owner needs to decide sits above the fields. */}
             <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={{ background: "var(--tone-sunken)" }}>
               <div className="flex items-center gap-2.5">
-                <LogoTile name={farmer.name} size={34} />
+                <LogoTile name={farmer.name} src={linkedCustomer?.imageUrl} size={34} />
                 <div className="min-w-0 flex-1">
                   <p className="text-13 font-semibold truncate">{farmer.name}</p>
                   <p className="text-11 truncate" style={{ color: "var(--text-secondary)" }}>
@@ -1194,6 +1345,185 @@ export default function FarmerThreadPage() {
           )}
         </Sheet>
 
+        {/* Long press on a bubble. The rows use the app's one action-sheet design: separate
+            rounded cards, no heading, so this sheet matches every three-dot menu. */}
+        <Sheet
+          open={actionMessage !== null}
+          title={t("chat.messageActions")}
+          onClose={() => setActionMessage(null)}
+          hideTitle
+          flush
+        >
+          <SheetActionGroups
+            groups={[
+              {
+                id: "message",
+                title: "",
+                actions: [
+                  {
+                    id: "copy",
+                    icon: Copy,
+                    title: t("chat.copy"),
+                    onClick: () => {
+                      if (actionMessage) void copyMessage(actionMessage);
+                      setActionMessage(null);
+                    },
+                  },
+                  {
+                    id: "star",
+                    icon: Star,
+                    title: starred.some((row) => row.id === actionMessage?.id)
+                      ? t("chat.unstar")
+                      : t("chat.star"),
+                    onClick: () => {
+                      if (actionMessage) toggleStar(actionMessage);
+                      setActionMessage(null);
+                    },
+                  },
+                  {
+                    id: "forward",
+                    icon: Forward,
+                    title: t("chat.forward"),
+                    onClick: () => setForwardOpen(true),
+                  },
+                ],
+              },
+              {
+                id: "delete",
+                title: "",
+                actions: [
+                  {
+                    id: "delete-message",
+                    icon: Trash2,
+                    title: t("chat.delete"),
+                    danger: true,
+                    onClick: () => {
+                      if (actionMessage) setDeleteTarget(actionMessage);
+                      setActionMessage(null);
+                    },
+                  },
+                ],
+              },
+            ] as SheetActionGroup[]}
+          />
+        </Sheet>
+
+        {/* Deleting is the one action that cannot be taken back, so it gets its own question
+            instead of one tap in a list. */}
+        <Sheet
+          open={deleteTarget !== null}
+          title={t("chat.deleteTitle")}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <div className="px-4 pb-6 flex flex-col gap-3">
+            <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+              {t("chat.deleteBody")}
+            </p>
+            <Button
+              variant="danger"
+              fullWidth
+              loading={deleteBusy}
+              onClick={() => void deleteMessage()}
+              testId="chat-delete-confirm"
+            >
+              {t("chat.delete")}
+            </Button>
+            <Button variant="ghost" fullWidth disabled={deleteBusy} onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </Sheet>
+
+        {/* The kept messages, apart from the stream: the owner does not have to scroll back to
+            find the promise they meant to come back to. */}
+        <Sheet
+          open={starsOpen}
+          title={t("chat.starred")}
+          onClose={() => setStarsOpen(false)}
+          maxHeight="70vh"
+        >
+          <div className="px-4 pb-2 flex flex-col gap-2" data-testid="starred-list">
+            {starred.length === 0 ? (
+              <p className="text-13 py-6 text-center" style={{ color: "var(--text-secondary)" }}>
+                {t("chat.noStarred")}
+              </p>
+            ) : (
+              starred.map((row) => (
+                <div
+                  key={row.id}
+                  className="ds-card p-3 flex items-start gap-3"
+                  data-testid={`starred-${row.id}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-13 whitespace-pre-wrap break-words" style={{ color: "var(--text-primary)" }}>
+                      {row.body || t("messages.photoAttached")}
+                    </p>
+                    <p className="mt-1 text-10" style={{ color: "var(--text-tertiary)" }}>
+                      {row.direction === "owner" ? t("chat.you") : farmer.name} · {formatDateTime(row.at)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toggleStar({ id: row.id, body: row.body, created_at: row.at, direction: row.direction } as FarmerMessage)
+                    }
+                    aria-label={t("chat.unstar")}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: "var(--surface-2)", color: "var(--brand-dark)" }}
+                  >
+                    <Star size={15} fill="currentColor" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </Sheet>
+
+        {/* Forwarding is a send, not a copy: the person chosen receives the message in their own
+            conversation, through the same RPC as typing it. */}
+        <Sheet
+          open={forwardOpen}
+          title={t("chat.forwardTo")}
+          onClose={() => {
+            setForwardOpen(false);
+            setActionMessage(null);
+          }}
+          maxHeight="70vh"
+        >
+          <div className="px-4 pb-2 flex flex-col gap-2">
+            {threads.filter((row) => row.farmer_id !== farmerId).length === 0 ? (
+              <p className="text-13 py-6 text-center" style={{ color: "var(--text-secondary)" }}>
+                {t("chat.noOtherChats")}
+              </p>
+            ) : (
+              threads
+                .filter((row) => row.farmer_id !== farmerId)
+                .map((row) => (
+                  <button
+                    key={row.farmer_id}
+                    type="button"
+                    disabled={forwardBusy}
+                    onClick={() => void forwardTo(row.farmer_id)}
+                    className="w-full min-h-14 flex items-center gap-3 rounded-[var(--radius-card)] px-3 py-2 text-start disabled:opacity-50"
+                    style={{ background: "var(--tone-card)" }}
+                    data-testid={`forward-${row.farmer_id}`}
+                  >
+                    <LogoTile name={row.name} size={38} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-13 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                        {row.name}
+                      </span>
+                      <span className="block text-11 truncate" style={{ color: "var(--text-secondary)" }}>
+                        {row.phone}
+                      </span>
+                    </span>
+                    <Forward size={16} style={{ color: "var(--text-tertiary)" }} />
+                  </button>
+                ))
+            )}
+          </div>
+        </Sheet>
+
       </Sheet>
     </div>
   );
@@ -1204,16 +1534,74 @@ function MessageBubble({
   message,
   file,
   undelivered = false,
+  starred = false,
+  onLongPress,
 }: {
   message: FarmerMessage;
   file?: { kind: "voice" | "image"; duration_ms: number | null };
   /** The registry said this number has no Farmer App account: the tick becomes the error. */
   undelivered?: boolean;
+  starred?: boolean;
+  /** Opens the copy / star / forward sheet. A long press, not a tap: a tap is for reading. */
+  onLongPress?: () => void;
 }) {
   const t = useT();
   const mine = message.direction === "owner";
+  const pressTimer = useRef<number | null>(null);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+
+  function cancelPress() {
+    if (pressTimer.current !== null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+    pressStart.current = null;
+  }
+
+  function beginPress(x: number, y: number) {
+    if (!onLongPress) return;
+    pressStart.current = { x, y };
+    pressTimer.current = window.setTimeout(() => {
+      pressTimer.current = null;
+      onLongPress();
+    }, 450);
+  }
+
+  function movePress(x: number, y: number) {
+    const start = pressStart.current;
+    if (!start) return;
+    // A finger that travels is scrolling the transcript, not holding a message.
+    if (Math.abs(x - start.x) > 8 || Math.abs(y - start.y) > 8) cancelPress();
+  }
+
   return (
-    <div className={`flex chat-bubble-in ${mine ? "justify-end" : "justify-start"}`} data-testid={`message-${message.id}`}>
+    <div
+      className={`flex chat-bubble-in ${mine ? "justify-end" : "justify-start"}`}
+      data-testid={`message-${message.id}`}
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        if (touch) beginPress(touch.clientX, touch.clientY);
+      }}
+      onTouchMove={(event) => {
+        const touch = event.touches[0];
+        if (touch) movePress(touch.clientX, touch.clientY);
+      }}
+      onTouchEnd={cancelPress}
+      onTouchCancel={cancelPress}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse") beginPress(event.clientX, event.clientY);
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse") movePress(event.clientX, event.clientY);
+      }}
+      onPointerUp={cancelPress}
+      onPointerLeave={cancelPress}
+      onContextMenu={(event) => {
+        if (!onLongPress) return;
+        event.preventDefault();
+        onLongPress();
+      }}
+    >
       <div
         className="relative max-w-[82%] px-3 py-2"
         style={{
@@ -1233,6 +1621,7 @@ function MessageBubble({
           <p className="text-14 whitespace-pre-wrap break-words">{message.body}</p>
         ) : null}
         <span className="mt-1 flex items-center justify-end gap-1 text-10" style={{ color: "var(--text-tertiary)" }}>
+          {starred && <Star size={10} fill="currentColor" style={{ color: "var(--brand-dark)" }} />}
           {mine && message.channel === "whatsapp" && <span>{t("messages.viaWhatsapp")}</span>}
           <span>{formatTime(message.created_at)}</span>
           {mine &&
@@ -1257,63 +1646,117 @@ function CreditCard({ request, onOpen }: { request: CreditRequest; onOpen: () =>
   const t = useT();
   const amount = request.offer_total ?? request.requested_amount ?? 0;
   const open = request.status === "submitted";
+  const lines = request.request_lines ?? [];
   return (
     <div className="flex justify-center">
       <button
         type="button"
         onClick={onOpen}
-        className="w-full p-3 flex flex-col gap-2 text-start"
-        style={{ background: "var(--tone-card)", borderRadius: 16, color: "var(--text-primary)" }}
+        className="w-full flex flex-col text-start overflow-hidden ds-pressable"
+        style={{
+          background: "var(--tone-card)",
+          borderRadius: 18,
+          border: "1px solid var(--hairline)",
+          color: "var(--text-primary)",
+        }}
         data-testid={`chat-credit-${request.id}`}
       >
-        <span className="flex items-center gap-2">
+        {/* Header: the kind, who asked, and where it stands. */}
+        <span
+          className="flex items-center gap-2.5 px-3.5 pt-3 pb-2.5"
+          style={{ borderBottom: "1px solid var(--hairline)" }}
+        >
           <span
-            className="flex size-7 items-center justify-center rounded-full"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
             style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
           >
-            <Wallet size={14} strokeWidth={1.5} />
+            <Wallet size={15} strokeWidth={1.5} />
           </span>
-          <span className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
-            {t("messages.creditRequest")}
+          <span className="min-w-0 flex-1 flex flex-col">
+            <span className="text-12 font-semibold truncate">{t("messages.creditRequest")}</span>
+            <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
+              {t("messages.fromFarmer")}
+            </span>
           </span>
           <StatusPill status={request.status} />
         </span>
-        <span className="text-20 font-semibold tabular-nums">{formatCurrency(amount)}</span>
-        {request.request_lines && request.request_lines.length > 0 && (
-          <span className="flex flex-col gap-0.5">
-            {request.request_lines.slice(0, 3).map((line, index) => (
-              <span key={index} className="flex items-center justify-between gap-3 text-12">
-                <span className="truncate">
-                  {line.name ?? t("messages.creditRequest")}
-                  {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
-                </span>
-                {line.price != null && (
-                  <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
-                    {formatCurrency(line.price)}
-                  </span>
-                )}
-              </span>
-            ))}
-            {request.request_lines.length > 3 && (
-              <span className="text-11" style={{ color: "var(--text-tertiary)" }}>
-                +{request.request_lines.length - 3} {t("messages.moreProducts")}
+
+        {/* The ask itself: the number is the headline, the goods are the evidence. */}
+        <span className="flex flex-col gap-2.5 px-3.5 py-3">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="text-22 font-bold tabular-nums leading-none">{formatCurrency(amount)}</span>
+            {request.offer_total != null && request.requested_amount != null && (
+              <span className="text-10 text-end" style={{ color: "var(--text-tertiary)" }}>
+                {t("messages.farmerAsked")} {formatCurrency(request.requested_amount)}
               </span>
             )}
           </span>
-        )}
-        {request.requested_note && <span className="text-12">{request.requested_note}</span>}
-        {request.offer_total != null && request.requested_amount != null && (
-          <span className="text-11" style={{ color: "var(--text-secondary)" }}>
-            {t("messages.farmerAsked")} {formatCurrency(request.requested_amount)}
-          </span>
-        )}
-        {open && (
+
+          {lines.length > 0 && (
+            <span
+              className="flex flex-col gap-1.5 rounded-[12px] px-2.5 py-2"
+              style={{ background: "var(--tone-sunken)" }}
+            >
+              {lines.slice(0, 4).map((line, index) => (
+                <span key={index} className="flex items-center justify-between gap-3 text-12">
+                  <span className="truncate">
+                    {line.name ?? t("messages.creditRequest")}
+                    {line.qty != null && ` × ${line.qty}${line.unit ? ` ${line.unit}` : ""}`}
+                  </span>
+                  {line.price != null && (
+                    <span className="tabular-nums shrink-0" style={{ color: "var(--text-secondary)" }}>
+                      {formatCurrency(line.price)}
+                    </span>
+                  )}
+                </span>
+              ))}
+              {lines.length > 4 && (
+                <span className="text-11" style={{ color: "var(--text-tertiary)" }}>
+                  +{lines.length - 4} {t("messages.moreProducts")}
+                </span>
+              )}
+            </span>
+          )}
+
+          {request.payment_type && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="rounded-full px-2 py-0.5 text-10 font-medium"
+                style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
+              >
+                {request.payment_type === "full" ? t("messages.fullPayment") : t("messages.creditPayment")}
+              </span>
+              {request.payment_type !== "full" && (
+                <span className="text-10" style={{ color: "var(--text-secondary)" }}>
+                  {t("messages.paidNow")} {formatCurrency(request.pay_now ?? 0)} · {t("messages.onCredit")}{" "}
+                  {formatCurrency(Math.max(0, amount - (request.pay_now ?? 0)))}
+                </span>
+              )}
+            </span>
+          )}
+
+          {request.requested_note && (
+            <span className="text-12 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              “{request.requested_note}”
+            </span>
+          )}
+        </span>
+
+        {/* Footer: an open ask is a job; an answered one says what was decided. */}
+        {open ? (
           <span
-            className="flex items-center justify-between pt-2 text-11 font-semibold"
-            style={{ borderTop: "1px solid var(--hairline)", color: "var(--brand-dark)" }}
+            className="flex items-center justify-between px-3.5 py-2.5 text-11 font-semibold"
+            style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
           >
             {t("messages.answer")}
-            <ChevronRight size={14} style={{ color: "var(--text-tertiary)" }} />
+            <ChevronRight size={14} />
+          </span>
+        ) : (
+          <span
+            className="px-3.5 py-2.5 text-11"
+            style={{ borderTop: "1px solid var(--hairline)", color: "var(--text-tertiary)" }}
+          >
+            {t(`messages.status_${request.status}`)}
           </span>
         )}
       </button>
@@ -1330,44 +1773,73 @@ function VisitCard({ visit, onOpen }: { visit: VisitRequest; onOpen: () => void 
       <button
         type="button"
         onClick={onOpen}
-        className="w-full p-3 flex flex-col gap-2 text-start"
-        style={{ background: "var(--tone-card)", borderRadius: 16, color: "var(--text-primary)" }}
+        className="w-full flex flex-col text-start overflow-hidden ds-pressable"
+        style={{
+          background: "var(--tone-card)",
+          borderRadius: 18,
+          border: "1px solid var(--hairline)",
+          color: "var(--text-primary)",
+        }}
         data-testid={`chat-visit-${visit.id}`}
       >
-        <span className="flex items-center gap-2">
+        <span
+          className="flex items-center gap-2.5 px-3.5 pt-3 pb-2.5"
+          style={{ borderBottom: "1px solid var(--hairline)" }}
+        >
           <span
-            className="flex size-7 items-center justify-center rounded-full"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[10px]"
             style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
           >
-            <CalendarClock size={14} strokeWidth={1.5} />
+            <CalendarClock size={15} strokeWidth={1.5} />
           </span>
-          <span className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>
-            {t("messages.visitRequest")}
+          <span className="min-w-0 flex-1 flex flex-col">
+            <span className="text-12 font-semibold truncate">{t("messages.visitRequest")}</span>
+            <span className="text-10" style={{ color: "var(--text-tertiary)" }}>
+              {t("messages.fromFarmer")}
+            </span>
           </span>
           <StatusPill status={visit.status} />
         </span>
-        <span className="text-15 font-semibold">{visit.purpose}</span>
-        {visit.preferred_window && (
-          <span className="inline-flex items-center gap-1.5 text-12" style={{ color: "var(--text-secondary)" }}>
-            <Clock size={12} strokeWidth={1.5} />
-            {visit.preferred_window}
+
+        <span className="flex flex-col gap-2.5 px-3.5 py-3">
+          <span className="text-15 font-semibold leading-snug">{visit.purpose}</span>
+          <span className="flex flex-col gap-1.5 rounded-[12px] px-2.5 py-2" style={{ background: "var(--tone-sunken)" }}>
+            {visit.preferred_window && (
+              <span className="inline-flex items-center gap-1.5 text-12" style={{ color: "var(--text-secondary)" }}>
+                <Clock size={12} strokeWidth={1.5} />
+                {visit.preferred_window}
+              </span>
+            )}
+            {(visit.assigned_name || visit.scheduled_for) && (
+              <span className="inline-flex items-center gap-1.5 text-12" style={{ color: "var(--text-secondary)" }}>
+                <UserRound size={12} strokeWidth={1.5} />
+                {[visit.assigned_name, visit.scheduled_for ? formatDateTime(visit.scheduled_for) : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+            {!visit.preferred_window && !visit.assigned_name && !visit.scheduled_for && (
+              <span className="text-11" style={{ color: "var(--text-tertiary)" }}>
+                {t("messages.visitNoWindow")}
+              </span>
+            )}
           </span>
-        )}
-        {(visit.assigned_name || visit.scheduled_for) && (
-          <span className="inline-flex items-center gap-1.5 text-11" style={{ color: "var(--text-secondary)" }}>
-            <UserRound size={12} strokeWidth={1.5} />
-            {[visit.assigned_name, visit.scheduled_for ? formatDateTime(visit.scheduled_for) : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        )}
-        {open && (
+        </span>
+
+        {open ? (
           <span
-            className="flex items-center justify-between pt-2 text-11 font-semibold"
-            style={{ borderTop: "1px solid var(--hairline)", color: "var(--brand-dark)" }}
+            className="flex items-center justify-between px-3.5 py-2.5 text-11 font-semibold"
+            style={{ background: "var(--brand-tint)", color: "var(--brand-dark)" }}
           >
             {t("messages.answer")}
-            <ChevronRight size={14} style={{ color: "var(--text-tertiary)" }} />
+            <ChevronRight size={14} />
+          </span>
+        ) : (
+          <span
+            className="px-3.5 py-2.5 text-11"
+            style={{ borderTop: "1px solid var(--hairline)", color: "var(--text-tertiary)" }}
+          >
+            {t(`messages.status_${visit.status}`)}
           </span>
         )}
       </button>
@@ -1401,6 +1873,34 @@ function visitStatusDot(status: string): string {
   if (status === "in_progress") return "var(--brand)";
   if (status === "completed") return "var(--success)";
   return "var(--text-tertiary)";
+}
+
+/** One message this phone has kept, with enough of it to read outside the stream. */
+interface StarredMessage {
+  id: string;
+  body: string;
+  at: string;
+  direction: string;
+}
+
+const starStorageKey = (farmerId: string) => `agrishop.chat.starred.${farmerId}`;
+
+function readStarred(farmerId: string): StarredMessage[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(starStorageKey(farmerId)) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((row): row is StarredMessage => Boolean(row) && typeof row.id === "string");
+  } catch {
+    return [];
+  }
+}
+
+function writeStarred(farmerId: string, rows: StarredMessage[]) {
+  try {
+    localStorage.setItem(starStorageKey(farmerId), JSON.stringify(rows));
+  } catch {
+    // A full or disabled store loses the bookmark, not the message.
+  }
 }
 
 function dayKey(iso: string): string {

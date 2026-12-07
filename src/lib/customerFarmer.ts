@@ -98,6 +98,39 @@ export async function createCustomerFromFarmer(
   return data as { customer_id: string; created: boolean };
 }
 
+/**
+ * Book a field visit for a customer who is already connected to a farmer profile.
+ *
+ * The customer is the subject; the server resolves the linked farmer, writes the visit into his
+ * conversation and queues his app notification in the same transaction. That is why this takes a
+ * customer id rather than a farmer id: the screen selects a customer, and the connection decides
+ * who receives the visit.
+ */
+export interface ScheduledCustomerVisit {
+  id: string;
+  status: string;
+  assigned_to: string | null;
+  scheduled_for: string;
+}
+
+export async function scheduleCustomerVisit(input: {
+  customerId: string;
+  employeeId: string;
+  scheduledFor: string;
+  purpose?: string | null;
+  note?: string | null;
+}): Promise<ScheduledCustomerVisit> {
+  const { data, error } = await supabase.rpc("schedule_customer_visit", {
+    p_customer_id: input.customerId,
+    p_employee_id: input.employeeId,
+    p_scheduled: input.scheduledFor,
+    p_purpose: input.purpose ?? null,
+    p_note: input.note ?? null,
+  });
+  if (error) fail(error);
+  return data as ScheduledCustomerVisit;
+}
+
 // ── Delivery preferences ─────────────────────────────────────────────────────────────────────
 
 export type DeliveryChannel = "in_app" | "farmer_app" | "whatsapp" | "sms";

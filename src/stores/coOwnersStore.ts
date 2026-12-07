@@ -31,6 +31,7 @@ export interface CoOwnerSummary {
   suspendedAt: string | null;
   revokedAt: string | null;
   revocationReason: string | null;
+  expiresAt?: string | null;
   permissions: string[];
   branches: Array<{ id: string; name: string }>;
   scope: {
@@ -106,6 +107,7 @@ export interface InviteCoOwnerInput {
   canDeactivateEmployees: boolean;
   canManageBranches: boolean;
   notes?: string;
+  expiresAt?: string | null;
 }
 
 interface State {
@@ -158,7 +160,30 @@ export const useCoOwnersStore = create<State>((set, get) => ({
   get: async (id) => {
     const { data, error } = await supabase.rpc("get_co_owner_grant", { p_grant_id: id });
     if (error) throw new Error(error.message);
-    return data as CoOwnerDetail;
+    const detail = data as CoOwnerDetail & {
+      branches?: Array<{ id: string; name: string } | string>;
+    };
+
+    // The detail RPC returns branch IDs while the list returns {id,name}; normalise here so every
+    // screen reads one shape, and read the expiry the detail RPC does not carry yet.
+    const rawBranches = detail.branches ?? [];
+    const ids = rawBranches.map((branch) => (typeof branch === "string" ? branch : branch.id));
+    if (ids.length > 0) {
+      const { data: rows } = await supabase.from("branches").select("id,name").in("id", ids);
+      const names = new Map((rows ?? []).map((row) => [row.id, row.name]));
+      detail.branches = ids.map((branchId) => ({ id: branchId, name: names.get(branchId) ?? "" }));
+    } else {
+      detail.branches = [];
+    }
+
+    const { data: grantRow } = await supabase
+      .from("co_owner_grants")
+      .select("expires_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (grantRow?.expires_at) detail.expiresAt = grantRow.expires_at;
+
+    return detail;
   },
 
   invite: async (input) => {
@@ -175,6 +200,7 @@ export const useCoOwnersStore = create<State>((set, get) => ({
         canDeactivateEmployees: input.canDeactivateEmployees,
         canManageBranches: input.canManageBranches,
         notes: input.notes ?? null,
+        expiresAt: input.expiresAt ?? null,
       },
     });
     if (error) throw new Error(error.message);

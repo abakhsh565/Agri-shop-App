@@ -26,6 +26,8 @@ import ShopSwitcherSheet from "@/components/shop/ShopSwitcherSheet";
 import ShopAccessNotice, { useNoActiveShop } from "@/components/shop/ShopAccessNotice";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { stepActiveTabs } from "@/lib/swipeTabs";
 
 const LOCK_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -43,6 +45,9 @@ const TAB_DEFS = [
 
 /** The four destinations in the floating pill. Scan is the separate circular action beside it. */
 const NAV_TABS = TAB_DEFS.filter((tab) => tab.path !== "__scan__");
+
+/** The order a sideways swipe walks the sections in — the same order the pill draws them. */
+const SWIPE_SECTIONS = NAV_TABS.map((tab) => tab.path);
 
 export default function AdminLayout() {
   const t = useT();
@@ -152,6 +157,46 @@ export default function AdminLayout() {
   // The assistant is a separate screen with its own conversation shell, not a fifth tab.
   const isAssistant = location.pathname === "/admin/assistant";
   const showTabBar = isTopLevel(location.pathname) && !isAssistant;
+
+  /**
+   * A sideways swipe walks the sections, and on Home it opens Settings.
+   *
+   * WHY HOME LEADS TO SETTINGS. The owner asked for it by name: from the landing screen, the
+   * gesture towards the inline end is the way into configuration, not a jump to Sales — Home is
+   * the one screen whose swipe is a shortcut rather than a step along the bar. Every other
+   * screen keeps the bar's order, and the segmented and period controls keep the gesture for
+   * themselves: a screen that is already showing tabs answers the swipe with its own next tab
+   * instead of leaving for another section.
+   */
+  const onSettings = location.pathname === "/admin/settings";
+  const swipe = useSwipeNavigation({
+    // Settings is not a tab root, so it never draws the bar — but it is the one screen opened by
+    // a sideways gesture, and the gesture that closed it would otherwise be dead there.
+    enabled: showTabBar || onSettings,
+    onSwipe: (direction) => {
+      if (onSettings) {
+        // The way out is the opposite gesture to the way in (owner, 2026-12-05): open by pulling
+        // towards the start, close by pushing towards the end.
+        if (direction === "next") {
+          clearNav();
+          if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+          else navigate("/admin/dashboard", { replace: true });
+        }
+        return;
+      }
+      if (active === "/admin/dashboard" && direction === "previous") {
+        clearNav();
+        navigate("/admin/settings");
+        return;
+      }
+      if (stepActiveTabs(direction)) return;
+      const index = SWIPE_SECTIONS.indexOf(active);
+      const target = index >= 0 ? SWIPE_SECTIONS[index + (direction === "next" ? 1 : -1)] : undefined;
+      if (!target) return;
+      clearNav();
+      navigate(target);
+    },
+  });
 
   // The green pill is one element that travels between destinations instead of four
   // backgrounds switching at once. Measure the active button's box inside the pill so the
@@ -347,6 +392,7 @@ export default function AdminLayout() {
         data-app-scroll
         className={`flex flex-col flex-1 min-h-0 ${isAssistant ? "overflow-hidden" : "overflow-y-auto"}`}
         style={{ paddingBottom: showTabBar ? "var(--tabbar-height)" : "0px" }}
+        {...swipe}
       >
         <Suspense fallback={<div className="flex items-center justify-center flex-1" style={{ color: "var(--text-secondary)" }}><div className="w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" /></div>}>
           {/* Screens cross-fade on navigation. Keyed on the path so the animation

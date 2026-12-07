@@ -108,6 +108,22 @@ const OWNER_ROLE_GATED_WRITES = [
  */
 const MEMBERSHIP_GATED_WRITES = ['approve_notification_delivery'];
 
+/**
+ * Write RPCs gated by `owner_membership_for_farmers()` and a role comparison.
+ *
+ * 0377 added the conversation close and the pending-request edit/withdraw calls. They do not use
+ * `membership_in_active_shop` because this surface is the farmer inbox, whose door is
+ * `owner_membership_for_farmers`; they then refuse every role outside owner/admin/co-owner. The
+ * test below reads the live definitions and proves both halves, so this is a named shape rather
+ * than a widened regex that would accept any function mentioning a helper.
+ */
+const FARMER_OWNER_GATED_WRITES = [
+  'delete_farmer_chat',
+  'delete_farmer_message',
+  'delete_pending_farmer_request',
+  'update_pending_farmer_request',
+];
+
 /** Tables that carry business operations and therefore need branch ownership. */
 const BRANCH_OWNED = [
   'sales', 'purchases', 'returns', 'inventory_movements',
@@ -270,7 +286,8 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       .map((r) => r.proname)
       .filter((f) => !ANON_ALLOWED_WRITES.includes(f) && !INTERNAL_FUNCTIONS.includes(f))
       .filter((f) => !OWNER_ROLE_GATED_WRITES.includes(f))
-      .filter((f) => !MEMBERSHIP_GATED_WRITES.includes(f));
+      .filter((f) => !MEMBERSHIP_GATED_WRITES.includes(f))
+      .filter((f) => !FARMER_OWNER_GATED_WRITES.includes(f));
     expect(unguarded).toEqual([]);
   });
 
@@ -289,7 +306,9 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       expect(
         definition,
         `${name} must refuse a caller outside the shop with NOT_AUTHORIZED`,
-      ).toMatch(/RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'/);
+      // `i`: SQL keywords are case-insensitive, and a forward file may write the guard in lower
+      // case. A case-sensitive pattern would read a correct guard as no guard at all.
+      ).toMatch(/RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'/i);
     }
   });
 
@@ -312,12 +331,47 @@ describe('Invariant E — protected writes resolve tenant context', () => {
       // having no authorization check left at all. So the role comparison has to sit INSIDE a
       // refusal that raises NOT_AUTHORIZED. Non-vacuity was proven by deleting that comparison from a
       // copy of the live definition and watching this assertion fail.
+      // `gi`: the pattern describes structure, not typography. A forward file that writes
+      // `if … raise exception … end if;` is the same guard as one in upper case, and reading only
+      // upper case made 0382 fail this assertion with `expected 0 to be greater than 0` even
+      // though the live definition carried the refusal.
       const refusals =
-        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/g) ?? [];
+        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/gi) ?? [];
       expect(refusals.length, `${name} must contain a NOT_AUTHORIZED refusal`).toBeGreaterThan(0);
       expect(
-        refusals.some((block) => /role\s*(<>|!=)\s*'owner'/.test(block)),
+        refusals.some((block) => /role\s*(<>|!=)\s*'owner'/i.test(block)),
         `${name} must refuse a caller whose role is not the owner, inside the refusal itself`,
+      ).toBe(true);
+    }
+  });
+
+  it('every farmer-owner exemption resolves its membership and refuses a non-owner role', async () => {
+    for (const name of FARMER_OWNER_GATED_WRITES) {
+      const rows = await sql<{ def: string }>(`
+        SELECT pg_get_functiondef(p.oid) AS def
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = '${name}'
+      `);
+      expect(rows.length, `${name} is exempted above, so it must still exist`).toBeGreaterThan(0);
+      const definition = rows.map((r) => r.def).join('\n');
+      expect(definition, `${name} must resolve the farmer inbox membership`).toMatch(
+        /owner_membership_for_farmers\(\)/,
+      );
+      // `gi`: same reason as the owner-role test above — SQL keywords are case-insensitive, so a
+      // correct guard written in lower case must satisfy the structural assertion. 0382 is that
+      // exact case: the live body has `if … raise exception … end if;`, which the upper-case-only
+      // pattern read as zero refusals on run 47709753404.
+      const refusals =
+        definition.match(/IF[\s\S]*?RAISE EXCEPTION 'NOT_AUTHORIZED[^']*'[\s\S]*?END IF;/gi) ?? [];
+      expect(refusals.length, `${name} must contain a NOT_AUTHORIZED refusal`).toBeGreaterThan(0);
+      expect(
+        refusals.some((block) =>
+          // 0379 compares `role::text`: the enum may not carry every label in the list, and a
+          // literal cast would raise before the refusal. The role comparison still has to sit
+          // inside the refusal itself.
+          /role(?:::text)?\s+NOT\s+IN\s*\([^)]*'owner'[^)]*\)/i.test(block),
+        ),
+        `${name} must refuse a caller outside owner/admin/co-owner, inside the refusal itself`,
       ).toBe(true);
     }
   });
