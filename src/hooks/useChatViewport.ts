@@ -14,8 +14,9 @@ import { Keyboard } from "@capacitor/keyboard";
  * The assistant arrived at the same rules first; keeping the measurement in one hook means the
  * two chats cannot drift apart the next time the keyboard behaviour changes.
  */
-export function useChatViewport(variable = "--chat-viewport-height") {
+export function useChatViewport(variable = "--chat-viewport-height", enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const root = document.documentElement;
 
     const setHeight = (height: number) => {
@@ -71,5 +72,5 @@ export function useChatViewport(variable = "--chat-viewport-height") {
       cleanup();
       root.style.removeProperty(variable);
     };
-  }, [variable]);
+  }, [variable, enabled]);
 }

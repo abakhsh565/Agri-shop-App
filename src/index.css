@@ -268,6 +268,9 @@
   /* The deliberate dark plate used for scan/select actions with a brand label. It stays dark
      in both themes, but follows the dark ramp instead of a fixed #2c2c2a slab. */
   --dark-plate: #2c2c2a;
+  /* The assistant's 32px avatar circle. The SAME value in both themes, deliberately: the mark
+     is one identity, so it may not drift a tone when the theme changes (owner, 2026-12-08). */
+  --assistant-avatar-plate: #232321;
   --chat-mine: #dcf8c6;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
@@ -296,7 +299,11 @@
    * scrim that moved the backdrop 4/255). Tokens are per theme, because the ramp INVERTS:
    * on light a step forward gets darker, on dark it must get lighter.
    */
-  --tone-sheet: #ffffff;
+  /* A sheet must be a step away from the cards that sit ON it. It used to be `#ffffff`, the
+     exact value of `--tone-card`, so every grouped card inside a sheet was invisible in the
+     light theme — the groups read as one flat wall of rows (owner, 2026-12-08). One step below
+     the white card and above the page: the dark theme's relationship, inverted. */
+  --tone-sheet: #f4f5ef;
   --scrim: rgba(0, 0, 0, 0.32);
   /* A chip drawn ON a sheet, for close/action icons. Translucent rather than a fixed tone so
      it reads the same on white, on near-black and over a photo behind a transparent panel. */
@@ -379,6 +386,8 @@
   --info-bg: rgba(96, 165, 250, 0.2);
   --info-fg: #bfdbfe;
   --dark-plate: #191918;
+  /* Same value as the light theme: the avatar circle does not change with the theme. */
+  --assistant-avatar-plate: #232321;
   --chat-mine: #2b5220;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
@@ -1561,8 +1570,12 @@ svg.ds-row-chevron {
   overscroll-behavior: none;
 }
 
-body:has(.fixed.inset-0) [data-app-scroll],
-body:has(.fixed.inset-0) .app-frame {
+/* Scoped to the phone frame. The desktop shell is itself a `fixed inset-0` element, so the
+   old rule matched the shell at all times and pinned the content area to `overflow: hidden`:
+   scrolling by wheel or trackpad died while script could still move it. A sheet only blocks
+   the page behind it where there is a phone frame to block. */
+body:has(.fixed.inset-0):not(:has(.web-shell)) [data-app-scroll],
+body:has(.fixed.inset-0):not(:has(.web-shell)) .app-frame {
   overflow: hidden;
   /* Deliberately no `touch-action: none`: the sheet lives inside this element, so it would
      disable finger-scrolling inside the sheet as well. The hook cancels touchmove outside the
@@ -1740,6 +1753,14 @@ svg.lucide {
   button.ds-row:active {
     opacity: 0.7;
   }
+  /* A row inside a desktop dropdown: flat, rounded, and it lights up under the pointer. A sheet
+     row has a finger over it and needs no hover; a menu row has a mouse and needs one. */
+  button.ds-row-menu:hover {
+    background: var(--tone-sunken);
+  }
+  .ds-row-menu {
+    border-radius: var(--radius-tile);
+  }
   button.ds-row:disabled {
     opacity: 0.4;
   }
@@ -1832,8 +1853,7 @@ svg.lucide {
        border, not a child, so it follows the rounded top corners and cannot overlap content. */
     /* The outline is on the sides and the bottom only. The top edge carries no line at all:
        the sheet's own grabber is the only thing drawn there (owner, 2026-12-06). */
-    border: 1.5px solid var(--sheet-edge);
-    border-top: 0;
+    border: 0;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.16);
     /* Rows inside a sheet separate on the sheet's own line, not the page's almost-white
        hairline. Dark keeps the value it already had. */
@@ -2004,11 +2024,13 @@ svg.lucide {
   background: transparent;
 }
 .ds-assistant-orb--compact {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
+/* The splash's own 3.6s breath, kept identical here: the mark must not change rhythm with the
+   screen it is on. */
 .ds-assistant-orb .ds-brand-logo {
-  animation-duration: 2.8s;
+  animation-duration: 3.6s;
 }
 /* The bot's mark where the chat used to draw its own shapes: the hero at the top of an empty
    conversation, the avatar beside a reply, and the working state while an answer is fetched. */
@@ -2016,11 +2038,12 @@ svg.lucide {
   display: block;
 }
 .ds-assistant-orb-mark--lg {
-  animation: ds-fab-mark-breathe 3.8s ease-in-out infinite;
+  animation: ds-logo-breathe 3.6s ease-in-out infinite;
 }
-.ds-assistant-busy-mark {
-  display: block;
-  animation: ds-fab-mark-breathe 1.4s ease-in-out infinite;
+/* The same slow breath the splash mark runs, for the reply avatar: identical motion before and
+   after sign-in instead of a still copy. */
+.ds-assistant-orb-mark--loop {
+  animation: ds-logo-breathe 3.6s ease-in-out infinite;
 }
 
 /* The voice being prepared, as sound rather than text: three bars of different heights rising and
@@ -2351,6 +2374,130 @@ prefers-reduced-motion. */
 .chat-bubble-in {
   animation: chatBubbleIn 160ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
+
+/* ── Message direction ─────────────────────────────────────────────────────────
+   A sent bubble travels in from its own (end) edge and a received one from the
+   other, so the transcript reads as two people talking rather than a list that
+   repainted. Transform, opacity and a 1px blur only, all on the compositor. */
+.chat-bubble-in--mine {
+  animation: chatBubbleMine var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.chat-bubble-in--theirs {
+  animation: chatBubbleTheirs var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes chatBubbleMine {
+  from { opacity: 0; transform: translate(12px, 6px) scale(0.985); filter: blur(1px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes chatBubbleTheirs {
+  from { opacity: 0; transform: translate(-12px, 6px) scale(0.985); filter: blur(1px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* ── Assistant states ──────────────────────────────────────────────────────────
+   Four distinct beats, each with its own motion so the person can tell what the
+   assistant is doing without reading: thinking (status line that shimmers and
+   swaps), tool work (matrix dots pulsing), streaming (words resolving through a
+   soft blur) and completion (a check that draws itself in). */
+.ds-think {
+  position: relative;
+  display: inline-block;
+  text-align: start;
+  min-width: 0;
+}
+.ds-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.ds-think-text {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  display: block;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: transform, filter, opacity;
+}
+.ds-think-text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg,
+    transparent 0%, transparent 40%,
+    var(--text-primary) 50%,
+    transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: ds-think-shimmer 2000ms linear infinite;
+}
+.ds-think-text.is-exit {
+  transform: translateY(-8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+.ds-think-text.is-enter-start {
+  transition: none;
+  transform: translateY(8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+@keyframes ds-think-shimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+.ds-stream-w {
+  opacity: 0;
+  filter: blur(1px);
+  transition:
+    opacity 350ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 350ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ds-stream-w.is-in { opacity: 1; filter: blur(0); }
+
+.ds-check-pop {
+  animation: ds-check-pop var(--motion-slow, 420ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+@keyframes ds-check-pop {
+  0%   { opacity: 0; transform: scale(0.62) rotate(-18deg); filter: blur(2px); }
+  60%  { opacity: 1; transform: scale(1.08) rotate(2deg); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.ds-done-in {
+  animation: ds-done-in var(--motion-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+@keyframes ds-done-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.ds-shake {
+  animation: ds-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes ds-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+.ds-widget-in {
+  animation: ds-widget-in 360ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes ds-widget-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(2px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
 @keyframes chatRecDot {
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
   50%      { opacity: 1;    transform: scale(1.12); }
@@ -2360,8 +2507,19 @@ prefers-reduced-motion. */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-bubble-in { animation: none; }
+  .chat-bubble-in,
+  .chat-bubble-in--mine,
+  .chat-bubble-in--theirs { animation: none; }
   .chat-rec-dot { animation: none; opacity: 1; transform: none; }
+  .ds-think-text,
+  .ds-think-text.is-exit,
+  .ds-think-text.is-enter-start { transition: none; transform: none; filter: none; opacity: 1; }
+  .ds-think-text::before { display: none; }
+  .ds-stream-w { transition: none; opacity: 1; filter: none; }
+  .ds-check-pop,
+  .ds-done-in,
+  .ds-shake,
+  .ds-widget-in { animation: none; }
 }
 
 /* ══ Voice note (Bencho, MIT) ═══════════════════════════════
@@ -2774,4 +2932,121 @@ prefers-reduced-motion. */
   .vr-dot, .vr[data-phase="hold"] .vr-mic { animation: none; }
   .vr[data-discarding] .vr-bar { transform: none; transition: opacity 120ms linear; }
   .vr[data-discarding] .vr-pill { transition: opacity 120ms linear; }
+}
+
+/* ── the laptop's conversation is denser ────────────────
+   The thread drawn inside the web Messages screen is the phone's own component, so the
+   gesture and the states stay one implementation. Only the sizes change: a pointer needs a
+   44px button, not the 56px a thumb is given on a phone. `msg-compact` is set on that
+   screen's composer alone, so the phone's composer is byte-for-byte unchanged. */
+.msg-compact .vr-mic { width: 44px; height: 44px; }
+.msg-compact .vr-mic svg { width: 22px; height: 22px; }
+.msg-compact .vr-controls { padding-inline-end: 54px; }
+/* Idle: the voice action is a plain glyph inside the field, not a second green circle. */
+.msg-compact .vr[data-phase="idle"] .vr-mic {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.msg-compact .vr[data-phase="idle"] .vr-mic:hover { color: var(--text-primary); }
+.msg-compact .vr[data-phase="idle"] .vr-mic svg { width: 20px; height: 20px; }
+/* The field inside the pill: the pill is the frame, so the field draws no second one. */
+.msg-compact textarea.msg-input:focus,
+.msg-compact textarea.msg-input:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Idle and typing: one row, nothing moves under the pointer when the state changes. */
+.msg-compact .vr { gap: 0; }
+.msg-compact .vr-pill { height: 40px; padding: 0 10px; gap: 8px; border: 0; background: transparent; transition: background-color 140ms ease; }
+.msg-compact .vr-slide { display: none; }
+.msg-compact .vr-time { min-width: 32px; font-size: var(--fs-13); }
+.msg-compact .vr-wave { height: 24px; }
+
+/* Recording: one bar, one line. The hint below the bar was a second row of empty space. */
+.msg-compact .vr-hint { display: none; }
+.msg-compact .vr-controls { gap: 8px; padding-inline-end: 48px; }
+.msg-compact .vr-delete,
+.msg-compact .vr-mid { width: 40px; height: 40px; }
+.msg-compact .vr-mid { flex: none; }
+.msg-compact .vr-mid span { display: none; }
+.msg-compact .vr[data-phase="hold"] .vr-pill,
+.msg-compact .vr[data-phase="locked"] .vr-pill,
+.msg-compact .vr[data-phase="preview"] .vr-pill {
+  background: var(--tone-sunken);
+}
+
+/* The send arrives with a short pop, and only when there is something to send. */
+.msg-send { animation: msg-send-in 160ms cubic-bezier(0.24, 1.34, 0.38, 1); }
+.msg-send:hover { filter: brightness(1.05); }
+@keyframes msg-send-in {
+  from { opacity: 0; scale: 0.7; }
+  to   { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-send { animation: none; }
+}
+
+/* ══ The laptop's dropdown menu ══════════════════════════════
+   ONE PANEL, NOT A STACK OF CARDS. A web menu reads as a single soft panel: a 12px inset, a
+   short list of 40px rows, 6px between them, and each row rounded inside the panel's own
+   corner so it looks nested rather than merely sitting there. The pointer is the reader's
+   finger here, so a row lights under it instead of being pressed. Two actions never touch:
+   each one is its own clearly outlined hover target.
+
+   The motion follows the same idea as the reference create menu: the panel arrives with a
+   short settle (160ms), then its rows follow in a 18ms stagger. Nothing overshoots, and every
+   piece of it is off under reduced motion. */
+@keyframes ds-menu-in {
+  from { opacity: 0; scale: 0.97; translate: 0 -2px; }
+  to   { opacity: 1; scale: 1;    translate: 0 0; }
+}
+.ds-anim-menu-in { animation: ds-menu-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+[data-popover="below"].ds-anim-menu-in { transform-origin: top center; }
+[data-popover="above"].ds-anim-menu-in { transform-origin: bottom center; }
+
+@keyframes ds-menu-row {
+  from { opacity: 0; translate: 0 6px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+
+[data-popover] .ds-listcard-plain > * + * { margin-top: 6px; }
+
+[data-popover] .ds-row-menu {
+  min-height: 40px;
+  padding-block: 0;
+  padding-inline: 12px;
+  gap: 10px;
+  border-radius: 10px;
+  animation: ds-menu-row 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(2) { animation-delay: 18ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(3) { animation-delay: 36ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(4) { animation-delay: 54ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(5) { animation-delay: 72ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(6) { animation-delay: 90ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(7) { animation-delay: 108ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(n+8) { animation-delay: 126ms; }
+
+[data-popover] button.ds-row-menu { transition: background-color 160ms ease, color 220ms ease; }
+[data-popover] button.ds-row-menu:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+[data-popover] button.ds-row-menu:active { opacity: 1; background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-anim-menu-in,
+  [data-popover] .ds-row-menu { animation: none; }
+  [data-popover] button.ds-row-menu { transition: none; }
+}
+
+/* ── a field inside a card, not on a page ────────────────────
+   The app's fields light a brand ring when focused, which is right for a form standing on the
+   page. A 28px control inside a totals ledger is read as a figure, not a form, and a lime box
+   there competes with the one green action on the screen. These fields keep the caret and the
+   typed number; only the ring is dropped. */
+input.ds-quiet-field:focus,
+input.ds-quiet-field:focus-visible {
+  border-color: var(--border-control);
+  box-shadow: none;
 }

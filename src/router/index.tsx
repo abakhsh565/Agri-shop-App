@@ -16,6 +16,7 @@ import DeactivatedPage from "@/pages/auth/DeactivatedPage";
 import UnderReviewPage from "@/pages/auth/UnderReviewPage";
 import RejectedPage from "@/pages/auth/RejectedPage";
 import PermissionGuard from "@/components/auth/PermissionGuard";
+import WebSwitch from "@/web/WebSwitch";
 import LocationPickerPage from "@/pages/shared/LocationPickerPage";
 
 // Registration
@@ -33,8 +34,35 @@ import IntroPage from "@/pages/onboarding/IntroPage";
 import AdminLayout from "@/components/layout/AdminLayout";
 
 // Admin pages
-const AdminDashboardPage = React.lazy(() => import("@/pages/admin/dashboard/AdminDashboardPage"));
+// The home screen is the first thing an account opens and the one place every session starts
+// from, so it ships with the shell instead of waiting for a chunk of its own. A lazy dashboard
+// showed the shell and a spinner while its own file loaded — the slowest door in the menu.
+import AdminDashboardPage from "@/pages/admin/dashboard/AdminDashboardRoute";
 const AdminSalesListPage = React.lazy(() => import("@/pages/admin/sales/AdminSalesListPage"));
+// The web area's own screens. Each one is mounted at the same address as the phone page and
+// chosen by the window's size, so the guards and redirects around the address never change.
+const WebSalesScreen = React.lazy(() => import("@/web/screens/WebSalesScreen"));
+const WebCustomersScreen = React.lazy(() => import("@/web/screens/WebCustomersScreen"));
+const WebCreditRequestsScreen = React.lazy(() => import("@/web/screens/WebCreditRequestsScreen"));
+const WebStockScreen = React.lazy(() => import("@/web/screens/WebStockScreen"));
+const WebAllModules = React.lazy(() => import("@/web/screens/WebAllModules"));
+const WebMessagesScreen = React.lazy(() => import("@/web/screens/WebMessagesScreen"));
+const WebEmployeesScreen = React.lazy(() => import("@/web/screens/WebEmployeesScreen"));
+const WebInvoicesScreen = React.lazy(() => import("@/web/screens/WebInvoicesScreen"));
+const WebCheckoutScreen = React.lazy(() => import("@/web/screens/WebCheckoutScreen"));
+const WebActivityScreen = React.lazy(() => import("@/web/screens/WebActivityScreen"));
+const WebNotificationsScreen = React.lazy(() => import("@/web/screens/WebNotificationsScreen"));
+const WebSearchScreen = React.lazy(() => import("@/web/screens/WebSearchScreen"));
+const WebPurchasesScreen = React.lazy(() => import("@/web/screens/WebPurchasesScreen"));
+const WebPayablesScreen = React.lazy(() => import("@/web/screens/WebPayablesScreen"));
+const WebSupplierPaymentsScreen = React.lazy(() => import("@/web/screens/WebSupplierPaymentsScreen"));
+const WebReportsScreen = React.lazy(() => import("@/web/screens/WebReportsScreen"));
+const WebSectionHubScreen = React.lazy(() => import("@/web/screens/WebSectionHubScreen"));
+// Finance's laptop screen: the month's figures and the ledgers' doors, from the same reads the
+// phone screen uses. The generic hub had no `:sectionId` on the literal address and rendered
+// "That section does not exist" — this screen is what that address was always meant to draw.
+const WebFinanceScreen = React.lazy(() => import("@/web/screens/WebFinanceScreen"));
+const WebPaymentsScreen = React.lazy(() => import("@/web/screens/WebPaymentsScreen"));
 // The Sales section's own screen. It is not `SectionHubPage` because the section has a quick
 // action, today's two figures and a search of its own; the rows it does show still come from the
 // same catalogue (`lib/settingsHub`), so the menu and the screen cannot disagree.
@@ -259,11 +287,13 @@ export const router = createBrowserRouter([
       { path: "assistant",  element: <AssistantPage /> },
       // The fifth tab's canonical business hub. Settings is reached from here, not the other
       // way round: a business module belongs one tap from the bar, not inside an account page.
-      { path: "more",       element: <AdminMorePage /> },
-      { path: "messages",   element: <AdminMessagesPage /> },
+      { path: "more",       element: <WebSwitch web={<WebAllModules />} phone={<AdminMorePage />} /> },
+      { path: "messages",   element: <WebSwitch web={<WebMessagesScreen />} phone={<AdminMessagesPage />} /> },
       // One farmer's conversation: the thread, his credit request and his visit request. A new
       // screen, deliberately not the customer profile — a farmer is not a customer of the credit book.
-      { path: "messages/:farmerId", element: <FarmerThreadPage /> },
+      // On a laptop the same address opens the conversation inside the three-column inbox, so the
+      // list, the chat and the person's card stay on one screen; the phone keeps the chat page.
+      { path: "messages/:farmerId", element: <WebSwitch web={<WebMessagesScreen />} phone={<FarmerThreadPage />} /> },
       // Before the two records are connected this is all there is to say about him: who he is,
       // how the shop reaches him, and the one action that makes him a customer.
       { path: "messages/:farmerId/profile", element: <FarmerContactPage /> },
@@ -284,6 +314,10 @@ export const router = createBrowserRouter([
       { path: "history/stock", element: <Navigate to="/admin/inventory/movements" replace /> },
       // One ledger, with its own date range and transaction cards. The address names the book;
       // the screen reads it for the period chosen there.
+      // A ledger the laptop reads as a table. Static, so it wins over `history/:kind`.
+      { path: "history/purchases", element: <WebSwitch web={<WebPurchasesScreen />} phone={<AdminHistoryListPage />} /> },
+      // A ledger the laptop reads as a table. Static, so it wins over `history/:kind`.
+      { path: "history/purchases", element: <WebSwitch web={<WebPurchasesScreen />} phone={<AdminHistoryListPage />} /> },
       { path: "history/:kind", element: <AdminHistoryListPage /> },
       { path: "guide",      element: <AppGuidePage /> },
       // One explanation, its own page: the guide's rows lead here instead of jumping at a live
@@ -292,14 +326,14 @@ export const router = createBrowserRouter([
       { path: "guide/step/:workflowId/:step", element: <GuideDetailPage /> },
       // The middle level of the guide: one area's capabilities, flows and recordings.
       { path: "guide/area/:areaId", element: <GuideAreaPage /> },
-      { path: "search", element: <SearchPage /> },
+      { path: "search", element: <WebSwitch web={<WebSearchScreen />} phone={<SearchPage />} /> },
       { path: "search/filters", element: <SearchFiltersPage /> },
       { path: "search/filters/people", element: <SearchPersonPickerPage /> },
 
       // ── Customers (requires customers.view) ──────────────────────────────
       { element: <PermissionGuard requires="customers.view" />,
         children: [
-          { path: "customers",  element: <CustomersListPage /> },
+          { path: "customers",  element: <WebSwitch web={<WebCustomersScreen />} phone={<CustomersListPage />} /> },
           { path: "customers/new", element: <AddCustomerPage /> },
           // The three ledgers the Customers & Credit hub opens. They are declared BEFORE the
           // profile route: `customers/:customerId` would otherwise swallow `outstanding` and
@@ -316,7 +350,7 @@ export const router = createBrowserRouter([
           // instead of opening to anyone who may read customers.
           { element: <PermissionGuard requires="alerts.view" fallback="/admin/customers" />,
             children: [
-              { path: "customers/credit-requests", element: <CreditLimitRequestsPage /> },
+              { path: "customers/credit-requests", element: <WebSwitch web={<WebCreditRequestsScreen />} phone={<CreditLimitRequestsPage />} /> },
               { path: "customers/reminders", element: <PaymentRemindersPage /> },
             ] },
           // Choosing the officer is a screen, not a nested sheet: the same one the conversation's
@@ -336,7 +370,7 @@ export const router = createBrowserRouter([
       // ── Products (requires products.view) ────────────────────────────────
       { element: <PermissionGuard requires="products.view" />,
         children: [
-          { path: "products",   element: <ProductsListPage /> },
+          { path: "products",   element: <WebSwitch web={<WebStockScreen />} phone={<ProductsListPage />} /> },
           { path: "products/:productId", element: <ProductDetailPage /> },
           { path: "inventory/new", element: <AddProductPage /> },
           // Products → All products / Categories / Units. The forms are the only routes that
@@ -364,17 +398,17 @@ export const router = createBrowserRouter([
       // ── Sales (requires sales.view) ──────────────────────────────────────
       { element: <PermissionGuard requires="sales.view" />,
         children: [
-          { path: "sale",       element: <SelectCustomerPage /> },
+          { path: "sale",       element: <WebSwitch web={<WebCheckoutScreen />} phone={<SelectCustomerPage />} /> },
           { path: "sale/products", element: <BrowseProductsPage /> },
           { path: "sale/products/:productId", element: <VariantSelectorPage /> },
           { path: "sale/cart",  element: <CartPage /> },
           { path: "sale/carts", element: <CartDraftsPage /> },
           { path: "sale/success", element: <SaleSuccessPage /> },
-          { path: "sales",      element: <AdminSalesListPage /> },
+          { path: "sales",      element: <WebSwitch web={<WebSalesScreen />} phone={<AdminSalesListPage />} /> },
           { path: "sales/:saleId", element: <SaleDetailView /> },
           // The shop's bill book. Reading follows sales.view, writing follows sales.create —
           // the same grants as the sale that produces the goods on the bill (0319/0320).
-          { path: "invoices", element: <InvoiceListPage /> },
+          { path: "invoices", element: <WebSwitch web={<WebInvoicesScreen />} phone={<InvoiceListPage />} /> },
           { path: "invoices/new", element: <InvoiceFormPage /> },
           // The shop's paper, before the parameter route: `invoices/:invoiceId` would otherwise
           // open a bill called "settings".
@@ -399,7 +433,7 @@ export const router = createBrowserRouter([
           // The supplier a delivery came from is a screen of its own, not a sheet over the form.
           { path: "purchases/party", element: <SelectSupplierPage /> },
           { path: "purchases/new", element: <RecordPurchasePage /> },
-          { path: "purchases/payments", element: <SupplierPaymentsPage /> },
+          { path: "purchases/payments", element: <WebSwitch web={<WebSupplierPaymentsScreen />} phone={<SupplierPaymentsPage />} /> },
           { path: "purchases/payments/:paymentId", element: <SupplierPaymentDetailPage /> },
           { path: "purchases/:purchaseId", element: <PurchaseDetailPage /> },
         ] },
@@ -410,7 +444,7 @@ export const router = createBrowserRouter([
           // ONE money book (owner, 2026-10-31). The general payment list, the recorded-entry
           // ledger and the statement were three views over the same movements; this route now
           // opens the one screen, and the old settings routes are aliases to the same page.
-          { path: "payments",   element: <MoneyStatementPage /> },
+          { path: "payments",   element: <WebSwitch web={<WebPaymentsScreen />} phone={<MoneyStatementPage />} /> },
           { path: "payments/supplier/:companyId", element: <RecordSupplierPaymentPage /> },
           // ONE cash screen (owner, 2026-11-16). The till count and the position were two
           // screens answering the same question — what cash should be here, what was recorded,
@@ -429,7 +463,7 @@ export const router = createBrowserRouter([
           { path: "companies/new", element: <AddCompanyPage /> },
           { path: "companies/:companyId", element: <CompanyDetailPage /> },
           // The Purchases hub's payable row lands here: only the suppliers still owed money.
-          { path: "purchases/payables", element: <PurchasesPayablesPage /> },
+          { path: "purchases/payables", element: <WebSwitch web={<WebPayablesScreen />} phone={<PurchasesPayablesPage />} /> },
         ] },
 
       // ── Employees (requires employees.view) ──────────────────────────────
@@ -439,7 +473,7 @@ export const router = createBrowserRouter([
       { path: "employees/requests/:requestId", element: <Navigate to="/admin/employees" replace /> },
       { element: <PermissionGuard requires="employees.view" />,
         children: [
-          { path: "employees",  element: <EmployeesListPage /> },
+          { path: "employees",  element: <WebSwitch web={<WebEmployeesScreen />} phone={<EmployeesListPage />} /> },
           { path: "employees/new", element: <AddEmployeePage /> },
           { path: "employees/:employeeId", element: <EmployeeDetailPage /> },
           { path: "employees/:employeeId/role", element: <EmployeeRolePage /> },
@@ -452,7 +486,7 @@ export const router = createBrowserRouter([
       // ── Reports (requires reports.view) ──────────────────────────────────
       { element: <PermissionGuard requires="reports.view" />,
         children: [
-          { path: "reports",    element: <AdminReportsPage /> },
+          { path: "reports",    element: <WebSwitch web={<WebReportsScreen />} phone={<AdminReportsPage />} /> },
           { path: "reports/directory", element: <AdminReportsHubPage /> },
           { path: "reports/profit", element: <AdminProfitReportPage /> },
         ] },
@@ -520,7 +554,7 @@ export const router = createBrowserRouter([
           // Finance is a screen as well (owner's reference, 2026-10-29): the period's net profit,
           // the four balances, the performance arithmetic and the section's jobs. It sits before
           // the generic route so `/settings/hub/finance` cannot fall into the plain row list.
-          { path: "settings/hub/finance", element: <AdminFinanceSectionPage /> },
+          { path: "settings/hub/finance", element: <WebSwitch web={<WebFinanceScreen />} phone={<AdminFinanceSectionPage />} /> },
           // Recording money that is not a sale — income, expense or a drawing (0254). The tab is
           // a query parameter, so the overflow menu and the section row open the same screen on
           // the kind they name, and a reload lands on the same tab.
@@ -537,7 +571,7 @@ export const router = createBrowserRouter([
           // stays working for the Finance hub and every old link; a category is its own page
           // under `reminders/:kind`. The page checks `payments.view` and redirects, so the
           // address stays one plain route the screen index can map.
-          { path: "settings/hub/:sectionId", element: <SectionHubPage /> },
+          { path: "settings/hub/:sectionId", element: <WebSwitch web={<WebSectionHubScreen />} phone={<SectionHubPage />} /> },
           // One screen, one address. Business Overview used to be mounted here as well as at
           // `settings/hub/overview`, so the same dashboard answered to two URLs and a link could
           // point at either. The hub address is the one the Settings menu opens; this one now
@@ -575,7 +609,7 @@ export const router = createBrowserRouter([
       // ── Activity (requires activity.view) ────────────────────────────────
       { element: <PermissionGuard requires="activity.view" />,
         children: [
-          { path: "activity",   element: <ActivityLogPage /> },
+          { path: "activity",   element: <WebSwitch web={<WebActivityScreen />} phone={<ActivityLogPage />} /> },
           { path: "activity/event/:eventId", element: <AdminActivityEventDetailPage /> },
         ] },
 
@@ -589,7 +623,7 @@ export const router = createBrowserRouter([
       // ── Notifications (requires notifications.view) ──────────────────────
       { element: <PermissionGuard requires="notifications.view" />,
         children: [
-          { path: "notifications", element: <AdminNotificationsPage /> },
+          { path: "notifications", element: <WebSwitch web={<WebNotificationsScreen />} phone={<AdminNotificationsPage />} /> },
           // How a generated update is delivered, and what happened to each one. A sub-route of
           // the Action Center because that is where the updates themselves are read.
           { path: "notifications/delivery", element: <NotificationDeliveryPage /> },
@@ -816,7 +850,7 @@ export const router = createBrowserRouter([
       { path: "purchases", element: <AdminPurchasesPage /> },
       { path: "purchases/party", element: <SelectSupplierPage /> },
       { path: "purchases/new", element: <RecordPurchasePage /> },
-      { path: "purchases/payments", element: <SupplierPaymentsPage /> },
+                { path: "purchases/payments", element: <WebSwitch web={<WebSupplierPaymentsScreen />} phone={<SupplierPaymentsPage />} /> },
       { path: "purchases/payments/:paymentId", element: <SupplierPaymentDetailPage /> },
       { path: "purchases/:purchaseId", element: <PurchaseDetailPage /> },
       { path: "companies", element: <CompaniesListPage /> },
@@ -829,7 +863,7 @@ export const router = createBrowserRouter([
       { path: "search/filters/people", element: <SearchPersonPickerPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "reports", element: <MyReportsPage /> },
-      { path: "activity", element: <ActivityLogPage /> },
+                { path: "activity",   element: <WebSwitch web={<WebActivityScreen />} phone={<ActivityLogPage />} /> },
       { path: "notifications", element: <EmployeeNotificationsPage /> },
       { path: "more", element: <EmployeeMorePage /> },
       // The customer record's Message action uses this shell's own base. Without these routes the
