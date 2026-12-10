@@ -4,6 +4,7 @@ import Sheet from "@/components/ui/Sheet";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import { tNow } from "@/lib/i18n";
+import { useMenuSurface } from "@/components/ui/menuSurface";
 
 /**
  * The three dots on a detail screen's title bar.
@@ -60,6 +61,8 @@ export default function OverflowMenu({
   testId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // A laptop draws this list as a dropdown; a phone draws it as a sheet. The spacing follows.
+  const inMenu = useMenuSurface();
   const visibleGroups = (groups?.length ? groups : [{ id: "actions", actions: actions ?? [] }]).filter(
     (group) => group.actions.length > 0,
   );
@@ -87,12 +90,16 @@ export default function OverflowMenu({
         closeButton={false}
         hideTitle
         flush
+        /* Under the dots on a laptop; at the bottom on a phone. */
+        popover
+        /* A menu of short action names: 260px reads as one piece with its rows. */
+        popoverWidth={260}
       >
         {/* The reference's action sheet: separate rounded groups with space between them, not
             one card wrapped in another. Destructive rows keep the error colour. */}
         <div
-          className="px-4 pt-2 flex flex-col gap-3"
-          style={{ paddingBottom: "calc(16px + var(--safe-bottom))" }}
+          className={inMenu ? "p-3 flex flex-col gap-3.5" : "px-4 pt-2 flex flex-col gap-3"}
+          style={inMenu ? undefined : { paddingBottom: "calc(16px + var(--safe-bottom))" }}
           data-testid="overflow-action-groups"
         >
           {visibleGroups.map((group) => (
