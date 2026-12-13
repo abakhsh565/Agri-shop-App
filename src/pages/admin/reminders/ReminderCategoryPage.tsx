@@ -5,7 +5,6 @@ import {
   ChevronRight,
   CircleDollarSign,
   MessageCircle,
-  Plus,
   Truck,
   UserRound,
   Wallet,
@@ -341,31 +340,7 @@ export default function ReminderCategoryPage() {
         </p>
       </div>
 
-      {!isCredit && isOwner && (
-        <div className="px-4 pb-2">
-          <button
-            type="button"
-            onClick={() => setSheet({ open: true, reminder: null })}
-            data-testid="reminder-category-add"
-            className="w-full flex items-center gap-3 rounded-[var(--radius-card)] p-3 text-start active:opacity-70"
-            style={{ background: "var(--tone-card)" }}
-          >
-            <span
-              className="size-9 rounded-full flex items-center justify-center shrink-0"
-              style={{ background: "var(--tone-sunken)", color: "var(--brand-dark)" }}
-            >
-              <Plus size={18} strokeWidth={2.5} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-13 font-bold">{t("paymentBook.add")}</span>
-              <span className="block text-11 mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {t("paymentBook.addHint")}
-              </span>
-            </span>
-            <ChevronRight size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
-          </button>
-        </div>
-      )}
+      {/* One create path: a category page reads its rows; it does not open a second composer. */}
 
       <div className="px-4 pb-2">
         <SegmentedTabs

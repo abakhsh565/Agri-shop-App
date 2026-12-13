@@ -22,6 +22,7 @@ import { KNOWN_CROPS } from "@/lib/recommendationEngine";
 import { saveCustomerCrops, saveReminderConfig } from "@/lib/reminderEngine";
 import { hasPermission } from "@/lib/tenantContext";
 import ContactPickButton from "@/components/ui/ContactPickButton";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 function normalizePhone(p: string): string {
   return p.replace(/[\s\-()]/g, "").replace(/^\+?92/, "0");
@@ -43,6 +44,8 @@ export default function AddCustomerPage() {
   const base = useShellBase();
   const returnTo = readReturnTo(useSearchParams()[0], `${base}/customers`);
   const t = useT();
+  /** The laptop draws the same upload row Add Product uses; the phone keeps its round tile. */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
   const { addToast } = useUIStore();
@@ -194,13 +197,15 @@ export default function AddCustomerPage() {
 
         <div className="flex flex-col gap-5 p-4 mt-2">
           {/* Profile Image */}
-          <div className="flex justify-center">
+          <div className={isLaptop ? "" : "flex justify-center"}>
             <ImageUpload
               bucket="customer-images"
               value={imageUrl}
               onChange={setImageUrl}
               shape="circle"
+              variant={isLaptop ? "block" : "tile"}
               label={t("common.addPhoto")}
+              title={t("common.addPhoto")}
             />
           </div>
 

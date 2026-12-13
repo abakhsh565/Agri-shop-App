@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useMenuSurface } from "@/components/ui/menuSurface";
 
 export interface ListRowProps {
   /** Leading icon when the row has no tile. */
@@ -88,6 +89,8 @@ export default function ListRow({
   // A stacked row is taller and top-aligned; the separator is full-bleed and owned by
   // the card, so the row no longer measures its leading slot to place a line.
   const stacked = Boolean(description || meta || children);
+  // In a dropdown the pointer is the reader's finger: the row under it is the row being chosen.
+  const inMenu = useMenuSurface();
 
   const inner = (
     <>
@@ -123,7 +126,9 @@ export default function ListRow({
     </>
   );
 
-  const cls = `ds-row ${stacked ? "ds-row-top" : ""} ${danger ? "ds-row-danger" : ""} ${className}`;
+  const cls = `ds-row ${stacked ? "ds-row-top" : ""} ${danger ? "ds-row-danger" : ""} ${
+    inMenu ? "ds-row-menu" : ""
+  } ${className}`;
 
   if (!onClick) {
     return (

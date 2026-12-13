@@ -16,7 +16,8 @@ import {
 } from "@/lib/reminderEngine";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
-import { useSalesStore } from "@/stores/salesStore";
+import { saleFromRow, useSalesStore, type SaleItemRow, type SaleRow } from "@/stores/salesStore";
+import type { Sale } from "@/types";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useProductsStore } from "@/stores/productsStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -49,10 +50,42 @@ export default function SaleDetailView() {
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
 
-  const sale = useSalesStore((s) => s.sales.find((x) => x.id === saleId));
-  // `ready` is what makes it honest to say a sale does not exist: before the store has
-  // loaded, a missing sale means "not here yet", not "not found".
+  const storeSale = useSalesStore((s) => s.sales.find((x) => x.id === saleId));
+  //
+  // `ready` is what makes it honest to say a sale does not exist: before the store has loaded,
+  // a missing sale means "not here yet", not "not found".
   const salesReady = useSalesStore((s) => s.ready);
+  //
+  // A bill that is not in this session's sales feed is still a bill the reader may open. The
+  // laptop transactions list shows every readable branch (0388), and that feed is scoped to the
+  // branch the session stands in — so the record is read from the database when the store does
+  // not hold it (0389). The mapping is the store's own `saleFromRow`, so the two cannot draw the
+  // same bill differently.
+  const [fetchedSale, setFetchedSale] = useState<Sale | null>(null);
+  const [fetchDone, setFetchDone] = useState(false);
+
+  useEffect(() => {
+    if (storeSale || !saleId || !salesReady) return;
+    let live = true;
+    setFetchDone(false);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc("get_sale_record", { p_sale_id: saleId });
+        if (!live || error || !data) return;
+        const payload = data as { sale?: SaleRow; items?: SaleItemRow[] };
+        if (payload.sale) {
+          setFetchedSale(saleFromRow({ ...payload.sale, sale_items: payload.items ?? [] }));
+        }
+      } finally {
+        if (live) setFetchDone(true);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [storeSale, saleId, salesReady]);
+
+  const sale = storeSale ?? fetchedSale;
   const updateNote = useSalesStore((s) => s.updateNote);
   const customers = useCustomersStore((s) => s.customers);
   const products = useProductsStore((s) => s.products);
@@ -72,6 +105,8 @@ export default function SaleDetailView() {
   const [voiding, setVoiding] = useState(false);
   const voidingRef = useRef(false);
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
+  /** Money from later payments that named this bill (0385). Zero on an older deployment. */
+  const [settledByPayments, setSettledByPayments] = useState(0);
 
   useEffect(() => {
     if (sale) setNote(sale.note ?? "");
@@ -84,7 +119,7 @@ export default function SaleDetailView() {
       try {
         const { data: returnRows } = await supabase
           .from("returns")
-          .select("id, return_number, total_refund, resolution, reason, processed_by_name, created_at")
+          .select("id, return_number, total_refund, applied_to_due, refunded_cash, resolution, reason, processed_by_name, created_at")
           .eq("sale_id", saleId!)
           .order("created_at", { ascending: false });
         if (!returnRows || returnRows.length === 0) {
@@ -107,6 +142,8 @@ export default function SaleDetailView() {
             id: r.id,
             returnNumber: r.return_number,
             totalRefund: Number(r.total_refund),
+            appliedToDue: Number(r.applied_to_due ?? 0),
+            refundedCash: Number(r.refunded_cash ?? 0),
             resolution: r.resolution,
             reason: r.reason,
             processedByName: r.processed_by_name ?? "—",
@@ -123,7 +160,22 @@ export default function SaleDetailView() {
         /* returns table absent on an older deployment: the sale still renders */
       }
     }
+    async function fetchAllocations() {
+      try {
+        const { data } = await supabase
+          .from("customer_payment_allocations")
+          .select("amount")
+          .eq("sale_id", saleId!);
+        if (!active) return;
+        setSettledByPayments(
+          (data ?? []).reduce((sum: number, row: { amount: number }) => sum + Number(row.amount ?? 0), 0),
+        );
+      } catch {
+        /* allocation table absent on an older deployment: the sale still renders */
+      }
+    }
     fetchReturnHistory();
+    fetchAllocations();
     return () => {
       active = false;
     };
@@ -253,13 +305,15 @@ export default function SaleDetailView() {
   }
 
   if (!sale) {
-    if (!salesReady) {
-      return (
-        <div className="flex flex-col w-full min-h-full pt-4" style={{ background: "var(--background)" }}>
-          <SkeletonList rows={4} />
-        </div>
-      );
-    }
+    // Two reads can still be in flight, and both look like "not found" if drawn at once: the
+    // session's own feed, and the database answer for a bill from another branch.
+    const waitingForBill = (
+      <div className="flex flex-col w-full min-h-full pt-4" style={{ background: "var(--background)" }}>
+        <SkeletonList rows={4} />
+      </div>
+    );
+    if (!salesReady) return waitingForBill;
+    if (!storeSale && fetchDone === false) return waitingForBill;
     return (
       <div
         className="flex flex-col w-full min-h-full items-center justify-center"
@@ -325,9 +379,14 @@ export default function SaleDetailView() {
           Outstanding Balance row now says in the group where it belongs. */}
       <NavHeader title={t("sales.saleDetails")} />
 
-      <div className="flex flex-col gap-4 p-4 pb-8">
+      {/* A laptop reads this as a document in a readable measure, with its actions as a row at
+          the end; the phone keeps the full-width stack. */}
+      {/* Two columns on a laptop: who and what it is worth on the left, the order itself on the
+          right, and the actions under the summary where a reader looks for them. The phone keeps
+          one column in the same order — every rule here is a `lg:` rule. */}
+      <div className="flex flex-col gap-4 p-4 pb-8 lg:mx-auto lg:w-full lg:max-w-[1180px] lg:px-6">
         <p
-          className="text-12 text-center -mt-2"
+          className="text-12 text-center -mt-2 lg:text-start"
           style={{ color: "var(--text-tertiary)" }}
           data-testid="sale-identity"
         >
@@ -356,6 +415,10 @@ export default function SaleDetailView() {
             about this sale). What no other screen at this moment shows is his credit
             position: the limit he is working against and how much of it this unpaid balance
             is using — so that leads, next to the name, and is quantified under the figures. */}
+        {/* From here the page is two columns on a laptop. The identity above stays full width,
+            so the rail below starts with the customer rather than with a row that belongs to the
+            whole page. */}
+        <div className="flex flex-col gap-4">
         {customer && (
           <ListCard>
             <ListRow
@@ -442,7 +505,7 @@ export default function SaleDetailView() {
         {/* 2. What was sold, and what it came to — one card, the way an order reads: the
             goods, then the money they add up to. The card's own hairline separates the two
             halves, so the grouping needs no second border around it. */}
-        <div>
+        <div className="min-w-0">
           <p className="ds-section-label mb-2 px-1" style={{ color: "var(--text-secondary)" }}>
             {t("saleDetail.orderSummary")}
           </p>
@@ -510,6 +573,12 @@ export default function SaleDetailView() {
                   />
                 )}
                 <AmountRow label={t("sales.amountPaid")} value={formatCurrencyExact(sale.amountPaid)} />
+                {settledByPayments > 0 && (
+                  <AmountRow
+                    label={t("saleDetail.settledByPayments")}
+                    value={formatCurrencyExact(settledByPayments)}
+                  />
+                )}
                 <div
                   className="flex items-baseline justify-between gap-3 pt-3 mt-1"
                   style={{ borderTop: "1px solid var(--divider)" }}
@@ -601,7 +670,7 @@ export default function SaleDetailView() {
 
         {/* 4. Anything that came back. */}
         {returns.length > 0 && (
-          <div>
+          <div className="min-w-0">
             <p className="ds-section-label mb-2 px-1" style={{ color: "var(--text-secondary)" }}>
               {t("saleDetail.returnHistory")}
             </p>
@@ -617,6 +686,12 @@ export default function SaleDetailView() {
                         `${rit.productName} ${rit.variantName} × ${rit.qty} — ${formatCurrencyExact(rit.unitPrice * rit.qty)}`
                     ),
                     ...(ret.reason ? [`${t("saleDetail.reason")} ${ret.reason}`] : []),
+                    ...(ret.appliedToDue > 0
+                      ? [`${t("return.appliedToBill")} ${formatCurrencyExact(ret.appliedToDue)}`]
+                      : []),
+                    ...(ret.refundedCash > 0
+                      ? [`${t("return.cashBack")} ${formatCurrencyExact(ret.refundedCash)}`]
+                      : []),
                   ].join(" · ")}
                   value={ret.resolution === "refund_cash" ? t("saleDetail.cashRefund") : t("saleDetail.creditNote")}
                   trailing={
@@ -667,6 +742,7 @@ export default function SaleDetailView() {
           {owes && customer && (
             <Button
               fullWidth
+              className="lg:w-auto lg:px-6"
               size="lg"
               testId="sale-record-payment"
               onClick={() => navigate(`${base}/customers/${customer.id}/record-payment`)}
@@ -705,17 +781,18 @@ export default function SaleDetailView() {
             </p>
           )}
           {canVoid && !sale.isVoided && (
-            <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--divider)" }}>
+            <div className="mt-3 pt-3 lg:mt-1 lg:border-0 lg:pt-0" style={{ borderTop: "1px solid var(--divider)" }}>
               <button
                 onClick={() => setShowVoidDialog(true)}
                 data-testid="sale-void"
-                className="flex items-center justify-center gap-2 w-full h-11 rounded-full text-14 font-semibold"
+                className="flex items-center justify-center gap-2 w-full h-11 rounded-full text-14 font-semibold lg:w-auto lg:px-4"
                 style={{ color: "var(--error)" }}
               >
                 <Trash2 size={15} /> {t("admin.voidSale")}
               </button>
             </div>
           )}
+        </div>
         </div>
       </div>
 
@@ -816,6 +893,8 @@ interface ReturnRecord {
   id: string;
   returnNumber: string;
   totalRefund: number;
+  appliedToDue: number;
+  refundedCash: number;
   resolution: string;
   reason: string | null;
   processedByName: string;

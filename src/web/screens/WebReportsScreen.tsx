@@ -1,89 +1,86 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useT } from "@/lib/i18n";
-import { useSalesStore } from "@/stores/salesStore";
-import { useCustomersStore } from "@/stores/customersStore";
 import { formatCurrency } from "@/lib/formatters";
+import { useBusinessRankings, useTransactions } from "@/lib/branchReports";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
+import { displayDate } from "@/components/ui/DateField";
+import { pkToday } from "@/lib/pkDate";
 import { WebButton, WebEmpty, WebPage, WebStat, WebTable } from "@/web/ui";
 
 type Period = "today" | "week" | "month" | "all";
 
-function startOf(period: Period): number {
-  const now = new Date();
-  if (period === "today") {
-    const day = new Date(now);
-    day.setHours(0, 0, 0, 0);
-    return +day;
-  }
-  if (period === "week") return +now - 7 * 86_400_000;
-  if (period === "month") return +now - 30 * 86_400_000;
-  return 0;
+function isoDay(offsetDays = 0): string {
+  const day = new Date();
+  day.setDate(day.getDate() - offsetDays);
+  const month = String(day.getMonth() + 1).padStart(2, "0");
+  const date = String(day.getDate()).padStart(2, "0");
+  return `${day.getFullYear()}-${month}-${date}`;
+}
+
+function startOf(period: Period): string {
+  if (period === "today") return isoDay();
+  if (period === "week") return isoDay(6);
+  if (period === "month") return isoDay(29);
+  // The first period with no start: the read still needs one, and no bill predates it.
+  return "2000-01-01";
 }
 
 /**
- * The sales report.
+ * The sales report: four figures and the two rankings that explain them.
  *
- * Four figures an owner asks for — takings, collected, credit given, bills written — plus the two
- * rankings that explain them: what sold and who bought. Everything is summed from the sales feed
- * the rest of the app already holds, with voided bills left out, so the report cannot quote a
- * different total from the ledger it sits beside.
+ * ONE SOURCE FOR THE WHOLE SCREEN. Both halves are database reads over every branch the account
+ * may see (`get_transactions` and `get_business_rankings`, the same branch rule as the dashboard).
+ * The screen used to sum the session's own branch feed, so a session standing in an empty branch
+ * read Rs. 0 under a dashboard that read the business, and its "top products" explained a smaller
+ * business than the totals above them. A store is not used here at all: a report that reads one
+ * branch must not look like a report of the shop.
+ *
+ * A failed read is said out loud. `null` means "still reading", so an empty table under a failure
+ * cannot be mistaken for a quiet month.
  */
 export default function WebReportsScreen() {
   const t = useT();
   const navigate = useNavigate();
-  const sales = useSalesStore((s) => s.sales);
-  const customers = useCustomersStore((s) => s.customers);
+  const location = useLocation();
 
   const [period, setPeriod] = useState<Period>("month");
-  const from = startOf(period);
+  /*
+   * A dashboard tile arrives with its own window (`?from=&to=`), so the report opens on the
+   * period the figure describes. A preset button clears it: the reader is then choosing a
+   * period, not inheriting one silently.
+   */
+  const initialRange = (() => {
+    const params = new URLSearchParams(location.search);
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
+    const valid = /^\d{4}-\d{2}-\d{2}$/;
+    return valid.test(from) && valid.test(to) && to >= from ? { from, to } : null;
+  })();
+  const [customRange, setCustomRange] = useState(initialRange);
+  /** The one calendar every web date filter opens. */
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const today = pkToday();
+  const from = customRange?.from ?? startOf(period);
+  const to = customRange?.to ?? isoDay();
 
-  const rows = useMemo(
-    () => sales.filter((sale) => !sale.isVoided && Date.parse(sale.createdAt) >= from),
-    [sales, from],
-  );
+  const { rows, failed } = useTransactions(from, to);
+  const rankings = useBusinessRankings(from, to);
 
   const totals = useMemo(() => {
     let taken = 0;
     let collected = 0;
     let credit = 0;
-    for (const sale of rows) {
-      taken += sale.totalAmount;
-      collected += sale.amountPaid;
-      credit += Math.max(sale.outstandingBalance, 0);
+    let count = 0;
+    for (const sale of rows ?? []) {
+      if (sale.isVoided) continue;
+      taken += sale.total;
+      collected += sale.paid;
+      credit += Math.max(sale.due, 0);
+      count += 1;
     }
-    return { taken, collected, credit, count: rows.length };
+    return { taken, collected, credit, count };
   }, [rows]);
-
-  const topProducts = useMemo(() => {
-    const map = new Map<string, { name: string; qty: number; value: number }>();
-    for (const sale of rows) {
-      for (const item of sale.items ?? []) {
-        const current = map.get(item.productId) ?? { name: item.productName, qty: 0, value: 0 };
-        current.qty += item.qty;
-        current.value += item.lineTotal;
-        map.set(item.productId, current);
-      }
-    }
-    return [...map.values()].sort((a, b) => b.value - a.value).slice(0, 8);
-  }, [rows]);
-
-  const topCustomers = useMemo(() => {
-    const map = new Map<string, { name: string; value: number; count: number }>();
-    for (const sale of rows) {
-      const key = sale.customerId || "walk-in";
-      const current = map.get(key) ?? {
-        name: sale.customerId
-          ? customers.find((customer) => customer.id === sale.customerId)?.name ?? sale.customerName
-          : t("sale.walkIn"),
-        value: 0,
-        count: 0,
-      };
-      current.value += sale.totalAmount;
-      current.count += 1;
-      map.set(key, current);
-    }
-    return [...map.values()].sort((a, b) => b.value - a.value).slice(0, 8);
-  }, [rows, customers, t]);
 
   const periods: { key: Period; label: string }[] = [
     { key: "today", label: t("workspace.money.today") },
@@ -92,10 +89,13 @@ export default function WebReportsScreen() {
     { key: "all", label: t("workspace.reports.allTime") },
   ];
 
+  const loading = rows === null;
+  const readFailed = failed || rankings.failed;
+
   return (
     <WebPage
       title={t("workspace.reports.title")}
-      subtitle={t("workspace.reports.subtitle")}
+      subtitle={`${t("workspace.reports.subtitle")} · ${t("workspace.web.scopeAllBranches")}`}
       actions={
         <WebButton onClick={() => navigate("/admin/reports/profit")}>
           {t("workspace.reports.profit")}
@@ -107,7 +107,10 @@ export default function WebReportsScreen() {
           <button
             key={option.key}
             type="button"
-            onClick={() => setPeriod(option.key)}
+            onClick={() => {
+              setCustomRange(null);
+              setPeriod(option.key);
+            }}
             aria-pressed={period === option.key}
             className={`h-9 rounded-full px-4 text-12 font-semibold transition-colors ${
               period === option.key
@@ -118,13 +121,43 @@ export default function WebReportsScreen() {
             {option.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setRangeOpen(true)}
+          aria-pressed={customRange !== null}
+          data-testid="reports-date-range"
+          className={`h-9 rounded-full px-4 text-12 font-semibold transition-colors ${
+            customRange !== null
+              ? "bg-foreground text-background"
+              : "bg-muted text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {customRange
+            ? `${displayDate(customRange.from)} – ${displayDate(customRange.to)}`
+            : t("dateRange.custom")}
+        </button>
       </div>
 
+      {readFailed && (
+        <p className="rounded-xl border border-border px-4 py-3 text-12 text-muted-foreground">
+          {t("workspace.web.readFailed")}
+        </p>
+      )}
+
       <div className="grid grid-cols-4 gap-4">
-        <WebStat label={t("workspace.reports.taken")} value={formatCurrency(totals.taken)} />
-        <WebStat label={t("workspace.reports.collected")} value={formatCurrency(totals.collected)} />
-        <WebStat label={t("workspace.reports.credit")} value={formatCurrency(totals.credit)} />
-        <WebStat label={t("workspace.reports.bills")} value={String(totals.count)} />
+        <WebStat
+          label={t("workspace.reports.taken")}
+          value={loading ? "—" : formatCurrency(totals.taken)}
+        />
+        <WebStat
+          label={t("workspace.reports.collected")}
+          value={loading ? "—" : formatCurrency(totals.collected)}
+        />
+        <WebStat
+          label={t("workspace.reports.credit")}
+          value={loading ? "—" : formatCurrency(totals.credit)}
+        />
+        <WebStat label={t("workspace.reports.bills")} value={loading ? "—" : String(totals.count)} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -133,14 +166,18 @@ export default function WebReportsScreen() {
             {t("workspace.reports.topProducts")}
           </p>
           <WebTable head={[t("products.title"), t("workspace.reports.qty"), t("workspace.web.total")]}>
-            {topProducts.length === 0 && (
+            {(rankings.products?.length ?? 0) === 0 && (
               <tr>
                 <td colSpan={3}>
-                  <WebEmpty>{t("workspace.reports.noSales")}</WebEmpty>
+                  <WebEmpty>
+                    {rankings.products === null
+                      ? t("workspace.web.loading")
+                      : t("workspace.reports.noSales")}
+                  </WebEmpty>
                 </td>
               </tr>
             )}
-            {topProducts.map((product) => (
+            {(rankings.products ?? []).map((product) => (
               <tr key={product.name} className="border-b border-border last:border-b-0">
                 <td className="px-4 py-2 text-12">
                   <span className="block max-w-[16rem] truncate">{product.name}</span>
@@ -159,20 +196,24 @@ export default function WebReportsScreen() {
             {t("workspace.reports.topCustomers")}
           </p>
           <WebTable head={[t("search.customers"), t("workspace.reports.bills"), t("workspace.web.total")]}>
-            {topCustomers.length === 0 && (
+            {(rankings.customers?.length ?? 0) === 0 && (
               <tr>
                 <td colSpan={3}>
-                  <WebEmpty>{t("workspace.reports.noSales")}</WebEmpty>
+                  <WebEmpty>
+                    {rankings.customers === null
+                      ? t("workspace.web.loading")
+                      : t("workspace.reports.noSales")}
+                  </WebEmpty>
                 </td>
               </tr>
             )}
-            {topCustomers.map((customer) => (
+            {(rankings.customers ?? []).map((customer) => (
               <tr key={customer.name} className="border-b border-border last:border-b-0">
                 <td className="px-4 py-2 text-12">
                   <span className="block max-w-[16rem] truncate">{customer.name}</span>
                 </td>
                 <td className="px-4 py-2 text-11 tabular-nums text-muted-foreground">
-                  {customer.count}
+                  {customer.bills}
                 </td>
                 <td className="px-4 py-2 text-end text-12 tabular-nums">
                   {formatCurrency(customer.value)}
@@ -182,6 +223,23 @@ export default function WebReportsScreen() {
           </WebTable>
         </section>
       </div>
+
+      <DateRangeSheet
+        open={rangeOpen}
+        from={customRange?.from ?? startOf(period)}
+        to={customRange?.to ?? today}
+        max={today}
+        onClose={() => setRangeOpen(false)}
+        onApply={(from, to) => {
+          setCustomRange({ from, to });
+          setRangeOpen(false);
+        }}
+        onClear={() => {
+          setCustomRange(null);
+          setPeriod("month");
+          setRangeOpen(false);
+        }}
+      />
     </WebPage>
   );
 }

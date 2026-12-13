@@ -18,7 +18,7 @@ import { supabase } from "@/lib/supabase";
  * upserted by token, so a reinstall moves the row instead of duplicating it. The guard below
  * stops React's development double-mount from attaching two listeners to one token.
  */
-const CHANNEL_ID = "agrishop";
+const CHANNEL_ID = "hisabpay";
 
 let started = false;
 
@@ -47,7 +47,7 @@ export async function startPushNotifications(
     if (Capacitor.getPlatform() === "android") {
       await PushNotifications.createChannel({
         id: CHANNEL_ID,
-        name: "AgriShop",
+        name: "HisabPay",
         description: "Orders, messages and requests",
         importance: 5,
         visibility: 1,

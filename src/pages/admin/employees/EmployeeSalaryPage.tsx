@@ -349,7 +349,7 @@ export default function EmployeeSalaryPage() {
         hideTitle
       >
         <div className="px-4 pb-2">
-          <p className="text-16 font-semibold">{t("employeeSalary.stopTitle")}</p>
+          <p className="text-14 font-semibold">{t("employeeSalary.stopTitle")}</p>
           <p className="text-12 mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {t("employeeSalary.stopHint")}
           </p>

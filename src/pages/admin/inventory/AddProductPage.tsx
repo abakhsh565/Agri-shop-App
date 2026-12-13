@@ -23,6 +23,7 @@ import {
 import { formatCurrency } from "@/lib/formatters";
 import { useUIStore } from "@/stores/uiStore";
 import { useThemeStore } from "@/stores/themeStore";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useT } from "@/lib/i18n";
 import { clearNav } from "@/lib/navContext";
 import type { PaymentMethod, PhysicalFormCode, ProductCategory } from "@/types";
@@ -206,6 +207,15 @@ export default function AddProductPage() {
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
   const t = useT();
+  /**
+   * The laptop layout.
+   *
+   * From 1024px the form is a web page, not a stretched phone form: two columns, the product
+   * in the main column and the decisions that file it (its category and the unit it is
+   * measured in) beside it, with Save at the top where a web form puts it. Below 1024px
+   * nothing changes — the same fields, in the same order, in one column.
+   */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
   const companies = useCompaniesStore((s) => s.companies);
   // The shop's own shelves and units (0259). Read here rather than fetched by this screen: the
   // shell loads them once, and the Categories/Units screens keep the same store current.
@@ -1182,16 +1192,143 @@ export default function AddProductPage() {
     );
   }
 
+  /**
+   * The one save control, worn by the header on a laptop and by the foot of the page on a
+   * phone. One element, so the two layouts can never disagree about when it is saving.
+   */
+  const saveControl = (
+    <button
+      type="button"
+      onClick={handleSave}
+      disabled={loading}
+      data-testid="product-save"
+      className={
+        isLaptop
+          ? "h-10 shrink-0 whitespace-nowrap rounded-full px-6 text-13 font-semibold active:scale-[0.98] disabled:opacity-50"
+          : "w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+      }
+      style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
+    >
+      {loading ? t("common.saving") : isEdit ? t("products.saveChanges") : t("products.addButton")}
+    </button>
+  );
+
+  /**
+   * What files the product: its shelf and the form it arrives in.
+   *
+   * One block with one home. On a laptop it sits in the right column, where a web form keeps
+   * the questions that describe the record rather than its numbers; on a phone it stays where
+   * it has always been, between the product and its packs. It is built once and mounted once,
+   * so no field can be duplicated.
+   */
+  const classificationSection = (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("inline.category")}</p>
+        <InlineSelect
+          value={categoryId}
+          options={categoryOptions}
+          label={t("inline.category")}
+          testId="product-category"
+          action={categoryCreateAction}
+          onChange={(id) => {
+            classificationTouched.current = true;
+            setCategoryId(id);
+            setPhysicalForm("");
+            const shelf = categories.find((c) => c.id === id);
+            const root = shelf?.parentId
+              ? categories.find((c) => c.id === shelf.parentId) ?? shelf
+              : shelf;
+            if (root?.legacyCategory) setCategory(root.legacyCategory);
+          }}
+        />
+      </div>
+
+      {formOptions.length > 0 && (
+        <div>
+          <p className={labelCls} style={{ color: "var(--text-secondary)" }}>
+            {t("classification.physicalForm")}
+          </p>
+          <InlineSelect
+            value={selectedForm?.code ?? ""}
+            options={formOptions}
+            label={t("classification.physicalForm")}
+            placeholder={t("classification.chooseForm")}
+            testId="product-form"
+            onChange={choosePhysicalForm}
+          />
+          {selectedForm && !automaticUnit && (
+            <p className="text-11 mt-1.5" style={{ color: "var(--text-secondary)" }}>
+              {t("classification.noUnits")}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  /** Listing on the farmer marketplace — a decision about the record, so it sits in the side column. */
+  const marketplaceSection = (
+    <div
+      className={
+        isLaptop
+          ? "rounded-[var(--radius-card)] p-5 flex items-start gap-3"
+          : "pt-4 flex items-start gap-3"
+      }
+      style={
+        isLaptop
+          ? { background: "var(--tone-card)" }
+          : { borderTop: "1px solid var(--hairline)" }
+      }
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={marketplaceListed}
+        aria-label={t("marketplace.listOn")}
+        onClick={() => { marketplaceTouched.current = true; setMarketplaceListed((v) => !v); }}
+        data-testid="product-marketplace-toggle"
+        className="mt-0.5 flex items-center justify-center shrink-0"
+      >
+        <Checkbox checked={marketplaceListed} />
+      </button>
+      <div className="min-w-0">
+        <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
+          {t("marketplace.listOn")}
+        </p>
+        <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>
+          {t("marketplace.listOnHint")}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className="flex flex-col w-full min-h-full justify-between"
+      className={
+        isLaptop
+          ? "flex w-full min-w-0 flex-col"
+          : "flex flex-col w-full min-h-full justify-between"
+      }
       style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
     >
-      <div>
-        <StatusBar />
-        <NavHeader title={isEdit ? t("products.editProduct") : t("products.addButton")} />
+      <div className="min-w-0">
+        {!isLaptop && <StatusBar />}
+        <div className={isLaptop ? "sticky top-0 z-20 bg-background" : ""}>
+          <NavHeader
+            title={isEdit ? t("products.editProduct") : t("products.addButton")}
+            right={isLaptop ? saveControl : undefined}
+          />
+        </div>
 
-        <div className="flex flex-col gap-3.5 p-4">
+        <div
+          className={
+            isLaptop
+              ? "grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6 pb-2"
+              : "flex flex-col gap-3.5 p-4"
+          }
+        >
+          <div className={isLaptop ? "flex min-w-0 flex-col gap-5" : "flex flex-col gap-3.5"}>
           {/* ── What it is, and how it is sold ────────────────────────────────────
               One block, not three. Every field that describes the product rather than a pack
               lives here, because a box per question made a short form look like a long one:
@@ -1200,16 +1337,37 @@ export default function AddProductPage() {
               The block has no surface of its own: the fields sit on the page, and the rules
               below separate the subjects (the product, each pack, the listing) rather than
               drawing boxes around them (owner's correction, 2026-10-31). */}
-          <div className="flex flex-col gap-4">
+          <div
+            role="group"
+            aria-labelledby="product-section-details"
+            className={
+              isLaptop
+                ? "rounded-[var(--radius-card)] p-5 flex flex-col gap-4"
+                : "flex flex-col gap-4"
+            }
+            style={isLaptop ? { background: "var(--tone-card)" } : undefined}
+          >
+            {/* A real heading, so a screen reader can list this form's sections and jump
+                between them. On a phone it is visually hidden: the layout there is unchanged. */}
+            <h2
+              id="product-section-details"
+              className={isLaptop ? "text-15 font-semibold" : "sr-only"}
+              style={{ color: "var(--text-primary)" }}
+            >
+              {t("addProduct.sectionDetails")}
+            </h2>
             {/* The app's one upload block, at its normal size: the 150 it used to be asked
-                for pushed the only optional field on the screen to the whole top of it. */}
-            <div className="flex justify-center pt-1">
+                for pushed the only optional field on the screen to the whole top of it.
+                On a laptop it is the full-width drop row a web form puts above its fields. */}
+            <div className={isLaptop ? "" : "flex justify-center pt-1"}>
               <ImageUpload
                 bucket="product-images"
                 value={imageUrl}
                 onChange={setImageUrl}
                 shape="circle"
                 size={112}
+                variant={isLaptop ? "block" : "tile"}
+                title={t("addProduct.uploadImage")}
                 label={t("addProduct.uploadImage")}
               />
             </div>
@@ -1305,56 +1463,11 @@ export default function AddProductPage() {
               </p>
             </div>
 
-            {/* The shelves are the shop's own (0259), created on Categories. A shop with a few
-                of them needs a picker, not a row of chips that overflows; the parent is named
-                in the row so "Insect powder" cannot be mistaken for a top-level shelf. */}
-            <div>
-              <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("inline.category")}</p>
-              {/* A panel under the field, not a sheet: a shelf is one word, and raising a
-                  full overlay to answer one word cost the reader their place in the form
-                  (owner's correction, 2026-10-31). */}
-              <InlineSelect
-                value={categoryId}
-                options={categoryOptions}
-                label={t("inline.category")}
-                testId="product-category"
-                action={categoryCreateAction}
-                onChange={(id) => {
-                  classificationTouched.current = true;
-                  setCategoryId(id);
-                  setPhysicalForm("");
-                  // Keep the stored kind in step with the shelf, for the draft and for a client
-                  // that predates `categoryId`: the kind comes from the shelf's root.
-                  const shelf = categories.find((c) => c.id === id);
-                  const root = shelf?.parentId
-                    ? categories.find((c) => c.id === shelf.parentId) ?? shelf
-                    : shelf;
-                  if (root?.legacyCategory) setCategory(root.legacyCategory);
-                }}
-              />
-            </div>
-
-            {formOptions.length > 0 && (
-              <div>
-                <p className={labelCls} style={{ color: "var(--text-secondary)" }}>
-                  {t("classification.physicalForm")}
-                </p>
-                <InlineSelect
-                  value={selectedForm?.code ?? ""}
-                  options={formOptions}
-                  label={t("classification.physicalForm")}
-                  placeholder={t("classification.chooseForm")}
-                  testId="product-form"
-                  onChange={choosePhysicalForm}
-                />
-                {selectedForm && !automaticUnit && (
-                  <p className="text-11 mt-1.5" style={{ color: "var(--text-secondary)" }}>
-                    {t("classification.noUnits")}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
+
+          {/* On a phone the shelf and the form stay here, between the product and its packs,
+              exactly where they have always been. On a laptop they sit in the side column. */}
+          {!isLaptop && classificationSection}
 
           {/* ── The packs, in one box ─────────────────────────────────────────────
               One surface for the whole shelf, not one per pack. A pack is a part of the
@@ -1363,9 +1476,24 @@ export default function AddProductPage() {
               altogether. Inside this box the packs are still told apart by a rule, and
               "add another" stays in the same block (owner's correction, 2026-10-31). */}
           <div
-            className="rounded-[var(--radius-card)] p-3.5 flex flex-col gap-3"
+            role="group"
+            aria-labelledby="product-section-inventory"
+            className={`rounded-[var(--radius-card)] flex flex-col ${
+              isLaptop ? "gap-4 p-5" : "gap-3 p-3.5"
+            }`}
             style={{ background: "var(--tone-card)" }}
           >
+          <h2
+            id="product-section-inventory"
+            className={isLaptop ? "text-15 font-semibold" : "sr-only"}
+            style={{ color: "var(--text-primary)" }}
+          >
+            {t("addProduct.sectionInventory")}
+          </h2>
+          {/* One pack under the next, at every width. Two packs side by side split one
+              shelf into two half-width forms and halved every field; stacked, each pack
+              keeps the full width a size, two prices and a stock count need. */}
+          <div className={isLaptop ? "flex flex-col" : "contents"}>
           {packs.map((p, i) => (
             <div
               key={p.id ?? `new-${i}`}
@@ -1373,9 +1501,9 @@ export default function AddProductPage() {
               style={i > 0 ? { borderTop: "1px solid var(--hairline)" } : undefined}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+                <h3 className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
                   {t("addProduct.variantTitle", { n: String(i + 1) })}
-                </p>
+                </h3>
                 {packs.length > 1 && (
                   <button
                     type="button"
@@ -1606,6 +1734,7 @@ export default function AddProductPage() {
               </div>
             </div>
           ))}
+          </div>
 
           <button
             type="button"
@@ -1629,7 +1758,19 @@ export default function AddProductPage() {
               entered, a saved supplier, and the permission to record purchases. Otherwise it
               explains why the stock is being recorded without a bill, and nothing is invented. */}
           {!isEdit && openingTotal > 0 && (
-            <div className="pt-4 flex flex-col gap-3" style={{ borderTop: "1px solid var(--hairline)" }} data-testid="product-payment">
+            <div
+              className={
+                isLaptop
+                  ? "rounded-[var(--radius-card)] p-5 flex flex-col gap-3"
+                  : "pt-4 flex flex-col gap-3"
+              }
+              style={
+                isLaptop
+                  ? { background: "var(--tone-card)" }
+                  : { borderTop: "1px solid var(--hairline)" }
+              }
+              data-testid="product-payment"
+            >
               <div>
                 <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>{t("addProduct.paymentTitle")}</p>
                 <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{t("addProduct.paymentHint")}</p>
@@ -1748,46 +1889,63 @@ export default function AddProductPage() {
 
               No separate save: the switch travels with the product on the same button, so
               there is no second write to forget and no half-listed state. */}
-          <div
-            className="pt-4 flex items-start gap-3"
-            style={{ borderTop: "1px solid var(--hairline)" }}
-          >
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={marketplaceListed}
-              aria-label={t("marketplace.listOn")}
-              onClick={() => { marketplaceTouched.current = true; setMarketplaceListed((v) => !v); }}
-              data-testid="product-marketplace-toggle"
-              className="mt-0.5 flex items-center justify-center shrink-0"
-            >
-              <Checkbox checked={marketplaceListed} />
-            </button>
-            <div className="min-w-0">
-              <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
-                {t("marketplace.listOn")}
-              </p>
-              <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>
-                {t("marketplace.listOnHint")}
-              </p>
-            </div>
-          </div>
+          {!isLaptop && marketplaceSection}
 
           {error && <p className="text-xs" style={{ color: "var(--error)" }} data-testid="product-error">{error}</p>}
+          </div>
+
+          {isLaptop && (
+            <aside className="flex flex-col gap-4" data-testid="product-side">
+              <section
+                aria-labelledby="product-section-category"
+                className="rounded-[var(--radius-card)] p-5 flex flex-col gap-4"
+                style={{ background: "var(--tone-card)" }}
+              >
+                <h2
+                  id="product-section-category"
+                  className="text-15 font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {t("addProduct.sectionCategory")}
+                </h2>
+                {classificationSection}
+              </section>
+
+              <section
+                aria-labelledby="product-section-unit"
+                className="rounded-[var(--radius-card)] p-5 flex flex-col gap-2"
+                style={{ background: "var(--tone-card)" }}
+              >
+                <h2
+                  id="product-section-unit"
+                  className="text-15 font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {t("addProduct.unitLabel")}
+                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-12" style={{ color: "var(--text-secondary)" }}>
+                    {t("addProduct.sectionUnitHint")}
+                  </span>
+                  <span className="text-13 font-semibold">
+                    {automaticUnit ? unitLabel(automaticUnit) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-12" style={{ color: "var(--text-secondary)" }}>
+                    {t("addProduct.sectionPacks")}
+                  </span>
+                  <span className="text-13 font-semibold tabular-nums">{packs.length}</span>
+                </div>
+              </section>
+
+              {marketplaceSection}
+            </aside>
+          )}
         </div>
       </div>
 
-      <div className="p-4 pb-6">
-        <button
-          onClick={handleSave}
-          disabled={loading}
-          data-testid="product-save"
-          className="w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-          style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
-        >
-          {loading ? t("common.saving") : isEdit ? t("products.saveChanges") : t("products.addButton")}
-        </button>
-      </div>
+      {!isLaptop && <div className="p-4 pb-6">{saveControl}</div>}
 
       {/* ── Leaving with unsaved work ──────────────────────────────────────────── */}
       {/* An alert, not a sheet. A sheet is a container you browse — a supplier list, a pack

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useMenuSurface } from "@/components/ui/menuSurface";
 
 interface ListCardProps {
   children: ReactNode;
@@ -48,12 +49,14 @@ export default function ListCard({
   separated = true,
   sectionSeparator = false,
 }: ListCardProps) {
-  const baseClass = variant === "plain"
+  // Inside a laptop menu the card is not a card at all: one flat run of rows, no separators.
+  const inMenu = useMenuSurface();
+  const baseClass = inMenu || variant === "plain"
     ? "ds-listcard ds-listcard-plain"
     : variant === "outline"
       ? "ds-listcard ds-listcard-outline"
       : "ds-listcard";
-  const listClass = `${baseClass}${separated ? "" : " ds-listcard-unseparated"}`;
+  const listClass = `${baseClass}${separated && !inMenu ? "" : " ds-listcard-unseparated"}`;
   if (!sectionSeparator) {
     return (
       <div className={className}>

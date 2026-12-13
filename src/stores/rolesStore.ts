@@ -152,13 +152,23 @@ export const useRolesStore = create<RolesState>((set, get) => ({
       updatedAt: r.updated_at,
     }));
 
-    // Load permission counts for each role
-    for (const role of roles) {
-      const { count } = await supabase
+    // Permission counts for every role in ONE read.
+    //
+    // This used to issue a `count` query per role — one round trip for each row on the roles
+    // screen, so a shop with twelve roles waited on twelve sequential answers before the list
+    // could paint. The rows are the same rows and the number is the same number: how many
+    // grants each role holds. RLS still decides which grants are visible, exactly as it did
+    // for the per-role counts.
+    if (roles.length > 0) {
+      const { data: grantRows } = await supabase
         .from("role_permissions")
-        .select("*", { count: "exact", head: true })
-        .eq("role_id", role.id);
-      role.permissionCount = count ?? 0;
+        .select("role_id")
+        .in("role_id", roles.map((role) => role.id));
+      const counts = new Map<string, number>();
+      for (const row of (grantRows ?? []) as Array<{ role_id: string }>) {
+        counts.set(row.role_id, (counts.get(row.role_id) ?? 0) + 1);
+      }
+      for (const role of roles) role.permissionCount = counts.get(role.id) ?? 0;
     }
 
     if (!isDataContextCurrent(context)) return;

@@ -41,7 +41,7 @@ export default function SheetActionGroups({
     <div
       /* Equal air on every side: the cards start 16px from the top and the sides, and the last
          card ends 16px above the safe area, so the sheet reads balanced instead of top-tight. */
-      className={inMenu ? "p-3 flex flex-col gap-3.5" : "px-4 pt-4 flex flex-col gap-3"}
+      className={inMenu ? "p-1.5 flex flex-col gap-1" : "px-4 pt-4 flex flex-col gap-3"}
       style={inMenu ? undefined : { paddingBottom: "calc(16px + var(--safe-bottom))" }}
       data-testid="sheet-action-groups"
     >
@@ -55,7 +55,6 @@ export default function SheetActionGroups({
                 testId={`section-action-${action.id}`}
                 icon={action.icon}
                 title={action.title}
-                description={action.description}
                 danger={action.danger}
                 disabled={action.disabled}
                 onClick={action.onClick}

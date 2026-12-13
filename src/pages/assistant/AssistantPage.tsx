@@ -1,7 +1,9 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Capacitor } from "@capacitor/core";
@@ -12,6 +14,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Camera,
+  Check,
   Image as ImageIcon,
   Loader2,
   Mic,
@@ -159,11 +162,19 @@ function AssistantOrb({ compact = false }: { compact?: boolean }) {
     <span
       className={`ds-assistant-orb${compact ? " ds-assistant-orb--compact" : ""}`}
       aria-hidden="true"
-      // The mark beside every reply is a 40px disc with a dark grey plate (owner, 2026-12-05):
-      // at 30px with no background it read as a loose glyph instead of the assistant's avatar.
+      // One avatar, both states: the splash mark inside a 32px circle, so the thinking line and
+      // the finished reply wear the same identity (owner, 2026-12-08).
       style={
         compact
-          ? { width: 40, height: 40, borderRadius: "9999px", background: "var(--dark-plate)", display: "grid", placeItems: "center", flex: "0 0 auto" }
+          ? {
+              width: 32,
+              height: 32,
+              borderRadius: "9999px",
+              background: "var(--assistant-avatar-plate)",
+              display: "grid",
+              placeItems: "center",
+              flex: "0 0 auto",
+            }
           : undefined
       }
     >
@@ -171,12 +182,110 @@ function AssistantOrb({ compact = false }: { compact?: boolean }) {
           launcher wears, at the top of a conversation and beside every reply. */}
       <BrandLogo
         variant="mark"
-        tone="mesh"
-        size={compact ? 32 : 80}
+        tone={compact ? "brand" : "mesh"}
+        size={compact ? 22 : 80}
         animated={!compact}
-        className={compact ? "ds-assistant-orb-mark" : "ds-assistant-orb-mark ds-assistant-orb-mark--lg"}
+        className={compact ? "ds-assistant-orb-mark ds-assistant-orb-mark--loop" : "ds-assistant-orb-mark ds-assistant-orb-mark--lg"}
       />
     </span>
+  );
+}
+
+/**
+ * What the assistant is doing, said in words and motion at once.
+ *
+ * The line shimmers while it holds, then the old stage lifts out as the next one rises in, so
+ * "thinking" is visibly different from "working". The 4x4 dot matrix pulses in a scan while the
+ * records are being pulled — motion that means work, not decoration. Reduced-motion users get one
+ * steady line with no shimmer.
+ */
+function AssistantThinking({ stage }: { stage: "thinking" | "working" }) {
+  const t = useT();
+  const stepKeys =
+    stage === "thinking"
+      ? ["assistant.thinking", "assistant.status.reading", "assistant.status.checking"]
+      : ["assistant.status.working", "assistant.status.tools", "assistant.status.composing"];
+  const [index, setIndex] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const [entering, setEntering] = useState(false);
+
+  useEffect(() => {
+    setIndex(0);
+    setExiting(false);
+  }, [stage]);
+
+  useEffect(() => {
+    const hold = window.setInterval(() => setExiting(true), 2000);
+    return () => window.clearInterval(hold);
+  }, [stage]);
+
+  useEffect(() => {
+    if (!exiting) return;
+    const swap = window.setTimeout(() => {
+      setIndex((value) => (value + 1) % stepKeys.length);
+      setExiting(false);
+      setEntering(true);
+    }, 160);
+    return () => window.clearTimeout(swap);
+  }, [exiting, stepKeys.length]);
+
+  useEffect(() => {
+    if (!entering) return;
+    const frame = requestAnimationFrame(() => setEntering(false));
+    return () => cancelAnimationFrame(frame);
+  }, [entering]);
+
+  const labels = stepKeys.map((key) => t(key));
+  const label = labels[index] ?? labels[0];
+  const longest = labels.reduce((a, b) => (a.length > b.length ? a : b), "");
+
+  return (
+    <div
+      className="ds-done-in flex items-center gap-2.5 text-11"
+      style={{ color: "var(--text-secondary)" }}
+      aria-live="polite"
+      data-testid="assistant-thinking"
+    >
+      <AssistantOrb compact />
+      <span className="ds-think min-w-0">
+        <span className="ds-think-sizer" aria-hidden="true">{longest}</span>
+        <span
+          className={`ds-think-text${exiting ? " is-exit" : ""}${entering ? " is-enter-start" : ""}`}
+          data-text={label}
+        >
+          {label}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** A finished answer resolves word by word, the way a considered reply lands. */
+function StreamedAnswer({ text }: { text: string }) {
+  const words = useMemo(() => text.split(/(\s+)/), [text]);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <p className="whitespace-pre-wrap text-14 leading-relaxed" style={{ color: "var(--text-primary)" }}>
+      {words.map((word, index) =>
+        word.trim() ? (
+          <span
+            key={index}
+            className={`ds-stream-w${shown ? " is-in" : ""}`}
+            style={{ transitionDelay: `${Math.min(index * 18, 520)}ms` }}
+          >
+            {word}
+          </span>
+        ) : (
+          word
+        ),
+      )}
+    </p>
   );
 }
 
@@ -231,7 +340,15 @@ function SpeakerPlayIcon() {
   );
 }
 
-export default function AssistantPage() {
+export default function AssistantPage({
+  onClose,
+  embedded = false,
+}: {
+  /** Supplied when the screen is drawn as a panel over another screen: the back arrow closes it. */
+  onClose?: () => void;
+  /** In a panel the phone's own status bar and the viewport takeover do not belong. */
+  embedded?: boolean;
+} = {}) {
   const t = useT();
   const navigate = useNavigate();
   const base = useShellBase();
@@ -255,6 +372,11 @@ export default function AssistantPage() {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The two visible halves of one request: the question is being understood, then the records
+  // are being pulled and the answer composed. The status line says which, so a slow answer never
+  // looks like a stalled one.
+  const [phase, setPhase] = useState<"thinking" | "working" | null>(null);
+  const [justDone, setJustDone] = useState(false);
   const [listening, setListening] = useState(false);
   const [micError, setMicError] = useState("");
   // A spoken reply is preparing, playing or paused; the speaker button shows each of the three.
@@ -274,6 +396,8 @@ export default function AssistantPage() {
   const speechHandleRef = useRef<UrduSpeechHandle | null>(null);
   const listeningRef = useRef(false);
   const sendingRef = useRef(false);
+  const phaseTimer = useRef<number | null>(null);
+  const doneTimer = useRef<number | null>(null);
   // A new spoken reply or a manual stop increments this. Late callbacks from a cancelled
   // utterance cannot then update the speaking state or start a second utterance.
   const speakRun = useRef(0);
@@ -306,6 +430,8 @@ export default function AssistantPage() {
     stopListeningRef.current?.();
     stopAudioRef.current?.();
     stopSpeaking();
+    if (phaseTimer.current !== null) window.clearTimeout(phaseTimer.current);
+    if (doneTimer.current !== null) window.clearTimeout(doneTimer.current);
   }, []);
 
   /**
@@ -321,6 +447,8 @@ export default function AssistantPage() {
    * but use Capacitor's native inset in the installed app.
    */
   useEffect(() => {
+    // As a panel the page keeps its own height and the screen behind it stays where it was.
+    if (embedded) return;
     const root = document.documentElement;
     const body = document.body;
     const previousRootOverflow = root.style.overflow;
@@ -561,6 +689,10 @@ export default function AssistantPage() {
   }
 
   function goBack() {
+    if (onClose) {
+      onClose();
+      return;
+    }
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
     else navigate(`${base}/dashboard`, { replace: true });
   }
@@ -627,6 +759,12 @@ export default function AssistantPage() {
     }
 
     setBusy(true);
+    setJustDone(false);
+    setPhase("thinking");
+    // A fixed beat before the first record is read: the line changes once, not on a timer the
+    // person can feel, so it reads as a stage rather than a spinner with new words.
+    phaseTimer.current = window.setTimeout(() => setPhase("working"), 750);
+    let succeeded = false;
     try {
       const reply = await askAssistant({
         text: question,
@@ -634,6 +772,7 @@ export default function AssistantPage() {
         history,
       });
       setEntries((prev) => [...prev, { kind: "reply", reply }]);
+      succeeded = true;
       // The reply is already on screen; the first sentence of its voice is prepared in the
       // background so pressing the speaker is not another wait.
       if (voiceWarmed.current) prefetchSpeech(reply.answer);
@@ -647,6 +786,18 @@ export default function AssistantPage() {
     } finally {
       sendingRef.current = false;
       setBusy(false);
+      if (phaseTimer.current !== null) {
+        window.clearTimeout(phaseTimer.current);
+        phaseTimer.current = null;
+      }
+      setPhase(null);
+      // Completion is its own state: a drawn check that holds for a moment, so the answer
+      // arriving is acknowledged instead of the thinking line simply vanishing.
+      if (succeeded) {
+        setJustDone(true);
+        if (doneTimer.current !== null) window.clearTimeout(doneTimer.current);
+        doneTimer.current = window.setTimeout(() => setJustDone(false), 1100);
+      }
     }
   }
 
@@ -674,17 +825,23 @@ export default function AssistantPage() {
       style={{ background: "var(--tone-page)" }}
       data-testid="assistant-page"
     >
-      <StatusBar />
+      {!embedded && <StatusBar />}
 
       <header className="flex shrink-0 items-center gap-1 px-3 pb-2 pt-1">
+        {/* As a panel the control closes the conversation, so it is an X: a back arrow promised
+            a previous screen that the floating panel does not have (owner, 2026-12-11). */}
         <button
           type="button"
           onClick={goBack}
-          aria-label={t("common.back")}
+          aria-label={embedded ? t("common.close") : t("common.back")}
           className="ds-pressable flex size-9 items-center justify-center rounded-full"
           style={{ color: "var(--text-secondary)" }}
         >
-          <ArrowLeft size={20} strokeWidth={1.5} />
+          {embedded ? (
+            <X size={20} strokeWidth={1.6} />
+          ) : (
+            <ArrowLeft size={20} strokeWidth={1.5} />
+          )}
         </button>
 
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
@@ -816,12 +973,13 @@ export default function AssistantPage() {
                 return (
                   <div
                     key={index}
-                    className="flex items-start gap-3 rounded-[var(--radius-card)] p-3 text-12 animate-fade-in-up"
+                    className="ds-shake flex items-start gap-3 rounded-[var(--radius-card)] p-3 text-12 animate-fade-in-up"
                     style={{
                       background: "var(--error-bg)",
                       border: "1px solid var(--error-border)",
                       color: "var(--error)",
                     }}
+                    data-state="error"
                   >
                     <X size={16} className="mt-0.5 shrink-0" />
                     <span>{entry.text}</span>
@@ -840,12 +998,7 @@ export default function AssistantPage() {
                   <div className="flex items-start gap-3">
                     <AssistantOrb compact />
                     <div className="min-w-0 flex-1 pt-0.5">
-                      <p
-                        className="whitespace-pre-wrap text-14 leading-relaxed"
-                        style={{ color: "var(--text-primary)" }}
-                      >
-                        {reply.answer}
-                      </p>
+                      <StreamedAnswer text={reply.answer} />
                       <div className="mt-1.5 flex min-h-8 items-center">
                         {/* Preparing the voice uses the same waiting line the answer itself shows, so
                             a tap on the speaker never looks like nothing happened. Tapping it stops. */}
@@ -941,12 +1094,17 @@ export default function AssistantPage() {
                   </div>
                   {reply.widgets.some(widgetWorthShowing) && (
                     <div className="flex flex-col gap-3">
-                      {reply.widgets.filter(widgetWorthShowing).map((widget) => (
-                        <AssistantWidget
+                      {reply.widgets.filter(widgetWorthShowing).map((widget, widgetIndex) => (
+                        <div
                           key={widget.tool + widget.title}
-                          widget={widget}
-                          onAsk={(text) => void sendQuestion(text)}
-                        />
+                          className="ds-widget-in"
+                          style={{ animationDelay: `${widgetIndex * 70}ms` }}
+                        >
+                          <AssistantWidget
+                            widget={widget}
+                            onAsk={(text) => void sendQuestion(text)}
+                          />
+                        </div>
                       ))}
                     </div>
                   )}
@@ -954,21 +1112,15 @@ export default function AssistantPage() {
               );
             })}
 
-            {busy && (
+            {phase && <AssistantThinking stage={phase} />}
+            {justDone && !phase && (
               <div
-                className="flex items-center gap-2 text-11"
+                className="ds-done-in flex items-center gap-2 text-11"
                 style={{ color: "var(--text-secondary)" }}
+                data-testid="assistant-done"
               >
-                {/* The waiting state is the bot itself, working: the same mesh mark turning while
-                    the answer is fetched, instead of three anonymous dots. */}
-                <BrandLogo
-                  variant="mark"
-                  tone="mesh"
-                  size={18}
-                  animated={false}
-                  className="ds-assistant-busy-mark"
-                />
-                {t("assistant.thinking")}
+                <Check size={16} className="ds-check-pop" style={{ color: "var(--brand-dark)" }} />
+                {t("assistant.status.done")}
               </div>
             )}
             <div ref={bottomRef} />

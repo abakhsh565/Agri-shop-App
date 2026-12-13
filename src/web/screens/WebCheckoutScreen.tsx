@@ -8,8 +8,9 @@ import { useProductsStore } from "@/stores/productsStore";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
-import { formatCurrency, getCreditHealth } from "@/lib/formatters";
+import { formatCurrency, formatCurrencyExact, getCreditHealth } from "@/lib/formatters";
 import { discountFor, type DiscountMode } from "@/lib/discount";
+import { expiryLabel, isExpired } from "@/lib/expiry";
 import { checkAndNotifyLowStock } from "@/lib/notifications";
 import { matchesSearch } from "@/lib/searchText";
 import type { Product, ProductVariant } from "@/types";
@@ -48,6 +49,7 @@ export default function WebCheckoutScreen() {
     startSale,
     addItem,
     updateQty,
+    setUnitPrice,
     removeItem,
     setDiscount,
     setLineDiscount,
@@ -77,6 +79,9 @@ export default function WebCheckoutScreen() {
   const [paymentType, setPaymentType] = useState<"full" | "partial">("full");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
   const [amountReceived, setAmountReceived] = useState("");
+  // Cash tendered at the counter. It never reaches the sale: the sale records what was owed and
+  // what was paid, and the change is counting, not a figure to store.
+  const [cashTyped, setCashTyped] = useState("");
   const [dueDate, setDueDate] = useState(customer?.dueDate ?? "");
   // A discount is typed either way a shop says it: "ten percent" or "two hundred rupees". The
   // store keeps rupees (the only thing the sale records), so the mode lives here and every typed
@@ -112,6 +117,9 @@ export default function WebCheckoutScreen() {
   const sellable = useMemo(
     () =>
       products
+        // A shelf row stays visible even when every pack on it has expired: a product that
+        // silently disappears sends the shopkeeper looking for a bug. The row says Expired and
+        // the writer would refuse the sale anyway.
         .filter((product) => product.variants.some((variant) => variant.stockQty > 0))
         .filter((product) => matchesSearch(query, [product.name, product.company]))
         .slice(0, 60),
@@ -119,15 +127,34 @@ export default function WebCheckoutScreen() {
   );
 
   function chosenVariant(product: Product): ProductVariant | null {
-    const inStock = product.variants.filter((variant) => variant.stockQty > 0);
+    const inStock = product.variants.filter(
+      (variant) => variant.stockQty > 0 && !isExpired(variant.expiryDate),
+    );
     if (inStock.length === 0) return null;
     const chosen = variantChoice[product.id];
     return inStock.find((variant) => variant.id === chosen) ?? inStock[0];
   }
 
+  /** The packs on this shelf that the date has already taken out of sale. */
+  function expiredPacks(product: Product): ProductVariant[] {
+    return product.variants.filter((variant) => variant.stockQty > 0 && isExpired(variant.expiryDate));
+  }
+
   function add(product: Product) {
     const variant = chosenVariant(product);
-    if (!variant) return;
+    if (!variant) {
+      const dead = expiredPacks(product)[0];
+      if (dead) {
+        addToast(
+          t("sale.expiredPack", {
+            name: product.name,
+            date: expiryLabel(dead.expiryDate) ?? "",
+          }),
+          "warning",
+        );
+      }
+      return;
+    }
     addItem({
       productId: product.id,
       productName: product.name,
@@ -259,6 +286,14 @@ export default function WebCheckoutScreen() {
   // the ledger, and showing it twice made the totals look wrong at a glance.
   const lineDiscountTotal = items.reduce((sum, item) => sum + (item.discount ?? 0), 0);
   const balanceDue = Math.max(0, total - amountPaid);
+  const cashNumber = cashTyped === "" ? null : Number(cashTyped);
+  const change = cashNumber !== null && Number.isFinite(cashNumber) ? Math.max(0, cashNumber - amountPaid) : 0;
+  // The notes a counter actually has, rounded up from the bill: 1 850 asks for 2 000.
+  const quickNotes = [
+    Math.ceil(total / 500) * 500,
+    Math.ceil(total / 1000) * 1000,
+    Math.ceil(total / 5000) * 5000,
+  ].filter((value, index, list) => value > 0 && list.indexOf(value) === index);
 
   const filteredCustomers = customers
     .filter((row) => !row.isArchived)
@@ -299,7 +334,11 @@ export default function WebCheckoutScreen() {
             <ul>
               {sellable.map((product) => {
                 const variant = chosenVariant(product);
-                const inStock = product.variants.filter((row) => row.stockQty > 0);
+                const inStock = product.variants.filter(
+                  (row) => row.stockQty > 0 && !isExpired(row.expiryDate),
+                );
+                const expired = expiredPacks(product);
+                const expiring = variant?.expiryDate ? expiryLabel(variant.expiryDate) : null;
                 return (
                   <li
                     key={product.id}
@@ -307,10 +346,18 @@ export default function WebCheckoutScreen() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-13 font-medium">{product.name}</span>
-                      <span className="block truncate text-10 text-muted-foreground">
-                        {product.company || "—"} · {t("workspace.checkout.inStock", {
-                          count: String(variant ? availableUnits(variant) : 0),
-                        })}
+                      <span className="flex min-w-0 items-center gap-1.5 text-10 text-muted-foreground">
+                        <span className="truncate">
+                          {product.company || "—"} · {t("workspace.checkout.inStock", {
+                            count: String(variant ? availableUnits(variant) : 0),
+                          })}
+                        </span>
+                        {/* A date the owner should see before the goods leave, not after. */}
+                        {expiring && (
+                          <span className="shrink-0 rounded bg-muted px-1 py-0.5 tabular-nums">
+                            {expiring}
+                          </span>
+                        )}
                       </span>
                     </span>
 
@@ -342,10 +389,19 @@ export default function WebCheckoutScreen() {
                     <button
                       type="button"
                       onClick={() => add(product)}
-                      className="flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-11 font-semibold text-foreground transition-colors hover:bg-muted"
+                      disabled={!variant}
+                      title={
+                        expired.length
+                          ? t("sale.expiredPack", {
+                              name: product.name,
+                              date: expiryLabel(expired[0].expiryDate) ?? "",
+                            })
+                          : undefined
+                      }
+                      className="flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-11 font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Plus size={13} />
-                      {t("workspace.checkout.add")}
+                      {variant ? t("workspace.checkout.add") : t("workspace.checkout.expired")}
                     </button>
                   </li>
                 );
@@ -540,6 +596,23 @@ export default function WebCheckoutScreen() {
                         </button>
                       </span>
                       <label className="ms-auto flex items-center gap-1.5 text-10 text-muted-foreground">
+                        {t("workspace.checkout.price")}
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          inputMode="decimal"
+                          value={item.unitPrice}
+                          onChange={(event) => {
+                            const typed = Number(event.target.value);
+                            setUnitPrice(item.variantId, Number.isFinite(typed) && typed > 0 ? typed : 0);
+                          }}
+                          aria-label={t("workspace.checkout.price")}
+                          data-testid={`checkout-price-${item.variantId}`}
+                          className="ds-quiet-field h-7 w-20 rounded-md border border-border bg-background px-1.5 text-end text-11 tabular-nums outline-none"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5 text-10 text-muted-foreground">
                         {t("workspace.checkout.lineDiscount")}
                         <input
                           type="number"
@@ -720,6 +793,53 @@ export default function WebCheckoutScreen() {
                     ? t("workspace.checkout.creditNoDue")
                     : t("workspace.checkout.creditOverLimit")}
               </p>
+            )}
+
+            {/* Cash at the counter: what the customer puts down, and what goes back. Clearing the
+                field leaves the old behaviour untouched; "Exact" is one press. */}
+            {paymentMethod === "cash" && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-end gap-2">
+                  <label className="min-w-0 flex-1">
+                    <span className="mb-1 block text-10 text-muted-foreground">
+                      {t("workspace.checkout.cashReceived")}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      inputMode="decimal"
+                      value={cashTyped}
+                      onChange={(event) => setCashTyped(event.target.value)}
+                      placeholder={String(Math.round(amountPaid))}
+                      data-testid="checkout-cash"
+                      className="ds-quiet-field h-8 w-full rounded-lg border border-border bg-background px-2 text-12 tabular-nums"
+                    />
+                  </label>
+                  <WebButton onClick={() => setCashTyped(String(Math.round(amountPaid * 100) / 100))}>
+                    {t("workspace.checkout.exact")}
+                  </WebButton>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickNotes.map((note) => (
+                    <button
+                      key={note}
+                      type="button"
+                      onClick={() => setCashTyped(String(note))}
+                      className="h-7 rounded-lg border border-border px-2 text-11 font-semibold tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      {formatCurrencyExact(note)}
+                    </button>
+                  ))}
+                </div>
+                {change > 0 && (
+                  <p className="flex justify-between gap-3 rounded-lg bg-muted px-2.5 py-1.5 text-11 font-semibold text-foreground">
+                    <span>{t("workspace.checkout.change")}</span>
+                    <span className="tabular-nums" data-testid="checkout-change">
+                      {formatCurrencyExact(change)}
+                    </span>
+                  </p>
+                )}
+              </div>
             )}
 
             <div className="flex flex-col gap-1.5 rounded-lg bg-muted px-2.5 py-2">

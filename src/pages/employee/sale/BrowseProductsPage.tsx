@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import Photo from "@/components/ui/Photo";
 import NavHeader from "@/components/ui/NavHeader";
+import { expiryLabel, isExpired } from "@/lib/expiry";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import SearchBar from "@/components/ui/SearchBar";
@@ -71,11 +72,20 @@ export default function BrowseProductsPage() {
       addToast(t("sale.outOfStock", { name: product.name }), "warning");
       return;
     }
-    // A variant is sellable when ITS OWN stock of record is positive; sales deduct
-    // from that level, so the product total must not gate an individual variant.
-    const inStockVariants = product.variants.filter((v) => v.stockQty > 0);
+    // A variant is sellable when ITS OWN stock of record is positive AND the date has not
+    // taken it out of sale; sales deduct from that level, so the product total must not
+    // gate an individual variant.
+    const inStockVariants = product.variants.filter(
+      (v) => v.stockQty > 0 && !isExpired(v.expiryDate),
+    );
     if (inStockVariants.length === 0) {
-      addToast(t("sale.outOfStock", { name: product.name }), "warning");
+      const dead = product.variants.find((v) => v.stockQty > 0 && isExpired(v.expiryDate));
+      addToast(
+        dead
+          ? t("sale.expiredPack", { name: product.name, date: expiryLabel(dead.expiryDate) ?? "" })
+          : t("sale.outOfStock", { name: product.name }),
+        "warning",
+      );
       return;
     }
     if (inStockVariants.length === 1) {

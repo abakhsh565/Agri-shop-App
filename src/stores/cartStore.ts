@@ -43,6 +43,8 @@ interface CartState extends CartSnapshot {
   setCustomer: (customer: Customer | null) => void;
   addItem: (item: CartItem) => void;
   updateQty: (variantId: string, qty: number) => void;
+  /** A negotiated price for this line — the shelf price stays untouched. */
+  setUnitPrice: (variantId: string, unitPrice: number) => void;
   removeItem: (variantId: string) => void;
   /** Take money off one line. The amount is capped at what the line is worth. */
   setLineDiscount: (variantId: string, amount: number) => void;
@@ -226,6 +228,18 @@ export const useCartStore = create<CartState>()(
             }),
           }));
         },
+        setUnitPrice: (variantId, unitPrice) =>
+          set((state) => ({
+            items: state.items.map((i) =>
+              i.variantId === variantId
+                ? {
+                    ...i,
+                    unitPrice,
+                    lineTotal: lineNet(i.qty, unitPrice, i.discount),
+                  }
+                : i,
+            ),
+          })),
         removeItem: (variantId) =>
           edit((d) => ({ items: d.items.filter((i) => i.variantId !== variantId) })),
         setLineDiscount: (variantId, amount) =>

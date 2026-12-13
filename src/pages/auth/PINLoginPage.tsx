@@ -269,7 +269,7 @@ export default function PINLoginPage() {
           whole column — greeting, dots, keypad, "Forgot PIN" — fits a short phone and a
           phone with the keyboard up, with no scrolling. */}
       <div
-        className="ds-auth-screen flex flex-col flex-1 items-center px-4 sm:px-6"
+        className="ds-auth-screen flex flex-col flex-1 items-center px-4 sm:px-6 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 24px)", paddingBlock: "var(--auth-pad, 24px)" }}
       >
         <div className="flex flex-col items-center gap-1.5 sm:gap-2 text-center">

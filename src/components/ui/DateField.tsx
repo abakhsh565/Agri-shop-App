@@ -80,9 +80,20 @@ export function CalendarSheet({ open, value, max, min, title, onClose, onPick }:
   const outOfWindow = (day: string) => (max != null && day > max) || (min != null && day < min);
 
   return (
-    <Sheet open={open} title={title ?? t("calendar.title")} onClose={onClose} closeButton={false}>
-      <div className="px-4 pb-2">
-        <div className="flex items-center justify-between mb-3">
+    /* On a laptop the month grid opens under the field it belongs to, the way a date control
+       works on the web, instead of a dialog in the middle of the window. */
+    <Sheet
+      open={open}
+      title={title ?? t("calendar.title")}
+      onClose={onClose}
+      closeButton={false}
+      popover
+      popoverWidth={336}
+    >
+      {/* The menu's own width, used as-is: a sheet has the whole window to fill, but a dropdown
+          that is 336 wide and padded for a card loses a column of days to its own gutter. */}
+      <div className="px-3 pt-1 pb-2">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <button
             type="button"
             onClick={() => step(-1)}
@@ -141,13 +152,17 @@ export function CalendarSheet({ open, value, max, min, title, onClose, onPick }:
                     onPick(valueOfDay);
                     onClose();
                   }}
-                  className="mx-auto size-10 rounded-full flex items-center justify-center text-13 font-semibold transition-colors active:opacity-70 disabled:opacity-25"
+                  className={`mx-auto size-10 rounded-full flex items-center justify-center text-13 font-semibold transition-colors active:opacity-70 disabled:opacity-25 ${
+                    selected || isToday ? "" : "hover:bg-[var(--tone-sunken)]"
+                  }`}
+                  /* The plain days carry no inline background, so the hover rule can answer the
+                     pointer; the chosen day and today keep their own colours. */
                   style={
                     selected
                       ? { background: "var(--brand)", color: "var(--ink-fg)" }
                       : isToday
                         ? { background: "var(--surface-2)", color: "var(--text-primary)" }
-                        : { background: "transparent", color: "var(--text-primary)" }
+                        : undefined
                   }
                 >
                   {day}

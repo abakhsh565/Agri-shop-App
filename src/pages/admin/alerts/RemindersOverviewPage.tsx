@@ -990,11 +990,8 @@ export default function RemindersOverviewPage() {
       {editingReminder && (
         <div className="fixed inset-0 z-50 flex items-end" style={{ background: "var(--scrim)" }} onClick={() => setEditingReminder(null)}>
           <div className="w-full max-w-[390px] mx-auto rounded-t-[24px] flex flex-col" style={{ background: "var(--tone-sheet)", maxHeight: "85vh" }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-            </div>
             <div className="px-5 pb-4 flex items-center justify-between">
-              <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>{t("inline.send_reminder")}</p>
+              <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }}>{t("inline.send_reminder")}</p>
               <button onClick={() => setEditingReminder(null)} className="size-8 rounded-full flex items-center justify-center" style={{ background: "var(--surface-2)" }}>
                 <X size={16} style={{ color: "var(--text-secondary)" }} />
               </button>

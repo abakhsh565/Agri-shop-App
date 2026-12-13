@@ -439,7 +439,7 @@ export default function BusinessProfilePage() {
                 aria-label={t("business.name")}
                 data-testid="business-name-edit"
               >
-                <h1 className="text-16 font-semibold break-words leading-snug" data-testid="business-name">
+                <h1 className="text-14 font-semibold break-words leading-snug" data-testid="business-name">
                   {shop?.name ?? t("business.noName")}
                 </h1>
                 <Pencil size={12} className="shrink-0" style={{ color: "var(--text-tertiary)" }} aria-hidden />

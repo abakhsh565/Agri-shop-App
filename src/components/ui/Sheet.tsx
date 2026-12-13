@@ -61,6 +61,13 @@ interface SheetProps {
   popoverWidth?: number;
   /** How tall the anchored menu may grow before it scrolls inside itself. */
   popoverHeight?: number;
+  /**
+   * The control the menu belongs to, when the caller knows it. A menu anchored by focus alone did
+   * not open on every engine (a button is not focused by a mouse press in macOS Safari, and a press
+   * on the icon inside the button is not a press on the button), so the owner of the trigger passes
+   * it here and the menu always has a place.
+   */
+  anchor?: Element | null;
 }
 
 /**
@@ -97,6 +104,7 @@ export default function Sheet({
   popover = false,
   popoverWidth = 340,
   popoverHeight = 420,
+  anchor,
 }: SheetProps) {
   const t = useT();
   // A sheet is a phone surface: it rises from the bottom edge and may take the full width,
@@ -108,6 +116,7 @@ export default function Sheet({
   const popoverPosition = useAnchoredPopover(popoverActive && open, {
     width: popoverWidth,
     height: popoverHeight,
+    anchor,
   });
   const { mounted, leaving, finishExit } = usePresence(open, SHEET_MS);
   const sheetRef = useRef<HTMLDivElement>(null);

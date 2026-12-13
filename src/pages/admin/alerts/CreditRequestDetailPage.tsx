@@ -123,7 +123,7 @@ export default function CreditRequestDetailPage() {
         <button onClick={back} className="size-9 rounded-full flex items-center justify-center" style={{ background: "var(--surface-2)" }}>
           <ArrowLeft size={18} style={{ color: "var(--text-primary)", transform: isUrdu ? "rotate(180deg)" : "none" }} />
         </button>
-        <p className="text-16 font-semibold flex-1" style={{ color: "var(--text-primary)" }}>
+        <p className="text-14 font-semibold flex-1" style={{ color: "var(--text-primary)" }}>
           {t("inline.credit_override")}
         </p>
       </div>

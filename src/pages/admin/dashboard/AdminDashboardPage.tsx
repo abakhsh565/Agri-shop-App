@@ -316,12 +316,22 @@ export default function AdminDashboardPage() {
   const [customerCropsMap, setCustomerCropsMap] = useState<Record<string, string[]>>({});
   useEffect(() => {
     loadBusinessSettings().then(setBizSettings).catch(() => {});
-    // Load all customer crops for harvest alert filtering
-    import("@/lib/reminderEngine").then(async (m) => {
+    // Load all customer crops for harvest alert filtering.
+    //
+    // This used to await one customer at a time — a 200-customer shop made 200 sequential
+    // requests before the harvest card could settle. A small pool keeps the same rows and the
+    // same per-customer fallback, without opening hundreds of connections at once.
+    void import("@/lib/reminderEngine").then(async (m) => {
       const map: Record<string, string[]> = {};
-      for (const c of customers) {
-        try { map[c.id] = await m.loadCustomerCrops(c.id); } catch { map[c.id] = []; }
-      }
+      const ids = customers.map((c) => c.id);
+      let next = 0;
+      const worker = async () => {
+        while (next < ids.length) {
+          const id = ids[next++];
+          try { map[id] = await m.loadCustomerCrops(id); } catch { map[id] = []; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, ids.length) }, worker));
       setCustomerCropsMap(map);
     }).catch(() => {});
   }, [customers.length]);
@@ -968,7 +978,7 @@ export default function AdminDashboardPage() {
               <p className="ds-section-label" style={{ color: "var(--brand-dark)" }}>
                 {t("dashboard.netProfit")}
               </p>
-              <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-net-profit">
+              <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-net-profit">
                 {netProfit == null ? (
                   "—"
                 ) : (
@@ -986,7 +996,7 @@ export default function AdminDashboardPage() {
                 {t("inline.credit_collect")}
               </p>
               <div className="flex items-center gap-2">
-                <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-credit-collect">
+                <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-credit-collect">
                   <RollingNumber value={money.udhaar} format={formatRs} animateOnMount />
                 </p>
                 <p className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>

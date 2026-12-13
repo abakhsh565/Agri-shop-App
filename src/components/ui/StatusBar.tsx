@@ -10,7 +10,9 @@
 export default function StatusBar() {
   return (
     <div
-      className="shrink-0 w-full"
+      /* A laptop has no status bar and no notch, so the reserved strip is gone there: it read as
+         an unexplained gap above the first row of every legacy page inside the web frame. */
+      className="shrink-0 w-full lg:hidden"
       style={{ height: "max(var(--safe-top), 8px)" }}
     />
   );

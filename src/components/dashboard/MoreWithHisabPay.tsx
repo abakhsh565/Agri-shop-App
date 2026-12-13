@@ -34,7 +34,7 @@ import { useDir } from "@/lib/dirContext";
 
 type GroupId = "credit" | "stock" | "purchases" | "money" | "shop";
 
-interface ShopAction {
+export interface ShopAction {
   id: string;
   icon: LucideIcon;
   labelKey: I18nKey;
@@ -293,7 +293,7 @@ const ACTIONS: ShopAction[] = [
   // own jobs onto later pages.
 ];
 
-const GROUPS: Array<{ id: GroupId; labelKey: I18nKey }> = [
+export const GROUPS: Array<{ id: GroupId; labelKey: I18nKey }> = [
   { id: "credit", labelKey: "shopAction.group.credit" },
   { id: "stock", labelKey: "shopAction.group.stock" },
   { id: "purchases", labelKey: "shopAction.group.purchases" },
@@ -322,7 +322,13 @@ const FEATURED_ORDER = [
   "purchases",
 ];
 
-function featuredRank(id: string): number {
+/**
+ * The counter's own catalogue, exported so the laptop's module grid is the SAME list of
+ * destinations rather than a second guess at it.
+ */
+export const SHOP_ACTIONS = ACTIONS;
+
+export function featuredRank(id: string): number {
   const index = FEATURED_ORDER.indexOf(id);
   return index < 0 ? FEATURED_ORDER.length : index;
 }

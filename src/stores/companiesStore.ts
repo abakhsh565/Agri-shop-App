@@ -88,27 +88,30 @@ export const useCompaniesStore = create<CompaniesState>((set, get) => ({
     const cached = getCachedData<Company[]>(CACHE_KEY);
     if (cached) set({ companies: cached, ready: true });
     set({ loading: true, error: null });
-    const { data, error } = await supabase
-      .from("companies")
-      .select("*")
-      // Archived suppliers leave the operational lists (pickers, payable totals). Their
-      // purchase history is untouched — purchases keep their own company snapshot.
-      .eq("is_active", true)
-      .order("name");
+    // The supplier list and its branch balances are independent reads; issue them together
+    // instead of waiting for the first before starting the second. Same rows, same mapping.
+    const [
+      { data, error },
+      { data: branchBalances, error: balanceError },
+    ] = await Promise.all([
+      supabase
+        .from("companies")
+        .select("*")
+        // Archived suppliers leave the operational lists (pickers, payable totals). Their
+        // purchase history is untouched — purchases keep their own company snapshot.
+        .eq("is_active", true)
+        .order("name"),
+      // Payables are branch money too. The supplier row's shop-wide column answers a
+      // different question, and using it here put another branch's debt on this one.
+      // A failed read falls back to zero, never to the shop total.
+      supabase.rpc("get_branch_company_balances"),
+    ]);
     if (!isDataContextCurrent(context)) return;
     if (error) {
       set({ loading: false, ready: true, error: error.message });
       return;
     }
     const mapped = (data as CompanyRow[]).map(companyFromRow);
-
-    // Payables are branch money too. The supplier row's shop-wide column answers a
-    // different question, and using it here put another branch's debt on this one.
-    // A failed read falls back to zero, never to the shop total.
-    const { data: branchBalances, error: balanceError } = await supabase.rpc(
-      "get_branch_company_balances"
-    );
-    if (!isDataContextCurrent(context)) return;
     const balanceById = new Map<string, BranchCompanyBalanceRow>(
       balanceError
         ? []

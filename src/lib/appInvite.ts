@@ -61,7 +61,7 @@ export function isNativeShell(): boolean {
  */
 
 /** The app's own URL scheme. Must match the scheme declared in AndroidManifest.xml. */
-export const APP_SCHEME = "agrishop";
+export const APP_SCHEME = "hisabpay";
 
 export function inviteLink(phone: string, shopId?: string | null, shopCode?: string | null): string {
   const base = appShareUrl();

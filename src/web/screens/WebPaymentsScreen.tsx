@@ -5,6 +5,8 @@ import { useT } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/formatters";
 import { pkToday } from "@/lib/pkDate";
 import { MONEY_SOURCE_KEY, useMoneyStatement, type MoneyMovement } from "@/lib/financeMoney";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
+import { displayDate } from "@/components/ui/DateField";
 import { WebButton, WebEmpty, WebPage, WebPill, WebStat, WebTable } from "@/web/ui";
 
 type Period = "today" | "week" | "month";
@@ -34,11 +36,16 @@ export default function WebPaymentsScreen() {
   const [period, setPeriod] = useState<Period>("month");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  /** A window the reader chose in the shared calendar; it overrides the preset. */
+  const [customRange, setCustomRange] = useState<{ from: string; to: string } | null>(null);
+  const [rangeOpen, setRangeOpen] = useState(false);
 
   const today = pkToday();
-  const from = period === "today" ? today : period === "week" ? isoDay(6) : isoDay(29);
+  const presetFrom = period === "today" ? today : period === "week" ? isoDay(6) : isoDay(29);
+  const from = customRange?.from ?? presetFrom;
+  const to = customRange?.to ?? today;
 
-  const { rows, failed } = useMoneyStatement(from, today);
+  const { rows, failed } = useMoneyStatement(from, to);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -97,8 +104,11 @@ export default function WebPaymentsScreen() {
           <button
             key={option.key}
             type="button"
-            onClick={() => setPeriod(option.key)}
-            aria-pressed={period === option.key}
+            onClick={() => {
+              setCustomRange(null);
+              setPeriod(option.key);
+            }}
+            aria-pressed={period === option.key && customRange === null}
             className={`h-9 shrink-0 rounded-full px-4 text-12 font-semibold transition-colors ${
               period === option.key
                 ? "bg-foreground text-background"
@@ -108,6 +118,21 @@ export default function WebPaymentsScreen() {
             {option.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setRangeOpen(true)}
+          aria-pressed={customRange !== null}
+          data-testid="money-date-range"
+          className={`h-9 shrink-0 rounded-full px-4 text-12 font-semibold transition-colors ${
+            customRange !== null
+              ? "bg-foreground text-background"
+              : "bg-muted text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {customRange
+            ? `${displayDate(customRange.from)} – ${displayDate(customRange.to)}`
+            : t("dateRange.custom")}
+        </button>
         <span className="mx-1 h-6 w-px bg-border" />
         {directions.map((option) => (
           <button
@@ -193,6 +218,23 @@ export default function WebPaymentsScreen() {
           </tr>
         ))}
       </WebTable>
+
+      <DateRangeSheet
+        open={rangeOpen}
+        from={from}
+        to={to}
+        max={today}
+        onClose={() => setRangeOpen(false)}
+        onApply={(nextFrom, nextTo) => {
+          setCustomRange({ from: nextFrom, to: nextTo });
+          setRangeOpen(false);
+        }}
+        onClear={() => {
+          setCustomRange(null);
+          setPeriod("month");
+          setRangeOpen(false);
+        }}
+      />
     </WebPage>
   );
 }

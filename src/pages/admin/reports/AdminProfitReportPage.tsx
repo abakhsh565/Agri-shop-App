@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { BarChart3, CalendarRange, ChevronRight, Printer, ReceiptText, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
@@ -74,6 +74,7 @@ export default function AdminProfitReportPage() {
   const addToast = useUIStore((state) => state.addToast);
   const base = useShellBase();
   const navigate = useNavigate();
+  const location = useLocation();
   // The Reports hub is this screen's parent, and the hub passes itself when it opens the tile.
   const returnTo = useReturnTo(base === "/admin" ? `${base}/reports/directory` : `${base}/reports`);
 
@@ -90,11 +91,26 @@ export default function AdminProfitReportPage() {
   const productsReady = useProductsStore((s) => s.ready);
   const loadProducts = useProductsStore((s) => s.load);
 
-  const [period, setPeriod] = useState<Period>("month");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  /*
+   * A dashboard tile carries the window its figure was measured in (`?from=&to=`). Without it the
+   * Net sales tile said one number and this screen showed a different month, so the reader was
+   * told the app disagreed with itself. A plain YYYY-MM-DD pair is the only thing accepted; a
+   * preset button replaces it, because a chosen period is a choice, not an inherited one.
+   */
+  const initialRange = (() => {
+    const params = new URLSearchParams(location.search);
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
+    const valid = /^\d{4}-\d{2}-\d{2}$/;
+    return valid.test(from) && valid.test(to) && to >= from ? { from, to } : null;
+  })();
+  const [period, setPeriod] = useState<Period>(initialRange ? "custom" : "month");
+  const [customFrom, setCustomFrom] = useState(initialRange?.from ?? "");
+  const [customTo, setCustomTo] = useState(initialRange?.to ?? "");
   const [rangeOpen, setRangeOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  /** The figure whose own screen is open — a tile is a door, not only a number. */
+  const [figure, setFigure] = useState<{ label: string; value: string } | null>(null);
 
   useEffect(() => {
     if (!salesReady) void loadSales();
@@ -446,33 +462,70 @@ export default function AdminProfitReportPage() {
          * known. Four figures, four labels, no explanations — each one is a word a shop owner
          * already uses.
          */}
+        {/*
+         * Eight figures, and every one of them opens. The owner's report (2026-12-12) was that
+         * average bill, discount and returns sat there as numbers with no way to see what made
+         * them — a figure a reader cannot question is a figure they stop trusting. Each tile now
+         * opens the period it was measured in, with the figure restated over it and one way to the
+         * bills themselves.
+         */}
         <div className="grid grid-cols-2 gap-3 mt-3">
           <StatTile
             testId="profit-list-sales"
             label={t("profit.listSales")}
             value={listSales == null ? "—" : money(listSales)}
+            onOpen={() =>
+              setFigure({
+                label: t("profit.listSales"),
+                value: listSales == null ? "—" : money(listSales),
+              })
+            }
           />
           <StatTile
             testId="profit-discounts"
             label={t("profit.discountsGiven")}
             value={discounts == null ? "—" : `−${money(discounts)}`}
             tone="warn"
+            onOpen={() =>
+              setFigure({
+                label: t("profit.discountsGiven"),
+                value: discounts == null ? "—" : `−${money(discounts)}`,
+              })
+            }
           />
           <StatTile
             testId="profit-revenue"
             label={t("sales.netSales")}
             value={netSales == null ? "—" : money(netSales)}
+            onOpen={() =>
+              setFigure({
+                label: t("sales.netSales"),
+                value: netSales == null ? "—" : money(netSales),
+              })
+            }
           />
           <StatTile
             testId="profit-cogs"
             label={t("reports.costOfGoods")}
             value={cogs == null ? "—" : money(cogs)}
+            onOpen={() =>
+              setFigure({
+                label: t("reports.costOfGoods"),
+                value: cogs == null ? "—" : money(cogs),
+              })
+            }
           />
           <StatTile
             testId="profit-expenses"
             label={t("finance.operatingExpenses")}
             value={expenses == null ? "—" : `−${money(expenses)}`}
             tone="warn"
+            onOpen={() =>
+              setFigure({
+                label: t("finance.operatingExpenses"),
+                value: expenses == null ? "—" : `−${money(expenses)}`,
+              })
+            }
           />
           <StatTile
             testId="profit-gross-profit"
@@ -481,6 +534,38 @@ export default function AdminProfitReportPage() {
               grossProfitFigure == null
                 ? "—"
                 : `${(activeRow?.unknownLines ?? 0) > 0 ? "≥ " : ""}${money(grossProfitFigure)}`
+            }
+            onOpen={() =>
+              setFigure({
+                label: t("admin.grossProfit"),
+                value:
+                  grossProfitFigure == null
+                    ? "—"
+                    : `${(activeRow?.unknownLines ?? 0) > 0 ? "≥ " : ""}${money(grossProfitFigure)}`,
+              })
+            }
+          />
+          <StatTile
+            testId="profit-average-sale"
+            label={t("workspace.web.averageBill")}
+            value={averageSale == null ? "—" : money(averageSale)}
+            onOpen={() =>
+              setFigure({
+                label: t("workspace.web.averageBill"),
+                value: averageSale == null ? "—" : money(averageSale),
+              })
+            }
+          />
+          <StatTile
+            testId="profit-returns"
+            label={t("hub.sales.returns")}
+            value={returns == null ? "—" : `−${money(returns)}`}
+            tone={returns != null && returns > 0 ? "warn" : undefined}
+            onOpen={() =>
+              setFigure({
+                label: t("hub.sales.returns"),
+                value: returns == null ? "—" : `−${money(returns)}`,
+              })
             }
           />
         </div>
@@ -675,6 +760,33 @@ export default function AdminProfitReportPage() {
         }}
       />
 
+      {/* One figure, over its own period, with the bills it was counted from one press away. */}
+      <Sheet
+        open={figure !== null}
+        title={figure?.label ?? ""}
+        onClose={() => setFigure(null)}
+        closeButton={false}
+      >
+        <div className="px-4 pb-5" data-testid="profit-figure-sheet">
+          <p className="text-11" style={{ color: "var(--text-tertiary)" }}>
+            {periodLine}
+          </p>
+          <p className="text-26 font-bold tabular-nums mt-2 break-words">{figure?.value ?? "—"}</p>
+          <Button
+            fullWidth
+            variant="outline"
+            className="mt-4"
+            testId="profit-figure-open-bills"
+            onClick={() => {
+              setFigure(null);
+              navigate(`${base}/sales?from=${rangeFrom}&to=${rangeTo}`);
+            }}
+          >
+            {t("hub.sales.viewAllSales")}
+          </Button>
+        </div>
+      </Sheet>
+
       <Sheet
         open={breakdownOpen}
         title={t("profit.breakdownTitle")}
@@ -735,19 +847,18 @@ function StatTile({
   value,
   testId,
   tone,
+  onOpen,
 }: {
   label: string;
   value: string;
   testId: string;
   /** Discounts are money that was not kept, so they read in the warning colour. */
   tone?: "warn";
+  /** What the figure is made of, one press away. A tile with no door is a dead end. */
+  onOpen?: () => void;
 }) {
-  return (
-    <div
-      className="rounded-[var(--radius-card)] p-4 min-w-0"
-      style={{ background: "var(--tone-card)" }}
-      data-testid={testId}
-    >
+  const body = (
+    <>
       <p className="text-11" style={{ color: "var(--text-secondary)" }}>
         {label}
       </p>
@@ -757,6 +868,29 @@ function StatTile({
       >
         <RollingNumber text={value} />
       </p>
-    </div>
+    </>
+  );
+  if (!onOpen) {
+    return (
+      <div
+        className="rounded-[var(--radius-card)] p-4 min-w-0"
+        style={{ background: "var(--tone-card)" }}
+        data-testid={testId}
+      >
+        {body}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      className="rounded-[var(--radius-card)] p-4 min-w-0 text-start transition-colors ds-pressable hover:bg-[var(--surface-2)]"
+      style={{ background: "var(--tone-card)" }}
+      data-testid={testId}
+    >
+      {body}
+    </button>
   );
 }

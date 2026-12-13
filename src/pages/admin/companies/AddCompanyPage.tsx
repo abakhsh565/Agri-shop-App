@@ -12,9 +12,12 @@ import { digitsOnlyPhone, phoneFieldProps } from "@/lib/phoneInput";
 import ContactPickButton from "@/components/ui/ContactPickButton";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export default function AddCompanyPage() {
   const t = useT();
+  /** The laptop draws the same upload row Add Product uses; the phone keeps its round tile. */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
   const navigate = useNavigate();
   const base = useShellBase();
   // A screen that hit this entity as a missing dependency sent us here with the
@@ -88,8 +91,16 @@ export default function AddCompanyPage() {
         <NavHeader title={t("supplier.addCompany")} backTo={`${base}/companies`} />
 
         <div className="flex flex-col gap-5 p-4">
-          <div className="flex justify-center pt-1">
-            <ImageUpload bucket="company-logos" value={logoUrl} onChange={setLogoUrl} shape="circle" label={t("company.addLogo")} />
+          <div className={isLaptop ? "pt-1" : "flex justify-center pt-1"}>
+            <ImageUpload
+              bucket="company-logos"
+              value={logoUrl}
+              onChange={setLogoUrl}
+              shape="circle"
+              variant={isLaptop ? "block" : "tile"}
+              label={t("company.addLogo")}
+              title={t("company.addLogo")}
+            />
           </div>
 
           <div>

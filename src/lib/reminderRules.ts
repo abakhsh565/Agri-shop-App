@@ -101,10 +101,17 @@ export const REMINDER_TRIGGERS: ReminderTrigger[] = [
   "accounts_incomplete",
 ];
 
-/** The conditions that compare a number (so the builder shows the amount field). */
+/**
+ * The conditions that compare a number (so the form shows a value field).
+ *
+ * `stock_low` belongs here: the evaluator reads `threshold` as the watch line and falls back to the
+ * product's own low-stock level only when it is zero (0349). Without it in this list the number was
+ * silently dropped on save, so "tell me when stock is low" could never say how low.
+ */
 export const THRESHOLD_TRIGGERS: ReminderTrigger[] = [
   "credit_threshold",
   "supplier_due",
+  "stock_low",
   "sales_threshold",
   "expense_threshold",
 ];

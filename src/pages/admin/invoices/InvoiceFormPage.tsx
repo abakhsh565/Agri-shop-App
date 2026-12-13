@@ -834,7 +834,7 @@ export default function InvoiceFormPage() {
       </div>
 
       {/* Stock picker */}
-      <Sheet open={stockOpen} title={t("invoice.addFromStock")} onClose={() => setStockOpen(false)} closeButton={false}>
+      <Sheet open={stockOpen} title={t("invoice.addFromStock")} onClose={() => setStockOpen(false)} closeButton={false} draggable>
         <div className="px-4 pb-3">
           <SearchBar value={stockQuery} onChange={(e) => setStockQuery(e.target.value)} placeholder={t("invoice.searchStock")} />
         </div>

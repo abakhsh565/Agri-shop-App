@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { BellRing, Plus } from "lucide-react";
+import { BellRing } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
@@ -150,30 +150,7 @@ export default function ReminderCustomerPage() {
       <StatusBar />
       <NavHeader title={t("remindersHub.customerReminder")} backTo={returnTo} />
 
-      {isOwner && (
-        <div className="px-4 pt-2 pb-2">
-          <button
-            type="button"
-            onClick={() => setSheet({ open: true, reminder: null })}
-            data-testid="reminder-customer-add"
-            className="w-full flex items-center gap-3 rounded-[var(--radius-card)] p-3 text-start active:opacity-70"
-            style={{ background: "var(--tone-card)" }}
-          >
-            <span
-              className="size-9 rounded-full flex items-center justify-center shrink-0"
-              style={{ background: "var(--tone-sunken)", color: "var(--brand-dark)" }}
-            >
-              <Plus size={18} strokeWidth={2.5} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-13 font-bold">{t("paymentBook.add")}</span>
-              <span className="block text-11 mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {t("paymentBook.addHint")}
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
+      {/* One create path: this page reads the book, it does not make a second composer. */}
 
       <div className="px-4 pb-2">
         <SegmentedTabs

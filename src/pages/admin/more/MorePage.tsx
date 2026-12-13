@@ -576,7 +576,7 @@ export default function AdminMorePage() {
                 style={{ color: "var(--text-primary)" }}
               />
               <span className="min-w-0 flex-1">
-                <span className="block text-16 font-medium leading-snug">{attention.title}</span>
+                <span className="block text-14 font-semibold leading-snug">{attention.title}</span>
                 <span className="mt-0.5 block text-12 font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {attention.body}
                 </span>

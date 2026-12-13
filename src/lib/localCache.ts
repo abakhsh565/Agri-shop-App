@@ -8,14 +8,13 @@
  * Cache structure in localStorage:
  *   agrishop_cache_<key> = { data: T, timestamp: number }
  *
- * Stale threshold: 5 minutes. After that, data is considered stale
- * and the app should refetch. But stale data is STILL shown until
- * the refetch completes — no blank screens.
+ * Cache data is always a render hint, never the authority: callers show it
+ * immediately and revalidate in the background, so there are no blank screens
+ * and no window in which a stale row outlives a successful read.
  */
 
 const CACHE_PREFIX = "agrishop_cache_";
 const OWNER_KEY = CACHE_PREFIX + "owner";
-const STALE_MS = 5 * 60 * 1000; // 5 minutes
 let contextVersion = 0;
 let suspended = false;
 let writesInFlight = 0;
@@ -111,18 +110,6 @@ export function getCachedData<T>(key: string): T | null {
   }
 }
 
-/** Check if the cache for a key is stale (older than STALE_MS). */
-export function isCacheStale(key: string): boolean {
-  try {
-    const raw = localStorage.getItem(CACHE_PREFIX + key);
-    if (!raw) return true;
-    const entry: CacheEntry<any> = JSON.parse(raw);
-    return Date.now() - entry.timestamp > STALE_MS;
-  } catch {
-    return true;
-  }
-}
-
 /** Write data to cache with current timestamp. */
 export function setCachedData<T>(key: string, data: T): void {
   if (suspended) return;
@@ -170,15 +157,4 @@ export function adoptCacheOwner(ownerId: string): void {
   } catch {
     // localStorage unavailable — the cache is inert anyway
   }
-}
-
-/**
- * Smart load: returns cached data immediately if available,
- * and whether it's stale (should refetch).
- * Returns { data, stale } — data may be null on first load.
- */
-export function getCachedOrStale<T>(key: string): { data: T | null; stale: boolean } {
-  const data = getCachedData<T>(key);
-  const stale = isCacheStale(key);
-  return { data, stale };
 }

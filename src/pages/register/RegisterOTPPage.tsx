@@ -134,7 +134,7 @@ export default function RegisterOTPPage() {
           nothing larger than the boxes as a gap, so the code, the clock and Resend all stay
           visible with the keyboard open on a small phone. */}
       <div
-        className="ds-auth-screen flex flex-col justify-start px-6 flex-1 min-h-0"
+        className="ds-auth-screen flex flex-col justify-start px-6 flex-1 min-h-0 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 20px)", paddingBlock: "var(--auth-pad, 16px)" }}
       >
         <div className="flex flex-col gap-2 text-center">

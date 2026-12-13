@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   Bell,
+  Check,
   ChevronDown,
   HelpCircle,
   Languages,
@@ -11,7 +12,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Store,
   UserRound,
 } from "lucide-react";
@@ -32,6 +32,7 @@ import { notificationIcon } from "@/lib/notificationIcon";
 import { translateNotification } from "@/lib/formatters";
 import { activeWebPath, webNavGroups } from "@/web/webNav";
 import { preloadWebRoute } from "@/web/routePreload";
+import { useSetupProgress } from "@/lib/branchReports";
 
 /**
  * The frame every admin screen wears on a laptop.
@@ -64,6 +65,7 @@ export default function WebShell({
   const sales = useSalesStore((s) => s.sales);
   const logout = useAuthStore((s) => s.logout);
   const shopName = useShopStore((s) => s.activeShopName);
+  const activeBranchId = useShopStore((s) => s.activeBranchId);
   const language = useThemeStore((s) => s.language);
   const setLanguage = useThemeStore((s) => s.setLanguage);
 
@@ -80,6 +82,34 @@ export default function WebShell({
   const isAdmin = user?.role === "admin";
   const groups = useMemo(() => webNavGroups(isAdmin), [isAdmin]);
   const active = activeWebPath(path, groups);
+
+  /**
+   * Which sections are open.
+   *
+   * The sidebar lists every door the app has, and that list outgrew one column: eleven sections
+   * and all their rows ran past the fold, so the last ones were reachable only by scrolling a
+   * scroller. The sections are drawers now — the one you are standing in is open, the others
+   * state their name, and each is one click away. Opening a screen opens its section too.
+   */
+  const [openGroups, setOpenGroups] = useState<string[]>(() => {
+    const open = new Set<string>(["home"]);
+    const owner = groups.find((group) => group.items.some((item) => item.to === active));
+    if (owner) open.add(owner.id);
+    return [...open];
+  });
+
+  useEffect(() => {
+    if (!active) return;
+    const owner = groups.find((group) => group.items.some((item) => item.to === active));
+    if (!owner) return;
+    setOpenGroups((prev) => (prev.includes(owner.id) ? prev : [...prev, owner.id]));
+  }, [active, groups]);
+
+  function toggleGroup(id: string) {
+    setOpenGroups((prev) =>
+      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
+    );
+  }
 
   /**
    * Search that answers while you type.
@@ -267,62 +297,74 @@ export default function WebShell({
           </span>
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
-          {groups.map((group) => (
-            <div key={group.id} className="mb-3">
-              <p className="px-2 pb-1 text-10 font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(group.titleKey)}
-              </p>
-              <ul>
-                {group.items.map((item) => {
-                  const selected = active === item.to;
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.to}>
-                      <button
-                        type="button"
-                        // The row announces its destination before the click: hovering, focusing
-                        // or pressing it starts the screen's import, so the click opens the
-                        // screen instead of a spinner.
-                        onPointerEnter={() => preloadWebRoute(item.to)}
-                        onFocus={() => preloadWebRoute(item.to)}
-                        onPointerDown={() => preloadWebRoute(item.to)}
-                        onClick={() => navigate(item.to)}
-                        aria-current={selected ? "page" : undefined}
-                        className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-13 transition-colors ${
-                          selected
-                            ? "bg-muted font-semibold text-foreground"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                        }`}
-                      >
-                        <Icon size={15} className="shrink-0" />
-                        <span className="truncate">{t(item.labelKey)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+        {/* Re-read on the branch too: these six counts are that branch's (0393). */}
+        {isAdmin && <SetupSummary refreshKey={`${path}:${activeBranchId ?? ""}`} />}
+
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          {groups.map((group, index) => {
+            const open = openGroups.includes(group.id);
+            const holdsActive = group.items.some((item) => item.to === active);
+            return (
+              <div
+                key={group.id}
+                className={
+                  index > 0
+                    ? "mt-2 border-t border-border/70 pt-2"
+                    : ""
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  aria-expanded={open}
+                  aria-controls={`web-nav-${group.id}`}
+                  className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-10 font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                >
+                  <span className={holdsActive ? "text-foreground" : ""}>{t(group.titleKey)}</span>
+                  <ChevronDown
+                    size={13}
+                    className={
+                      "shrink-0 transition-transform" +
+                      (open ? "" : " -rotate-90 rtl:rotate-90")
+                    }
+                  />
+                </button>
+                {open && (
+                  <ul id={`web-nav-${group.id}`} className="mt-0.5 space-y-0.5">
+                    {group.items.map((item) => {
+                      const selected = active === item.to;
+                      const Icon = item.icon;
+                      return (
+                        <li key={item.to}>
+                          <button
+                            type="button"
+                            // The row announces its destination before the click: hovering,
+                            // focusing or pressing it starts the screen's import, so the click
+                            // opens the screen instead of a spinner.
+                            onPointerEnter={() => preloadWebRoute(item.to)}
+                            onFocus={() => preloadWebRoute(item.to)}
+                            onPointerDown={() => preloadWebRoute(item.to)}
+                            onClick={() => navigate(item.to)}
+                            aria-current={selected ? "page" : undefined}
+                            className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-13 transition-colors ${
+                              selected
+                                ? "bg-muted font-semibold text-foreground"
+                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                            }`}
+                          >
+                            <Icon size={15} className="shrink-0" />
+                            <span className="truncate">{t(item.labelKey)}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="border-t border-border p-3">
-          <button
-            type="button"
-            onPointerEnter={() => preloadWebRoute("/admin/assistant")}
-            onFocus={() => preloadWebRoute("/admin/assistant")}
-            onClick={() => navigate("/admin/assistant")}
-            className="flex w-full items-start gap-2 rounded-xl bg-muted p-3 text-start"
-          >
-            <Sparkles size={15} className="mt-0.5 shrink-0 text-[var(--brand)]" />
-            <span className="min-w-0">
-              <span className="block text-13 font-semibold">{t("workspace.openAssistant")}</span>
-              <span className="block text-11 text-muted-foreground">
-                {t("workspace.assistantBody")}
-              </span>
-            </span>
-          </button>
-        </div>
       </aside>
 
       {/* ── Main column ─────────────────────────────────────────────────────── */}
@@ -620,5 +662,98 @@ export default function WebShell({
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Complete your setup", kept in the sidebar.
+ *
+ * The same six checks the dashboard's checklist is ticked by (`get_setup_progress`, 0387), so the
+ * two surfaces can never disagree about how ready the business is. The bar and the percentage say
+ * where the owner stands at a glance; the drawers under it name the steps that remain, and each
+ * one opens the screen that finishes it. A finished step is shown with its tick rather than
+ * removed, because progress the reader cannot see is progress they will not trust.
+ *
+ * It renders nothing until the count lands: an empty business and an unread one both look like
+ * zero, and a bar stuck at 0% would say the shop has done nothing when it may have done it all.
+ */
+function SetupSummary({ refreshKey }: { refreshKey: string }) {
+  const t = useT();
+  const navigate = useNavigate();
+  // Re-read on every screen change: a step finished on another page must tick here too.
+  const { progress } = useSetupProgress(refreshKey);
+  const [open, setOpen] = useState(false);
+
+  if (!progress) return null;
+
+  const steps = [
+    { key: "product", done: progress.products > 0, to: "/admin/inventory/new", titleKey: "workspace.setup.product.title" },
+    { key: "customer", done: progress.customers > 0, to: "/admin/customers/new", titleKey: "workspace.setup.customer.title" },
+    { key: "sale", done: progress.sales > 0, to: "/admin/sale", titleKey: "workspace.setup.sale.title" },
+    { key: "employee", done: progress.team > 0, to: "/admin/settings/hub/people/employees", titleKey: "workspace.setup.employee.title" },
+    { key: "credit", done: progress.creditLimits > 0, to: "/admin/customers", titleKey: "workspace.setup.credit.title" },
+    { key: "branch", done: progress.branches > 1, to: "/admin/settings/hub/branches", titleKey: "workspace.setup.branch.title" },
+  ];
+  const done = steps.filter((step) => step.done).length;
+  const pct = Math.round((done / steps.length) * 100);
+
+  return (
+    <section className="mx-2 mt-3 shrink-0 rounded-xl border border-border bg-muted/60">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls="web-setup-steps"
+        className="w-full px-3 py-2.5 text-start"
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-12 font-semibold">{t("workspace.setup.progress")}</span>
+          <span className="flex items-center gap-1 text-11 tabular-nums text-muted-foreground">
+            {pct}%
+            <ChevronDown
+              size={13}
+              className={"shrink-0 transition-transform" + (open ? " rotate-180" : "")}
+            />
+          </span>
+        </span>
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-border">
+          <span
+            className="block h-full rounded-full bg-[var(--brand)] transition-[width]"
+            style={{ width: `${pct}%` }}
+          />
+        </span>
+        <span className="mt-1.5 block text-10 text-muted-foreground">
+          {t("workspace.setup.count", { done: String(done), total: String(steps.length) })}
+        </span>
+      </button>
+      {open && (
+        <ul id="web-setup-steps" className="border-t border-border p-1.5">
+          {steps.map((step) => (
+            <li key={step.key}>
+              <button
+                type="button"
+                onClick={() => navigate(step.to)}
+                className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-start text-11 hover:bg-card"
+              >
+                <span
+                  className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                    step.done
+                      ? "border-muted-foreground bg-muted-foreground text-card"
+                      : "border-border"
+                  }`}
+                >
+                  {step.done && <Check size={10} />}
+                </span>
+                <span
+                  className={`truncate ${step.done ? "text-muted-foreground" : "text-foreground"}`}
+                >
+                  {t(step.titleKey)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

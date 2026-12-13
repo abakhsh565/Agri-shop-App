@@ -10,9 +10,16 @@
 
 const PKT = "Asia/Karachi";
 
+/*
+ * Built once. `toLocaleDateString("en-CA", { timeZone })` constructs an Intl.DateTimeFormat on
+ * every call, and this runs once per row in every date filter, ledger and signal. The cached
+ * formatter prints the same `YYYY-MM-DD` — see `formatters.ts` for the measured difference.
+ */
+const PK_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: PKT });
+
 /** Format a Date as YYYY-MM-DD in Pakistan local time. */
 export function pkDate(date: Date): string {
-  return date.toLocaleDateString("en-CA", { timeZone: PKT });
+  return PK_DATE_FORMAT.format(date);
 }
 
 /** Extract the Pakistan local date (YYYY-MM-DD) from any ISO timestamp string. */
@@ -57,4 +64,10 @@ export function pkMonthStart(): string {
 export function pkMonthStartOf(iso: string, delta = 0): string {
   const [year, month] = iso.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 10);
+}
+
+/** A PK day, `delta` days away. UTC arithmetic, so no local offset can move the day. */
+export function pkAddDays(iso: string, delta: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + delta)).toISOString().slice(0, 10);
 }

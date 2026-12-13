@@ -58,7 +58,7 @@ export default function BranchIdentity({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 min-w-0">
-          <p className="text-16 font-semibold truncate" data-testid={`branch-name-${branch.id}`}>
+          <p className="text-14 font-semibold truncate" data-testid={`branch-name-${branch.id}`}>
             {identity.name}
           </p>
           {identity.kind && <BranchKindChip isMain={branch.isMain} label={identity.kind} />}

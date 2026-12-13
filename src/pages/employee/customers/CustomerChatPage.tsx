@@ -252,7 +252,7 @@ export default function CustomerChatPage() {
         >
           <LogoTile name={customer.name} src={customer.imageUrl} size={38} />
           <span className="min-w-0 flex flex-col">
-            <span className="text-16 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+            <span className="text-14 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
               {customer.name}
             </span>
             <span className="text-11 tabular-nums truncate" style={{ color: "var(--text-secondary)" }}>
@@ -370,7 +370,7 @@ export default function CustomerChatPage() {
 function ChatBubble({ message }: { message: LocalMessage }) {
   const t = useT();
   return (
-    <div className="flex justify-end chat-bubble-in" data-testid={`customer-message-${message.id}`}>
+    <div className="flex justify-end chat-bubble-in chat-bubble-in--mine" data-testid={`customer-message-${message.id}`}>
       <div
         className="relative max-w-[82%] px-3 py-2"
         style={{ background: "var(--chat-mine)", color: "var(--text-primary)", borderRadius: 16 }}
