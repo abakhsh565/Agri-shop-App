@@ -15,9 +15,12 @@ import { useThemeStore } from "@/stores/themeStore";
 import { getCreditRequestsDB, type LocalCreditRequest } from "@/lib/localGroupRegistry";
 import { CheckCircle2, XCircle, ArrowUpRight, CreditCard } from "lucide-react";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
+import { useShellBase } from "@/lib/useShellBase";
 
 export default function CustomerPaymentHistoryPage() {
   const { customerId } = useParams();
+  const base = useShellBase();
   const t = useT();
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
@@ -42,7 +45,11 @@ export default function CustomerPaymentHistoryPage() {
     getCreditRequestsDB().then(reqs => setCreditRequests(reqs.filter(r => r.customerId === customerId)));
   }, [customerId]);
 
-  if (!customer) return customersReady ? null : <SkeletonList rows={4} />;
+  if (!customer) {
+    return customersReady
+      ? <MissingRecord title={t("customerProfile.paymentHistory")} backTo={`${base}/customers`} />
+      : <SkeletonList rows={4} />;
+  }
 
   const health = getCreditHealth(customer.outstandingBalance, customer.creditLimit);
 

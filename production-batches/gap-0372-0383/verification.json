@@ -1,0 +1,221 @@
+{
+  "status": "PASS",
+  "generatedAt": "2026-12-07T18:19:55.735Z",
+  "baseline": {
+    "label": "backups/production-baseline-12/backup-production-gkswcfljxlutkfdvvqng-2026-12-05T01-37-16.sql",
+    "environment": "production",
+    "artifactSha256": "516fa0764c7926baddfcd96b9703715d45989edf634dfa1900a35ffdd6e71b91",
+    "sha256Verified": true,
+    "capturedAt": "2026-12-05T01:37:16Z",
+    "statements": 1856,
+    "dataStatements": 143,
+    "dataStatementsSkipped": 141,
+    "referenceData": [
+      {
+        "table": "public.permissions",
+        "rows": 33
+      },
+      {
+        "table": "storage.buckets",
+        "rows": 8
+      }
+    ],
+    "loadFailures": [],
+    "skippedStatements": [
+      {
+        "reason": "scaffold-schema",
+        "statement": "CREATE SCHEMA auth"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog"
+      },
+      {
+        "reason": "scaffold-schema",
+        "statement": "CREATE SCHEMA extensions"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA public"
+      },
+      {
+        "reason": "scaffold-schema",
+        "statement": "CREATE SCHEMA storage"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault"
+      },
+      {
+        "reason": "extension-unavailable",
+        "statement": "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA extensions"
+      },
+      {
+        "reason": "scaffold-function",
+        "statement": "CREATE FUNCTION auth.email() RETURNS text LANGUAGE sql STABLE AS $$ select coalesce( nullif(current_setting('r"
+      },
+      {
+        "reason": "scaffold-function",
+        "statement": "CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ select coalesce( nullif(current_setting('re"
+      },
+      {
+        "reason": "scaffold-function",
+        "statement": "CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ select coalesce( nullif(current_setting('re"
+      },
+      {
+        "reason": "scaffold-function",
+        "statement": "CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ select coalesce( nullif(current_setting('req"
+      },
+      {
+        "reason": "scaffold-publication",
+        "statement": "CREATE PUBLICATION supabase_realtime WITH (publish = 'insert, update, delete, truncate')"
+      }
+    ]
+  },
+  "selection": {
+    "since": null,
+    "upto": null,
+    "files": "supabase/migrations/0372_a_message_is_sent_once.sql,supabase/migrations/0373_an_order_is_accepted_or_rejected.sql,supabase/migrations/0374_every_notification_opens_where_it_happened.sql,supabase/migrations/0375_a_visit_moves_forward_only_and_officers_follow_the_roster.sql,supabase/migrations/0376_a_farmer_who_is_already_a_customer_is_found.sql,supabase/migrations/0377_a_duplicate_is_found_and_a_chat_can_end.sql,supabase/migrations/0378_a_connection_needs_a_message_from_the_farmer.sql,supabase/migrations/0379_an_owner_can_change_or_end_a_chat.sql,supabase/migrations/0380_an_owner_can_remove_one_message.sql,supabase/migrations/0381_a_product_shows_the_farmers_who_asked.sql,supabase/migrations/0382_a_message_delete_checks_the_role.sql,supabase/migrations/0383_a_removed_employee_belongs_to_no_shop.sql",
+    "resolved": [
+      "0372_a_message_is_sent_once.sql",
+      "0373_an_order_is_accepted_or_rejected.sql",
+      "0374_every_notification_opens_where_it_happened.sql",
+      "0375_a_visit_moves_forward_only_and_officers_follow_the_roster.sql",
+      "0376_a_farmer_who_is_already_a_customer_is_found.sql",
+      "0377_a_duplicate_is_found_and_a_chat_can_end.sql",
+      "0378_a_connection_needs_a_message_from_the_farmer.sql",
+      "0379_an_owner_can_change_or_end_a_chat.sql",
+      "0380_an_owner_can_remove_one_message.sql",
+      "0381_a_product_shows_the_farmers_who_asked.sql",
+      "0382_a_message_delete_checks_the_role.sql",
+      "0383_a_removed_employee_belongs_to_no_shop.sql"
+    ]
+  },
+  "files": [
+    {
+      "filename": "0372_a_message_is_sent_once.sql",
+      "version": "0372",
+      "statements": 15,
+      "sha256": "5041879261e55ba55a5e61ec5f1a8a7fb4231ef0505ab42ae9422cc822aa68f0",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0373_an_order_is_accepted_or_rejected.sql",
+      "version": "0373",
+      "statements": 17,
+      "sha256": "146e6a28a7e21ad71e264e41d3134cd91bacd60fd384433951e74b8e62e79ded",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0374_every_notification_opens_where_it_happened.sql",
+      "version": "0374",
+      "statements": 27,
+      "sha256": "6d84f339cc2339378c8839250293c5e17ca6cf2f22710d8085110fd15bbec221",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0375_a_visit_moves_forward_only_and_officers_follow_the_roster.sql",
+      "version": "0375",
+      "statements": 12,
+      "sha256": "3083ea3b4d57216e2ecfbc62ebb3fec553c48b5eb81ed32b0bd21ffb0f31d07a",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0376_a_farmer_who_is_already_a_customer_is_found.sql",
+      "version": "0376",
+      "statements": 9,
+      "sha256": "78c5ed3e83547f65fda4761bd073294f048b8386744a5f7599729676b49e0f7b",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0377_a_duplicate_is_found_and_a_chat_can_end.sql",
+      "version": "0377",
+      "statements": 24,
+      "sha256": "11ead1e74e78be13d6fb8ce54750030a0aa826cb58034cb429112612bf4f23c5",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0378_a_connection_needs_a_message_from_the_farmer.sql",
+      "version": "0378",
+      "statements": 3,
+      "sha256": "715e57fc567dbf08efd8e371a85aa2aa83e74eeb0dfa3b6ccf284bb556725205",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0379_an_owner_can_change_or_end_a_chat.sql",
+      "version": "0379",
+      "statements": 11,
+      "sha256": "a07d9075c67f1405ed2c6f64119458e2aa0fa7ac73818d5fdeb0153347c87631",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0380_an_owner_can_remove_one_message.sql",
+      "version": "0380",
+      "statements": 4,
+      "sha256": "f3359cbf5beef02a4c1c6b758a26a2c41bc20477a740c47bc71dd8cab9451056",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0381_a_product_shows_the_farmers_who_asked.sql",
+      "version": "0381",
+      "statements": 5,
+      "sha256": "7ae00ebbcc34b00819935c667951284a0cd27f2d2a42a50da3beaaf330440525",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0382_a_message_delete_checks_the_role.sql",
+      "version": "0382",
+      "statements": 4,
+      "sha256": "8bcfdd2f849c8df8a39b2b941a231dc296c95d929ce1501b85d229ad16f10db2",
+      "failures": [],
+      "skipped": []
+    },
+    {
+      "filename": "0383_a_removed_employee_belongs_to_no_shop.sql",
+      "version": "0383",
+      "statements": 5,
+      "sha256": "532d39186457bd5b5246efaf082e8c0e67b36456522ea32d3f5df812414e570c",
+      "failures": [],
+      "skipped": []
+    }
+  ],
+  "summary": {
+    "status": "PASS",
+    "files": 12,
+    "statements": 136,
+    "failedStatements": 0,
+    "envGapFailures": 0,
+    "sqlFailures": 0,
+    "expectedPhaseFailures": 0,
+    "baselineLoadFailures": 0,
+    "baselineSqlFailures": 0,
+    "baselineEnvGapFailures": 0,
+    "baselineExpectedPhaseFailures": 0,
+    "baselineSkippedStatements": 14,
+    "baselineSkippedByReason": {
+      "scaffold-schema": 3,
+      "extension-unavailable": 6,
+      "scaffold-function": 4,
+      "scaffold-publication": 1
+    }
+  },
+  "exitCode": 0
+}

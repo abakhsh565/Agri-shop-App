@@ -116,7 +116,15 @@ export default function TimeField({
         <Clock size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
       </button>
 
-      <Sheet open={open} title={title ?? t("timeField.title")} onClose={() => setOpen(false)} closeButton={false}>
+      {/* A time is one answer, so on a laptop it opens beside its field, not over the screen. */}
+      <Sheet
+        open={open}
+        title={title ?? t("timeField.title")}
+        onClose={() => setOpen(false)}
+        closeButton={false}
+        popover
+        popoverWidth={320}
+      >
         <div className="px-4 pb-2" data-testid={testId ? `${testId}-sheet` : undefined}>
           <p className="text-center text-22 font-semibold tabular-nums mb-4" aria-live="polite" dir="ltr">
             {displayTime(toValue(hour, minute, pm))}

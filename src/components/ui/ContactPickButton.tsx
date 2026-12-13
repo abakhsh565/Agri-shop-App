@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { ContactRound } from "lucide-react";
 import {
-  canPickContact,
-  pickContact,
-  ContactPickError,
+  canListContacts,
+  isMobileApp,
+  requestContactAccess,
   type PickedContact,
 } from "@/lib/contacts";
+import ContactPickerScreen from "@/components/ui/ContactPickerScreen";
 import { useT } from "@/lib/i18n";
 import { useUIStore } from "@/stores/uiStore";
 
@@ -19,14 +21,23 @@ import { useUIStore } from "@/stores/uiStore";
  * A refused permission is the reader's choice, not an error, but silence is not an answer: the
  * button says what happened, and when Android has stopped asking it says where the permission can
  * be changed. A cancelled picker stays quiet.
+ *
+ * MOBILE ONLY (owner, 2026-12-13). The address book belongs to the phone, so the installed app is
+ * the only place this control appears. On the web app it renders nothing: the desktop has nothing
+ * to read, and a button that can only open a manual form is noise beside a number field.
  */
 export default function ContactPickButton({
   onPick,
+  onPickMany,
+  multiple = false,
   testId,
   variant = "pill",
   disabled = false,
 }: {
   onPick: (contact: PickedContact) => void;
+  /** A field that stores several numbers receives all chosen rows at once. */
+  onPickMany?: (contacts: PickedContact[]) => void;
+  multiple?: boolean;
   testId?: string;
   /** `pill` is the labelled control beside a field label; `icon` is the round one beside an input. */
   variant?: "pill" | "icon";
@@ -34,26 +45,45 @@ export default function ContactPickButton({
 }) {
   const t = useT();
   const addToast = useUIStore((s) => s.addToast);
-  if (!canPickContact()) return null;
+  const [screenOpen, setScreenOpen] = useState(false);
+
+  // Every hook runs before this line, so the web build hides the control without a hook-order bug.
+  if (!isMobileApp()) return null;
 
   async function choose() {
-    try {
-      const contact = await pickContact();
-      if (contact) onPick(contact);
-    } catch (error) {
-      const code = error instanceof ContactPickError ? error.code : "failed";
-      if (code === "blocked") {
-        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
-      } else if (code === "unsupported") {
-        addToast(t("contacts.notSupported"), "error");
-      } else {
-        addToast(t("contacts.failed"), "error");
-      }
+    // A shell built before the contacts plugin was added (an over-the-air bundle on an old APK)
+    // cannot read the address book however it is asked. Say so once instead of opening a screen
+    // whose only honest content would be this same sentence.
+    if (!canListContacts()) {
+      addToast(t("contacts.updateApp"), "error");
+      return;
     }
+    // ASK FIRST, THEN OPEN (owner, 2026-12-05). The full screen used to open and only then ask,
+    // so the OS dialog appeared over a list that had already painted its empty state. Asking on
+    // the tap makes the permission the first thing the reader sees, and the screen only opens
+    // once the answer is known.
+    const access = await requestContactAccess();
+    if (access === "blocked" || access === "denied") {
+      addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
+    }
+    setScreenOpen(true);
   }
+
+  const screen = (
+    <ContactPickerScreen
+      open={screenOpen}
+      multiple={multiple}
+      onClose={() => setScreenOpen(false)}
+      onPick={(contacts) => {
+        if (multiple && onPickMany) onPickMany(contacts);
+        else if (contacts[0]) onPick(contacts[0]);
+      }}
+    />
+  );
 
   if (variant === "icon") {
     return (
+      <>
       <button
         type="button"
         onClick={() => void choose()}
@@ -70,10 +100,13 @@ export default function ContactPickButton({
       >
         <ContactRound size={17} />
       </button>
+      {screen}
+      </>
     );
   }
 
   return (
+    <>
     <button
       type="button"
       onClick={() => void choose()}
@@ -86,7 +119,9 @@ export default function ContactPickButton({
         border: "1px solid var(--divider)",
       }}
     >
-      <ContactRound size={12} /> {t("contacts.pick")}
+      <ContactRound size={12} /> {t("contact.pick")}
     </button>
+    {screen}
+    </>
   );
 }

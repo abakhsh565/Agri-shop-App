@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { AlertTriangle, Check, ChevronRight, MoreVertical, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, MoreVertical, Pencil, Repeat, Trash2 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
@@ -294,20 +294,8 @@ export default function SmartReminderRulesPage() {
       <StatusBar />
       <NavHeader title={t("smartReminder.title")} backTo={returnTo} />
 
-      {isOwner && (
-        <div className="px-4 pt-1 pb-3">
-          <button
-            type="button"
-            onClick={() => navigate(`${base}/reminders/recurring/new`)}
-            data-testid="smart-reminder-add"
-            className="w-full h-12 rounded-full flex items-center justify-center gap-2 text-14 font-bold active:opacity-80"
-            style={{ background: "var(--brand)", color: "#0a0a0a" }}
-          >
-            <Plus size={18} strokeWidth={2.5} />
-            {t("smartReminder.add")}
-          </button>
-        </div>
-      )}
+      {/* One create path: a new reminder is written on the reminders page, not here. This screen
+          reads the rules and their results, and still opens one to edit it. */}
 
       <div className="px-4 pb-3">
         <SegmentedTabs

@@ -118,8 +118,16 @@ export default function SelectorField({
         <ChevronDown size={18} style={{ color: "var(--text-secondary)" }} className="shrink-0" />
       </button>
 
-      {/* A field picker resolves in one tap, so it has no close button. */}
-      <Sheet open={open} title={title} onClose={() => setOpen(false)} closeButton={false}>
+      {/* A field picker resolves in one tap, so it has no close button. On a laptop it is the
+          list a select control drops under itself. */}
+      <Sheet
+        open={open}
+        title={title}
+        onClose={() => setOpen(false)}
+        closeButton={false}
+        popover
+        popoverWidth={360}
+      >
         {searchable && (
           <div className="px-4 pb-3">
             {/* The one field, so a picker speaks as well as types. */}

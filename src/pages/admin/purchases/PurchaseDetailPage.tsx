@@ -294,7 +294,7 @@ export default function PurchaseDetailPage() {
             }
             data-testid="purchase-record-payment"
             className="w-full h-12 rounded-full font-bold text-sm active:scale-[0.98] transition-transform"
-            style={{ background: "#2c2c2a", color: "var(--brand)" }}
+            style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
           >
             {t("supplierPayments.record")}
           </button>

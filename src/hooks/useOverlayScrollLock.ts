@@ -39,7 +39,12 @@ export default function useOverlayScrollLock() {
     };
 
     const apply = () => {
-      const overlayOpen = Boolean(document.querySelector(".fixed.inset-0"));
+      // Only the phone frame locks. The desktop shell IS a `fixed inset-0` element, so matching
+      // any such node meant the web content area was permanently `overflow: hidden` — the wheel
+      // did nothing on every screen. Desktop overlays are menus and popovers that must not stop
+      // the page anyway.
+      const desktopShell = Boolean(document.querySelector(".web-shell"));
+      const overlayOpen = !desktopShell && Boolean(document.querySelector(".fixed.inset-0"));
       if (overlayOpen === locked) return;
 
       if (overlayOpen) {

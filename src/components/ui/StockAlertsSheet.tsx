@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useDelayedDismiss } from "@/hooks/usePresence";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { X, Check, Loader2 } from "lucide-react";
 import NumberStepper from "./NumberStepper";
 import { useT, type I18nKey } from "@/lib/i18n";
@@ -47,6 +48,8 @@ export default function StockAlertsSheet({ onClose, onSaved }: Props) {
   const { addToast } = useUIStore();
   const products = useProductsStore((s) => s.products);
   const { closing, dismiss } = useDelayedDismiss(onClose, SHEET_MS);
+  // Laptop: a centred dialog instead of a full-width strip at the bottom of the window.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const [settings, setSettings] = useState<StockAlertSettings>(DEFAULT_STOCK_ALERT_SETTINGS);
   const [thresholdText, setThresholdText] = useState(String(DEFAULT_STOCK_ALERT_SETTINGS.threshold));
@@ -146,24 +149,25 @@ export default function StockAlertsSheet({ onClose, onSaved }: Props) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end ds-backdrop ${
+      className={`fixed inset-0 z-50 flex ds-backdrop ${
+        isDesktop ? "items-center justify-center p-6" : "items-end"
+      } ${
         closing ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
       }`}
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full max-w-[390px] mx-auto rounded-t-[24px] flex flex-col ${
+        className={`w-full mx-auto flex flex-col ${
+          isDesktop ? "max-w-[480px] rounded-[24px]" : "max-w-[390px] rounded-t-[24px]"
+        } ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
-        style={{ background: "var(--tone-sheet)", maxHeight: "85vh" }}
+        style={{ background: "var(--tone-sheet)", maxHeight: isDesktop ? "min(86vh, 760px)" : "85vh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-        </div>
 
         <div className="px-5 pb-4 flex items-center justify-between">
-          <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>
+          <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }}>
             {t("stockAlerts.title")}
           </p>
           <button

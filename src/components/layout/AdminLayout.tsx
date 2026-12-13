@@ -9,6 +9,7 @@ import BootGate from "@/components/ui/BootGate";
 import { isTopLevel } from "@/lib/navDepth";
 import { Suspense, useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import useOverlayScrollLock from "@/hooks/useOverlayScrollLock";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import ScanButton from "@/components/ui/ScanButton";
 import { useProductsStore } from "@/stores/productsStore";
@@ -16,7 +17,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useThemeStore } from "@/stores/themeStore";
 import { clearNav } from "@/lib/navContext";
 import BackButtonHandler from "@/components/ui/BackButtonHandler";
-import AssistantFab from "@/components/layout/AssistantFab";
+import AssistantDrawer from "@/components/assistant/AssistantDrawer";
 import { useConnectivityToasts } from "@/hooks/useConnectivityToasts";
 import { useAuthStore } from "@/stores/authStore";
 import PINInput from "@/components/ui/PINInput";
@@ -26,6 +27,9 @@ import ShopSwitcherSheet from "@/components/shop/ShopSwitcherSheet";
 import ShopAccessNotice, { useNoActiveShop } from "@/components/shop/ShopAccessNotice";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { stepActiveTabs } from "@/lib/swipeTabs";
+import WebShell from "@/web/WebShell";
 
 const LOCK_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -43,6 +47,9 @@ const TAB_DEFS = [
 
 /** The four destinations in the floating pill. Scan is the separate circular action beside it. */
 const NAV_TABS = TAB_DEFS.filter((tab) => tab.path !== "__scan__");
+
+/** The order a sideways swipe walks the sections in — the same order the pill draws them. */
+const SWIPE_SECTIONS = NAV_TABS.map((tab) => tab.path);
 
 export default function AdminLayout() {
   const t = useT();
@@ -151,7 +158,55 @@ export default function AdminLayout() {
   const active = activeTab();
   // The assistant is a separate screen with its own conversation shell, not a fifth tab.
   const isAssistant = location.pathname === "/admin/assistant";
-  const showTabBar = isTopLevel(location.pathname) && !isAssistant;
+  // Home swaps to the laptop workspace at 1024px and up. That workspace carries its own
+  // sidebar and command bar, so the phone's floating bar and assistant bubble would be a
+  // second navigation drawn behind it — they are not mounted at that size. Every other
+  // screen keeps the bar, and every phone keeps it on Home.
+  // From 1024px the whole admin area is a web application: its own sidebar, command bar and
+  // account menu, on every screen — not the phone shell stretched across a laptop. Below that
+  // size nothing changes, and every phone still gets the floating tab bar.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const showTabBar = isTopLevel(location.pathname) && !isAssistant && !isDesktop;
+
+  /**
+   * A sideways swipe walks the sections, and on Home it opens Settings.
+   *
+   * WHY HOME LEADS TO SETTINGS. The owner asked for it by name: from the landing screen, the
+   * gesture towards the inline end is the way into configuration, not a jump to Sales — Home is
+   * the one screen whose swipe is a shortcut rather than a step along the bar. Every other
+   * screen keeps the bar's order, and the segmented and period controls keep the gesture for
+   * themselves: a screen that is already showing tabs answers the swipe with its own next tab
+   * instead of leaving for another section.
+   */
+  const onSettings = location.pathname === "/admin/settings";
+  const swipe = useSwipeNavigation({
+    // Settings is not a tab root, so it never draws the bar — but it is the one screen opened by
+    // a sideways gesture, and the gesture that closed it would otherwise be dead there.
+    enabled: showTabBar || onSettings,
+    onSwipe: (direction) => {
+      if (onSettings) {
+        // The way out is the opposite gesture to the way in (owner, 2026-12-05): open by pulling
+        // towards the start, close by pushing towards the end.
+        if (direction === "next") {
+          clearNav();
+          if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+          else navigate("/admin/dashboard", { replace: true });
+        }
+        return;
+      }
+      if (active === "/admin/dashboard" && direction === "previous") {
+        clearNav();
+        navigate("/admin/settings");
+        return;
+      }
+      if (stepActiveTabs(direction)) return;
+      const index = SWIPE_SECTIONS.indexOf(active);
+      const target = index >= 0 ? SWIPE_SECTIONS[index + (direction === "next" ? 1 : -1)] : undefined;
+      if (!target) return;
+      clearNav();
+      navigate(target);
+    },
+  });
 
   // The green pill is one element that travels between destinations instead of four
   // backgrounds switching at once. Measure the active button's box inside the pill so the
@@ -243,6 +298,29 @@ export default function AdminLayout() {
       setShowManualScan(false);
     }
   }
+
+  /**
+   * The routed screen, shared by both frames.
+   *
+   * The phone's scrolling column and the laptop's web shell render this same element, so a
+   * guard, a redirect or a missing shop behaves identically at both sizes: the size decides
+   * the chrome around the screen, never what the screen may do.
+   */
+  const routed = (
+    <Suspense fallback={<div className="flex items-center justify-center flex-1" style={{ color: "var(--text-secondary)" }}><div className="w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" /></div>}>
+      {/* Screens cross-fade on navigation. Keyed on the path so the animation
+          restarts per route, and opacity/transform only, so a route change
+          never forces a layout pass mid-transition. */}
+      <div
+        key={location.pathname}
+        className={`ds-anim-screen flex flex-col w-full flex-1${isAssistant ? " min-h-0" : ""}`}
+      >
+        {/* An account the database accepts nothing from is told so, instead of being shown
+            the owner's screens with nothing in them. */}
+        {noActiveShop ? <ShopAccessNotice /> : <BootGate><Outlet /></BootGate>}
+      </div>
+    </Suspense>
+  );
 
   return (
     <div
@@ -343,40 +421,32 @@ export default function AdminLayout() {
       )}
 
       {/* ── Main content ── */}
+      {isDesktop ? (
+        <WebShell fullHeight={isAssistant}>{routed}</WebShell>
+      ) : (
       <div
         data-app-scroll
         className={`flex flex-col flex-1 min-h-0 ${isAssistant ? "overflow-hidden" : "overflow-y-auto"}`}
         style={{ paddingBottom: showTabBar ? "var(--tabbar-height)" : "0px" }}
+        {...swipe}
       >
-        <Suspense fallback={<div className="flex items-center justify-center flex-1" style={{ color: "var(--text-secondary)" }}><div className="w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" /></div>}>
-          {/* Screens cross-fade on navigation. Keyed on the path so the animation
-              restarts per route, and opacity/transform only, so a route change
-              never forces a layout pass mid-transition. */}
-          {/* `flex-1` reproduces what a page root as a direct flex child did: at least
-              as tall as its content, and filling the viewport when it is shorter. */}
-          <div
-            key={location.pathname}
-            className={`ds-anim-screen flex flex-col w-full flex-1${isAssistant ? " min-h-0" : ""}`}
-          >
-            {/* An account the database accepts nothing from is told so, instead of being shown
-                the owner's screens with nothing in them. */}
-            {noActiveShop ? <ShopAccessNotice /> : <BootGate><Outlet /></BootGate>}
-          </div>
-        </Suspense>
+        {routed}
       </div>
+      )}
 
       {/* Education: the first-run welcome and the guided tour. Mounted here, inside the
           shell, so a tour step can move between the screens it teaches without the
           overlay ever having to exist outside a signed-in app. */}
       <FirstRunGate />
 
+      {/* The assistant, as a panel: the app's own assistant screen and its own mark, one press
+          open, one press closed, drawn above every sheet and dialog. */}
+      <AssistantDrawer />
+
       {/* The shop selector, mounted once for the whole shell. Screens open it through
           `useShopStore.openSwitcher()` rather than each mounting their own copy — one
           selector, one mount, one place where switching is decided. */}
       <ShopSwitcherSheet />
-
-      {/* The assistant, off the bar and within thumb reach of home. See AssistantFab. */}
-      {location.pathname === "/admin/dashboard" && <AssistantFab path="/admin/assistant" />}
 
       {/* ── Bottom navigation: four floating destinations + the scan action ── */}
       {showTabBar && (

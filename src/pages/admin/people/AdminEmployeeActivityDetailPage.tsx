@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
-import { History } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import {
+  Banknote,
+  ChevronRight,
+  History,
+  Package,
+  Receipt,
+  ShieldLock,
+  type LucideIcon,
+} from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
@@ -13,8 +21,9 @@ import { useShellBase } from "@/lib/useShellBase";
 import { useEmployeesStore } from "@/stores/employeesStore";
 import { useShopStore } from "@/stores/shopStore";
 import { supabase } from "@/lib/supabase";
-import { formatDateTime } from "@/lib/formatters";
+import { formatCurrencyExact, formatDate, formatSmartDateTime, formatTime } from "@/lib/formatters";
 import { businessActionLabelKey } from "@/lib/auditActions";
+import { pkDateFromISO, pkToday, pkYesterday } from "@/lib/pkDate";
 
 interface AuditEvent {
   id: string;
@@ -30,37 +39,107 @@ interface AuditEvent {
   created_at: string;
 }
 
+type ActivityFilter = "all" | "sales" | "money" | "stock" | "access";
+
 const PAGE = 50;
 
+const FILTER_KEYS: Array<{ key: ActivityFilter; label: string }> = [
+  { key: "all", label: "empActivity.all" },
+  { key: "sales", label: "activity.sales" },
+  { key: "money", label: "audit.filterMoney" },
+  { key: "stock", label: "audit.filterStock" },
+  { key: "access", label: "empActivity.access" },
+];
+
+function categoryOf(event: AuditEvent): Exclude<ActivityFilter, "all"> {
+  const action = event.action.toLowerCase();
+  const entity = event.entity_type.toLowerCase();
+  if (/sale|return/.test(action) || /sale|return/.test(entity)) return "sales";
+  if (/payment|purchase|credit|expense|money/.test(action) || /payment|purchase/.test(entity)) return "money";
+  if (/stock|product|inventory|adjust/.test(action) || /product|stock/.test(entity)) return "stock";
+  return "access";
+}
+
+const CATEGORY_ICON: Record<Exclude<ActivityFilter, "all">, LucideIcon> = {
+  sales: Receipt,
+  money: Banknote,
+  stock: Package,
+  access: ShieldLock,
+};
+
+function textValue(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(textValue).filter(Boolean).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return "";
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function eventItem(event: AuditEvent): string {
+  const details = event.details ?? {};
+  const after = asRecord(details.after);
+  const before = asRecord(details.before);
+  const preferred = [
+    "saleNumber", "sale_number", "invoiceNumber", "invoice_number",
+    "productName", "product_name", "customerName", "customer_name",
+    "roleName", "role_name", "name",
+  ];
+  for (const source of [details, after, before]) {
+    for (const key of preferred) {
+      const value = textValue(source[key]);
+      if (value) return value;
+    }
+  }
+  const entity = event.entity_type ? event.entity_type.replace(/_/g, " ") : "";
+  const title = entity ? entity.charAt(0).toUpperCase() + entity.slice(1) : "";
+  const id = event.entity_id ? event.entity_id.slice(0, 8) : "";
+  return [title, id ? `#${id}` : ""].filter(Boolean).join(" ");
+}
+
+function eventDetail(event: AuditEvent, t: (key: string, vars?: Record<string, string | number>) => string): string {
+  const details = event.details ?? {};
+  const after = asRecord(details.after);
+  if (categoryOf(event) === "sales") {
+    const total = Number(after.totalAmount ?? details.amount ?? 0);
+    const due = Number(after.amountDue ?? 0);
+    if (total > 0) {
+      return [
+        formatCurrencyExact(total),
+        due > 0 ? t("sales.credit") : t("sales.paid"),
+      ].join(" · ");
+    }
+  }
+  const preferred = ["amount", "quantity", "reason", "note", "roleName", "role_name", "status"];
+  const parts = preferred
+    .map((key) => textValue(after[key] ?? details[key]))
+    .filter(Boolean);
+  return parts.join(" · ");
+}
+
 /**
- * One employee's business history.
+ * One employee's business history, drawn as the reference's Activity screen.
  *
- * WHAT IS SHOWN, and what is not, is the owner's rule (2026-10-29): actions that changed the
- * shop's money, stock, people or access. Switching the branch being viewed, or editing a name or
- * phone number, is not a business event and would bury the rows that matter. The filter lives in
- * `lib/auditActions` (`businessActionLabelKey`), not here, so the definition is one thing and the
- * branch-wide Activity Log still shows the complete record.
- *
- * THE WINDOW IS THE WORKING BRANCH. `get_branch_activity` is branch-scoped by design and cannot
- * read another branch's events; the subheader says so rather than letting a short list imply the
- * person did nothing elsewhere.
- *
- * PAGES, not a single capped read: the actor's own rows are sparse inside a branch-wide stream,
- * so fifty events might contain none of this person's. `Load more` walks the raw cursor forward
- * and appends only the matching rows, remembering the last RAW event so a page of misses still
- * advances.
+ * The filter is a view over the same branch-scoped audit read; it never changes what the person
+ * is allowed to see. A row opens a detail view in-place (`?event=`), so Back returns to the
+ * filtered list rather than to the whole app.
  */
 export default function AdminEmployeeActivityDetailPage() {
   const t = useT();
   const base = useShellBase();
   const { employeeId } = useParams<{ employeeId: string }>();
-
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedId = searchParams.get("event");
   const employees = useEmployeesStore((s) => s.employees);
   const employeesReady = useEmployeesStore((s) => s.ready);
   const loadEmployees = useEmployeesStore((s) => s.load);
   const branchId = useShopStore((s) => s.activeBranchId);
-
-  const employee = employees.find((e) => e.id === employeeId) ?? null;
+  const employee = employees.find((row) => row.id === employeeId) ?? null;
 
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [cursor, setCursor] = useState<AuditEvent | null>(null);
@@ -69,6 +148,7 @@ export default function AdminEmployeeActivityDetailPage() {
   const [moreLoading, setMoreLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [filter, setFilter] = useState<ActivityFilter>("all");
   const busy = useRef(false);
 
   useEffect(() => {
@@ -97,18 +177,14 @@ export default function AdminEmployeeActivityDetailPage() {
           return;
         }
         const rows = (data ?? []) as AuditEvent[];
-        setEvents(
-          rows.filter(
-            (row) => row.actor_id === employeeId && businessActionLabelKey(row.action) !== null,
-          ),
-        );
+        setEvents(rows.filter(
+          (row) => row.actor_id === employeeId && businessActionLabelKey(row.action) !== null,
+        ));
         setCursor(rows.length > 0 ? rows[rows.length - 1] : null);
         setHasMore(rows.length === PAGE);
         setInitialLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [branchId, employeeId, retry]);
 
   async function loadMore() {
@@ -141,11 +217,79 @@ export default function AdminEmployeeActivityDetailPage() {
     busy.current = false;
   }
 
-  const roleLine = employee
-    ? employee.isOriginalOwner
-      ? t("settings.owner")
-      : employee.roleName || employee.jobTitle || t("empDetail.noRole")
-    : "";
+  const visible = useMemo(
+    () => events.filter((event) => filter === "all" || categoryOf(event) === filter),
+    [events, filter],
+  );
+  const groups = useMemo(() => {
+    const byDate = new Map<string, AuditEvent[]>();
+    for (const event of visible) {
+      const day = pkDateFromISO(event.created_at);
+      const list = byDate.get(day) ?? [];
+      list.push(event);
+      byDate.set(day, list);
+    }
+    return [...byDate.entries()].map(([day, rows]) => ({
+      day,
+      label: day === pkToday()
+        ? t("audit.today")
+        : day === pkYesterday()
+          ? t("audit.yesterday")
+          : formatDate(`${day}T00:00:00Z`),
+      rows,
+    }));
+  }, [visible, t]);
+  const selected = selectedId ? events.find((event) => event.id === selectedId) ?? null : null;
+
+  if (!employee) {
+    return (
+      <div className="flex flex-col min-h-full" style={{ background: "var(--background)", color: "var(--text-primary)" }}>
+        <StatusBar />
+        <NavHeader title={t("empActivity.title")} backTo={`${base}/employees`} />
+        {employeesReady ? (
+          <p className="text-13 text-center py-16" style={{ color: "var(--text-secondary)" }}>{t("empDetail.notFound")}</p>
+        ) : (
+          <SkeletonList rows={4} />
+        )}
+      </div>
+    );
+  }
+
+  if (selected) {
+    return (
+      <div
+        className="flex flex-col w-full min-h-full"
+        style={{ background: "var(--background)", color: "var(--text-primary)" }}
+        data-testid="employee-activity-detail"
+      >
+        <StatusBar />
+        <NavHeader
+          title={t("empActivity.detailTitle")}
+          backTo={`${base}/employees/${employee.id}`}
+          onBack={() => {
+            const next = new URLSearchParams(searchParams);
+            next.delete("event");
+            setSearchParams(next, { replace: true });
+          }}
+        />
+        <div className="px-4 pt-1">
+          <p className="text-16 leading-relaxed">
+            <span className="font-semibold">{employee.name}</span>
+            {` · ${t(businessActionLabelKey(selected.action) ?? "audit.otherAction")}`}
+          </p>
+          <div className="mt-3.5">
+            <ListCard separated={false}>
+              <DetailRow first label={t("audit.type")} value={t(`empActivity.${categoryOf(selected)}`)} />
+              <DetailRow label={t("empActivity.when")} value={formatSmartDateTime(selected.created_at, new Date(), t)} />
+              <DetailRow label={t("audit.branch")} value={selected.branch_name ?? t("audit.unknownBranch")} />
+              <DetailRow label={t("empActivity.item")} value={eventItem(selected) || "—"} />
+              <DetailRow label={t("empActivity.detail")} value={eventDetail(selected, t) || "—"} />
+            </ListCard>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -154,71 +298,111 @@ export default function AdminEmployeeActivityDetailPage() {
       data-testid="employee-activity-page"
     >
       <StatusBar />
-      <NavHeader
-        title={employee?.name || t("hub.people.activity")}
-        backTo={`${base}/settings/hub/people/activity`}
-      />
+      <NavHeader title={t("empActivity.title")} backTo={`${base}/employees/${employee.id}`} />
 
-      <div className="px-4 pt-1 pb-3">
-        <p className="text-12 font-semibold">
-          {roleLine}
-        </p>
-        <p className="text-11 mt-0.5" style={{ color: "var(--text-secondary)" }}>
-          {t("people.businessOnlyHint")}
-        </p>
-      </div>
+      <div className="px-4 pt-1" style={{ paddingBottom: "calc(28px + var(--safe-bottom))" }}>
+        <div className="flex gap-2 overflow-x-auto pb-3.5 -mx-4 px-4">
+          {FILTER_KEYS.map((item) => {
+            const active = filter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setFilter(item.key)}
+                className="shrink-0 min-h-9 px-3 rounded-[var(--radius-field)] text-13 whitespace-nowrap active:opacity-70"
+                style={{
+                  background: active ? "var(--text-primary)" : "var(--tone-card)",
+                  color: active ? "var(--background)" : "var(--text-primary)",
+                  border: active ? "1px solid var(--text-primary)" : "1px solid var(--border-control)",
+                }}
+              >
+                {t(item.label)}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="px-4 pb-10">
         {initialLoading && <SkeletonList rows={5} />}
 
-        {failed && (
-          <div className="mb-3" role="alert">
-            <p className="text-12" style={{ color: "var(--text-secondary)" }}>
-              {t("audit.loadFailed")}
-            </p>
-            <Button
-              variant="outline"
-              className="mt-2"
-              onClick={() => setRetry((value) => value + 1)}
-            >
+        {!initialLoading && failed && (
+          <div className="rounded-[var(--radius-card)] p-4" style={{ background: "var(--tone-card)" }} role="alert">
+            <p className="text-12" style={{ color: "var(--text-secondary)" }}>{t("audit.loadFailed")}</p>
+            <Button variant="outline" size="sm" className="mt-2.5" onClick={() => setRetry((value) => value + 1)}>
               {t("common.tryAgain")}
             </Button>
           </div>
         )}
 
-        {!initialLoading && !failed && events.length === 0 && (
-          <EmptyState icon={History} title={t("people.noBusinessActivity")} />
+        {!initialLoading && !failed && visible.length === 0 && (
+          <EmptyState
+            icon={History}
+            title={filter === "all"
+              ? t("people.noBusinessActivity")
+              : t("empActivity.noMatch", { filter: t(FILTER_KEYS.find((item) => item.key === filter)?.label ?? "empActivity.all") })}
+          />
         )}
 
-        {events.length > 0 && (
-          <ListCard>
-            {events.map((event) => {
-              const labelKey = businessActionLabelKey(event.action);
-              return (
-                <ListRow
-                  key={event.id}
-                  testId={`employee-activity-event-${event.id}`}
-                  title={labelKey ? t(labelKey) : t("audit.otherAction")}
-                  meta={formatDateTime(event.created_at)}
-                />
-              );
-            })}
-          </ListCard>
-        )}
+        {!failed && groups.map((group) => (
+          <div key={group.day} className="mb-3.5">
+            <p className="ds-section px-1 mb-2">{group.label}</p>
+            <ListCard>
+              {group.rows.map((event) => {
+                const category = categoryOf(event);
+                const Icon = CATEGORY_ICON[category];
+                const labelKey = businessActionLabelKey(event.action);
+                return (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => {
+                      const next = new URLSearchParams(searchParams);
+                      next.set("event", event.id);
+                      setSearchParams(next);
+                    }}
+                    className="ds-row w-full text-start"
+                    style={{ background: "transparent" }}
+                    data-testid={`employee-activity-event-${event.id}`}
+                  >
+                    <span
+                      className="size-8 rounded-[var(--radius-tile)] grid place-items-center shrink-0"
+                      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
+                    >
+                      <Icon size={16} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-14 font-semibold truncate">
+                        {labelKey ? t(labelKey) : t("audit.otherAction")}
+                      </span>
+                      <span className="block text-12 mt-0.5 truncate" style={{ color: "var(--text-secondary)" }}>
+                        {[eventItem(event), event.branch_name, formatTime(event.created_at)].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronRight size={15} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
+                  </button>
+                );
+              })}
+            </ListCard>
+          </div>
+        ))}
 
         {hasMore && !initialLoading && (
-          <div className="pt-3">
-            <Button
-              variant="outline"
-              fullWidth
-              disabled={moreLoading}
-              onClick={() => void loadMore()}
-            >
-              {moreLoading ? t("common.loading") : t("people.loadMore")}
-            </Button>
-          </div>
+          <Button variant="outline" fullWidth disabled={moreLoading} onClick={() => void loadMore()}>
+            {moreLoading ? t("common.loading") : t("people.loadMore")}
+          </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value, first = false }: { label: string; value: string; first?: boolean }) {
+  return (
+    <div
+      className="flex min-h-11 items-center gap-3 px-4"
+      style={{ borderTop: first ? "none" : "1px solid var(--divider)" }}
+    >
+      <span className="flex-1 min-w-0 text-13 truncate" style={{ color: "var(--text-secondary)" }}>{label}</span>
+      <span className="text-14 text-end min-w-0 max-w-[58%]" style={{ wordBreak: "break-word" }}>{value}</span>
     </div>
   );
 }

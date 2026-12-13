@@ -115,7 +115,7 @@ export default function QuantityCounter({
         className={`${btn} flex items-center justify-center shrink-0 ds-pressable transition-colors disabled:opacity-30`}
         style={
           removing
-            ? { background: "var(--error)", color: "#ffffff" }
+            ? { background: "var(--error-solid)", color: "#ffffff" }
             : { background: "var(--surface-2)", color: "var(--text-primary)" }
         }
       >

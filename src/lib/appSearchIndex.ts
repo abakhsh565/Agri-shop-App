@@ -33,7 +33,9 @@ export const APP_DESTINATIONS: AppDestination[] = [
   { id: "invoices", en: "Invoices", ur: "بل / انوائس", path: "/invoices", adminOnly: true, permission: "sales.view", keywords: ["bills", "invoice list", "بل", "انوائس"] },
   { id: "new-invoice", en: "New invoice", ur: "نیا انوائس", path: "/invoices/new", adminOnly: true, permission: "sales.view", keywords: ["bill", "create", "receipt", "بل بنائیں", "رسید", "نیا بل"] },
   { id: "invoice-settings", en: "Invoice settings", ur: "انوائس سیٹنگز", path: "/invoices/settings", adminOnly: true, permission: "sales.view", keywords: ["design", "logo", "paper", "thermal", "receipt", "ڈیزائن", "لوگو", "کاغذ"] },
-  { id: "purchases", en: "Purchases", ur: "خریداری", path: "/purchases", permission: "purchases.view", keywords: ["purchase history", "stock in", "خرید", "خریداری"] },
+  // ONE purchases screen (owner, 2026-12-04): the delivery list and the History ledger were the
+  // same rows drawn twice. `/purchases` redirects to the ledger, and the only entry here names it.
+  { id: "purchases", en: "Purchases", ur: "خریداری", path: "/history/purchases", employeePath: "/purchases", permission: "purchases.view", keywords: ["purchase history", "stock in", "bought", "خرید", "خریداری", "تاریخ"] },
   { id: "new-purchase", en: "Record purchase", ur: "خرید درج کریں", path: "/purchases/new", permission: "purchases.view", keywords: ["add purchase", "supplier bill", "خرید", "بل"] },
   { id: "suppliers", en: "Suppliers", ur: "سپلائرز", path: "/companies", keywords: ["companies", "vendors", "سپلائر", "کمپنی"] },
   { id: "supplier-payments", en: "Supplier payments", ur: "سپلائر ادائیگیاں", path: "/purchases/payments", permission: "purchases.view", keywords: ["pay supplier", "payable", "ادائیگی", "سپلائر"] },
@@ -48,7 +50,7 @@ export const APP_DESTINATIONS: AppDestination[] = [
   { id: "catalogue", en: "Inventory catalogue", ur: "انوینٹری کیٹلاگ", path: "/inventory/catalogue", adminOnly: true, permission: "products.view", keywords: ["stock list", "سامان", "کیٹلاگ"] },
   { id: "categories", en: "Categories", ur: "کیٹیگریز", path: "/inventory/categories", adminOnly: true, permission: "products.view", keywords: ["groups", "قسم", "کیٹیگری"] },
   { id: "stock-values", en: "Stock value", ur: "اسٹاک ویلیو", path: "/inventory/stockvalues", employeePath: "/stock", permission: "products.view", keywords: ["inventory value", "stock", "اسٹاک", "مال"] },
-  { id: "stock-movements", en: "Stock movements", ur: "اسٹاک حرکات", path: "/inventory/movements", adminOnly: true, permission: "products.view", keywords: ["adjustments", "history", "اسٹاک", "حرکت"] },
+  { id: "stock-movements", en: "Stock movements", ur: "اسٹاک حرکات", path: "/inventory/movements", adminOnly: true, permission: "products.view", keywords: ["adjustments", "stock movement history", "اسٹاک", "حرکت", "تاریخ"] },
   { id: "reorder", en: "Reorder suggestions", ur: "ری آرڈر", path: "/inventory/reorder", adminOnly: true, permission: "products.view", keywords: ["low stock", "buy again", "اسٹاک کم", "ری آرڈر"] },
   { id: "barcodes", en: "Barcodes", ur: "بارکوڈز", path: "/inventory/barcodes", adminOnly: true, permission: "products.view", keywords: ["labels", "scan", "بارکوڈ", "لیبل"] },
   { id: "money", en: "Money statement", ur: "رقم / کھاتہ", path: "/payments", employeePath: "/finance", permission: "payments.view", keywords: ["expenses", "cash", "ledger", "اخراجات", "کیش", "رقم"] },
@@ -89,12 +91,10 @@ export const APP_DESTINATIONS: AppDestination[] = [
   { id: "history", en: "History", ur: "ہسٹری", path: "/history", adminOnly: true, keywords: ["records", "books", "تاریخ", "ریکارڈ"] },
   { id: "history-sales", en: "Sales history", ur: "سیل ہسٹری", path: "/history/sales", adminOnly: true, permission: "sales.view", keywords: ["sold", "فروخت", "تاریخ"] },
   { id: "history-invoices", en: "Invoice history", ur: "انوائس ہسٹری", path: "/history/invoices", adminOnly: true, permission: "sales.view", keywords: ["bills", "بل", "تاریخ"] },
-  { id: "history-purchases", en: "Purchases history", ur: "خرید ہسٹری", path: "/history/purchases", adminOnly: true, permission: "purchases.view", keywords: ["bought", "خرید", "تاریخ"] },
   { id: "history-returns", en: "Sales returns", ur: "واپسیاں", path: "/history/returns", adminOnly: true, permission: "sales.view", keywords: ["refund", "واپس", "رقم"] },
   { id: "history-customer-payments", en: "Customer payment history", ur: "گاہک ادائیگی ہسٹری", path: "/history/customer-payments", adminOnly: true, permission: "payments.view", keywords: ["received", "وصولی", "ادائیگی"] },
   { id: "history-supplier-payments", en: "Supplier payment history", ur: "سپلائر ادائیگی ہسٹری", path: "/history/supplier-payments", adminOnly: true, permission: "purchases.view", keywords: ["paid", "ادائیگی", "سپلائر"] },
   { id: "history-money", en: "Expenses and money", ur: "اخراجات و رقم", path: "/history/money", adminOnly: true, permission: "payments.view", keywords: ["expense", "cash", "خرچ", "رقم"] },
-  { id: "history-stock", en: "Stock movement history", ur: "اسٹاک ہسٹری", path: "/history/stock", adminOnly: true, permission: "products.view", keywords: ["adjustment", "اسٹاک", "حرکت"] },
 ];
 
 /** Add the shared words once, so an entry needs only its own synonyms. */

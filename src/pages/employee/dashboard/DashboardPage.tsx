@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import Photo from "@/components/ui/Photo";
-import { useNotificationStore, type AppNotification } from "@/stores/notificationStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { notificationRoute } from "@/lib/notificationRoute";
 import { useSalesStore } from "@/stores/salesStore";
 import { useShopStore } from "@/stores/shopStore";
 import PullToRefresh from "@/components/ui/PullToRefresh";
 import { useCustomersStore } from "@/stores/customersStore";
-import { formatSmartDateTime, translateNotification } from "@/lib/formatters";
+import { formatCurrency, formatSmartDateTime, translateNotification } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { branchIdentity } from "@/lib/branchKind";
 import { canSeeDashboard, hasPermission } from "@/lib/tenantContext";
@@ -31,31 +32,12 @@ function initBgColor(name: string | null | undefined) {
   return colors[hash % colors.length];
 }
 
-/** Employee notifications — always go to specific detail when entity_id exists */
-function employeeNotifRoute(n: AppNotification): string | null {
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return "/employee/sales/" + n.entity_id;
-      case "return": return "/employee/sales/" + n.entity_id;
-      case "payment": return "/employee/sales"; // payment links to sales list
-      case "low_stock": return "/employee/products"; // general alert
-      case "stock_adjust": return "/employee/products"; // general alert
-      default: return null;
-    }
-  }
-  // No entity_id → list page
-  switch (n.kind) {
-    case "sale": case "return": case "payment": return "/employee/sales";
-    case "low_stock": case "stock_adjust": return "/employee/products";
-    default: return null;
-  }
-}
 
 /** The five windows the owner's Home offers, named the same way here. */
 type SalesPeriod = "all" | "today" | "yesterday" | "this_week" | "this_month";
 
 function formatRs(n: number) {
-  return "Rs. " + n.toLocaleString("en-PK");
+  return formatCurrency(n);
 }
 
 export default function DashboardPage() {
@@ -234,7 +216,15 @@ export default function DashboardPage() {
                   return (
                     <button
                       key={n.id}
-                      onClick={() => { markOneRead(n.id); setShowNotifs(false); }}
+                      onClick={() => {
+                        // The employee's bell used to close without going anywhere, and its two
+                        // stock kinds pointed at the catalogue. One shared resolver now opens
+                        // the product, sale or visit the row is about.
+                        const route = notificationRoute(n, "/employee");
+                        markOneRead(n.id);
+                        setShowNotifs(false);
+                        if (route) navigate(route);
+                      }}
                       className="w-full text-start px-4 py-3 active:bg-black/5 transition-colors"
                       style={{ borderBottom: "1px solid var(--divider)", opacity: n.read ? 0.72 : 1 }}
                     >
@@ -329,7 +319,7 @@ export default function DashboardPage() {
           >
             <Bell size={15} style={{ color: "var(--text-primary)" }} />
             {badgeCount > 0 && (
-              <span className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
+              <span className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
                 {badgeCount}
               </span>
             )}
@@ -409,7 +399,7 @@ export default function DashboardPage() {
                   {t("dashboard.paid")}
                 </p>
                 <p className="text-18 font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
-                  {paidAmount.toLocaleString("en-PK")}
+                  {formatCurrency(paidAmount)}
                 </p>
               </div>
               <div

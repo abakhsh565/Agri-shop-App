@@ -10,29 +10,11 @@ import { useCurrentTime } from "@/lib/useCurrentTime";
 import { useT } from "@/lib/i18n";
 import { formatSmartDateTime, translateNotification } from "@/lib/formatters";
 import { pkDate, pkDateFromISO, pkToday, pkYesterday } from "@/lib/pkDate";
+import { notificationRoute } from "@/lib/notificationRoute";
 import {
   Bell, ShoppingCart, CreditCard, RotateCcw, Package,
-  AlertTriangle, Info,
+  AlertTriangle, Info, CalendarClock,
 } from "lucide-react";
-
-/** Map notification kind to employee route */
-function notificationRoute(n: AppNotification): string | null {
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return "/employee/sales/" + n.entity_id;
-      case "return": return "/employee/sales/" + n.entity_id;
-      case "payment": return "/employee/sales";
-      case "low_stock": return "/employee/products";
-      case "stock_adjust": return "/employee/products";
-      default: return null;
-    }
-  }
-  switch (n.kind) {
-    case "sale": case "return": case "payment": return "/employee/sales";
-    case "low_stock": case "stock_adjust": return "/employee/products";
-    default: return null;
-  }
-}
 
 const KIND_ICON: Record<string, any> = {
   sale: ShoppingCart,
@@ -40,6 +22,8 @@ const KIND_ICON: Record<string, any> = {
   return: RotateCcw,
   stock_adjust: Package,
   low_stock: AlertTriangle,
+  visit_assigned: CalendarClock,
+  visit_status: CalendarClock,
 };
 
 type TimeGroup = { key: string; labelKey: string; items: AppNotification[] };
@@ -151,7 +135,7 @@ export default function EmployeeNotificationsPage() {
                     <ListRow
                       key={n.id}
                       onClick={() => {
-                        const route = notificationRoute(n);
+                        const route = notificationRoute(n, "/employee");
                         // ONE row was opened, so ONE row is read. Clearing the whole badge made
                         // the unread count lie about the notices nobody had looked at.
                         markOneRead(n.id);

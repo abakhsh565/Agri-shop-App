@@ -19,6 +19,8 @@ import {
   RotateCw,
   Share,
   TrendingUp,
+  Users,
+  Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
@@ -685,31 +687,59 @@ export default function AdminFinanceSectionPage() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title={t("financeHub.financialOverview")}
-        actions={[
-          // Refresh first: it is the only action about the figures already on screen, and the rest
-          // leave this screen. Record money covers income, expense and drawing by its own tabs
-          // (`?kind=`), so those three are not repeated here (owner, 2026-11-12).
-          { id: "refresh", icon: RotateCw, title: t("sales.refreshReport"), description: t("sales.refreshReportHint"), onClick: refreshFigures },
-          ...(isOwner
-            ? [
-                {
-                  id: "record" as const,
-                  icon: Plus,
-                  title: t("money.recordAction"),
-                  description: t("money.recordHint"),
-                  onClick: () => navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } }),
-                },
-              ]
-            : []),
-          { id: "print", icon: Printer, title: t("finance.print"), description: t("finance.printHint"), onClick: printStatement },
-          { id: "export", icon: Download, title: t("data.export"), description: t("data.exportHint"), onClick: () => { void exportFigures(); } },
-          { id: "share", icon: Share, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
+        groups={[
           {
-            id: "period" as const,
-            icon: CalendarRange,
-            title: t("sales.changeDateRange"),
-            description: t("sales.changeDateRangeHint"),
-            onClick: () => { setExportOpen(false); setRangeOpen(true); },
+            id: "figures",
+            title: "",
+            actions: [
+              // Refresh first: it is the only action about the figures already on screen.
+              { id: "refresh", icon: RotateCw, title: t("sales.refreshReport"), description: t("sales.refreshReportHint"), onClick: refreshFigures },
+              ...(isOwner
+                ? [
+                    {
+                      id: "record",
+                      icon: Plus,
+                      title: t("money.recordAction"),
+                      description: t("money.recordHint"),
+                      onClick: () => { setExportOpen(false); navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } }); },
+                    },
+                  ]
+                : []),
+              {
+                id: "period",
+                icon: CalendarRange,
+                title: t("sales.changeDateRange"),
+                description: t("sales.changeDateRangeHint"),
+                onClick: () => { setExportOpen(false); setRangeOpen(true); },
+              },
+              { id: "print", icon: Printer, title: t("finance.print"), description: t("finance.printHint"), onClick: printStatement },
+              { id: "export", icon: Download, title: t("data.export"), description: t("data.exportHint"), onClick: () => { void exportFigures(); } },
+              { id: "share", icon: Share, title: t("sales.shareReport"), description: t("sales.shareReportHint"), onClick: () => { void shareFigures(); } },
+            ],
+          },
+          {
+            id: "books",
+            title: "",
+            actions: [
+              {
+                id: "statement",
+                icon: Wallet,
+                title: t("money.row"),
+                onClick: () => { setExportOpen(false); navigate(`${base}/settings/hub/finance/money`); },
+              },
+              {
+                id: "receivables",
+                icon: Users,
+                title: t("hub.finance.receivables"),
+                onClick: () => { setExportOpen(false); navigate(`${base}/settings/overview/customers`); },
+              },
+              {
+                id: "payables",
+                icon: Building2,
+                title: t("hub.finance.payables"),
+                onClick: () => { setExportOpen(false); navigate(`${base}/settings/overview/suppliers`); },
+              },
+            ],
           },
         ]}
       />

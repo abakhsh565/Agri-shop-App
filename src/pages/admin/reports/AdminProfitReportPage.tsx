@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronRight, ReceiptText } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { BarChart3, CalendarRange, ChevronRight, Printer, ReceiptText, Share } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import NavHeader from "@/components/ui/NavHeader";
@@ -10,6 +10,11 @@ import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import ListRow from "@/components/ui/ListRow";
+import ListCard from "@/components/ui/ListCard";
+import OverflowMenu from "@/components/ui/OverflowMenu";
+import { exportText } from "@/lib/exportData";
+import { printCurrentPage } from "@/lib/printing";
+import { useUIStore } from "@/stores/uiStore";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
@@ -66,8 +71,10 @@ interface ProductProfit {
 
 export default function AdminProfitReportPage() {
   const t = useT();
+  const addToast = useUIStore((state) => state.addToast);
   const base = useShellBase();
   const navigate = useNavigate();
+  const location = useLocation();
   // The Reports hub is this screen's parent, and the hub passes itself when it opens the tile.
   const returnTo = useReturnTo(base === "/admin" ? `${base}/reports/directory` : `${base}/reports`);
 
@@ -84,11 +91,26 @@ export default function AdminProfitReportPage() {
   const productsReady = useProductsStore((s) => s.ready);
   const loadProducts = useProductsStore((s) => s.load);
 
-  const [period, setPeriod] = useState<Period>("month");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  /*
+   * A dashboard tile carries the window its figure was measured in (`?from=&to=`). Without it the
+   * Net sales tile said one number and this screen showed a different month, so the reader was
+   * told the app disagreed with itself. A plain YYYY-MM-DD pair is the only thing accepted; a
+   * preset button replaces it, because a chosen period is a choice, not an inherited one.
+   */
+  const initialRange = (() => {
+    const params = new URLSearchParams(location.search);
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
+    const valid = /^\d{4}-\d{2}-\d{2}$/;
+    return valid.test(from) && valid.test(to) && to >= from ? { from, to } : null;
+  })();
+  const [period, setPeriod] = useState<Period>(initialRange ? "custom" : "month");
+  const [customFrom, setCustomFrom] = useState(initialRange?.from ?? "");
+  const [customTo, setCustomTo] = useState(initialRange?.to ?? "");
   const [rangeOpen, setRangeOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  /** The figure whose own screen is open — a tile is a door, not only a number. */
+  const [figure, setFigure] = useState<{ label: string; value: string } | null>(null);
 
   useEffect(() => {
     if (!salesReady) void loadSales();
@@ -188,6 +210,68 @@ export default function AdminProfitReportPage() {
   const saleCount = periodSales.length;
   const averageSale = charged != null && saleCount > 0 ? charged / saleCount : null;
 
+  /*
+   * The period's shape, drawn from its own sale rows. The reference puts a bar strip under the
+   * headline, so the screen shows how the period was earned, not only its final total. Buckets
+   * follow the selected window: days for a week, weeks for a month, months for longer reports.
+   */
+  const trend = useMemo(() => {
+    if (periodSales.length === 0) return [];
+    const start = new Date(`${rangeFrom}T00:00:00`);
+    const end = new Date(`${rangeTo}T00:00:00`);
+    const days = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1);
+    const byDay = new Map<string, number>();
+    for (const sale of periodSales) {
+      const day = pkDateFromISO(sale.createdAt);
+      byDay.set(day, (byDay.get(day) ?? 0) + sale.totalAmount);
+    }
+
+    if (days <= 7) {
+      return Array.from({ length: days }, (_, index) => {
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        const iso = day.toISOString().slice(0, 10);
+        return {
+          label: day.toLocaleDateString("en-PK", { day: "numeric" }),
+          value: byDay.get(iso) ?? 0,
+        };
+      });
+    }
+
+    if (days <= 35) {
+      return Array.from({ length: Math.ceil(days / 7) }, (_, index) => {
+        let value = 0;
+        for (let offset = 0; offset < 7; offset += 1) {
+          const day = new Date(start);
+          day.setDate(start.getDate() + index * 7 + offset);
+          value += byDay.get(day.toISOString().slice(0, 10)) ?? 0;
+        }
+        return { label: `W${index + 1}`, value };
+      });
+    }
+
+    const byMonth = new Map<string, number>();
+    for (const [day, value] of byDay) {
+      const key = day.slice(0, 7);
+      byMonth.set(key, (byMonth.get(key) ?? 0) + value);
+    }
+    return [...byMonth.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([month, value]) => ({
+        label: new Date(`${month}-01T00:00:00`).toLocaleDateString("en-PK", { month: "short" }),
+        value,
+      }));
+  }, [periodSales, rangeFrom, rangeTo]);
+  const trendMax = Math.max(...trend.map((bar) => bar.value), 1);
+
+  const branchBreakdown = useMemo(
+    () =>
+      (branchRows ?? [])
+        .filter((row) => row.netSales != null || row.profit != null)
+        .sort((left, right) => (right.profit ?? 0) - (left.profit ?? 0)),
+    [branchRows],
+  );
+
   const productRows = useMemo<ProductProfit[]>(() => {
     const byName = new Map<string, ProductProfit>();
     for (const sale of periodSales) {
@@ -236,6 +320,22 @@ export default function AdminProfitReportPage() {
     { key: "year", label: t("branchPage.thisYear") },
   ];
 
+  async function shareReport() {
+    const lines = [
+      `${t("profit.title")} · ${periodLine}`,
+      `${t("profit.netProfit")}: ${netProfitFigure != null ? formatCurrency(netProfitFigure) : "—"}`,
+      `${t("profit.margin")}: ${marginPct != null ? `${marginPct}%` : "—"}`,
+      `${t("sales.netSales")}: ${netSales != null ? formatCurrency(netSales) : "—"}`,
+      `${t("profit.breakdownTitle")}: ${saleCount}`,
+    ];
+    try {
+      const outcome = await exportText(lines.join("\n"), t("profit.title"));
+      addToast(outcome === "shared" ? t("sales.reportShared") : t("sales.reportCopied"), "success");
+    } catch {
+      addToast(t("sales.shareFailed"), "error");
+    }
+  }
+
   return (
     <div
       className="flex flex-col w-full min-h-full"
@@ -243,7 +343,40 @@ export default function AdminProfitReportPage() {
       data-testid="profit-report-page"
     >
       <StatusBar />
-      <NavHeader title={t("profit.title")} backTo={returnTo} />
+      <NavHeader
+        title={t("profit.title")}
+        backTo={returnTo}
+        right={
+          <OverflowMenu
+            testId="profit-actions"
+            label={t("common.more")}
+            title={t("profit.title")}
+            groups={[
+              {
+                id: "report",
+                actions: [
+                  {
+                    icon: CalendarRange,
+                    label: t("sales.changeDateRange"),
+                    onClick: () => setRangeOpen(true),
+                  },
+                  {
+                    icon: BarChart3,
+                    label: t("profit.breakdownTitle"),
+                    onClick: () => setBreakdownOpen(true),
+                  },
+                ],
+              },
+              {
+                id: "share",
+                actions: [
+                  { icon: Share, label: t("sales.shareReport"), onClick: () => void shareReport() },
+                ],
+              },
+            ]}
+          />
+        }
+      />
 
       {/* The branch every figure on this page belongs to, chosen here instead of listed below
           (owner, 2026-11-17). It sits under the title, centred, so it reads as the scope of the
@@ -275,7 +408,7 @@ export default function AdminProfitReportPage() {
       <div className="px-4 pt-3">
         <div
           className="rounded-[var(--radius-card)] p-5"
-          style={{ background: "var(--brand-light)" }}
+          style={{ background: "var(--tone-card)", boxShadow: "inset 0 0 0 1px var(--divider)" }}
           data-testid="profit-hero"
         >
           <p className="text-12" style={{ color: "var(--text-secondary)" }}>
@@ -283,7 +416,6 @@ export default function AdminProfitReportPage() {
           </p>
           <p
             className="text-26 font-bold mt-1 tabular-nums break-words"
-            style={{ color: "var(--brand-dark)" }}
             data-testid="profit-net"
           >
             {netProfitFigure == null ? (
@@ -302,7 +434,7 @@ export default function AdminProfitReportPage() {
             {marginPct != null && (
               <span
                 className="text-11 font-semibold px-2 py-0.5 rounded-full tabular-nums"
-                style={{ background: "var(--tone-card)", color: "var(--brand-dark)" }}
+                style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
                 dir="ltr"
               >
                 {marginPct}%
@@ -330,33 +462,70 @@ export default function AdminProfitReportPage() {
          * known. Four figures, four labels, no explanations — each one is a word a shop owner
          * already uses.
          */}
+        {/*
+         * Eight figures, and every one of them opens. The owner's report (2026-12-12) was that
+         * average bill, discount and returns sat there as numbers with no way to see what made
+         * them — a figure a reader cannot question is a figure they stop trusting. Each tile now
+         * opens the period it was measured in, with the figure restated over it and one way to the
+         * bills themselves.
+         */}
         <div className="grid grid-cols-2 gap-3 mt-3">
           <StatTile
             testId="profit-list-sales"
             label={t("profit.listSales")}
             value={listSales == null ? "—" : money(listSales)}
+            onOpen={() =>
+              setFigure({
+                label: t("profit.listSales"),
+                value: listSales == null ? "—" : money(listSales),
+              })
+            }
           />
           <StatTile
             testId="profit-discounts"
             label={t("profit.discountsGiven")}
             value={discounts == null ? "—" : `−${money(discounts)}`}
             tone="warn"
+            onOpen={() =>
+              setFigure({
+                label: t("profit.discountsGiven"),
+                value: discounts == null ? "—" : `−${money(discounts)}`,
+              })
+            }
           />
           <StatTile
             testId="profit-revenue"
             label={t("sales.netSales")}
             value={netSales == null ? "—" : money(netSales)}
+            onOpen={() =>
+              setFigure({
+                label: t("sales.netSales"),
+                value: netSales == null ? "—" : money(netSales),
+              })
+            }
           />
           <StatTile
             testId="profit-cogs"
             label={t("reports.costOfGoods")}
             value={cogs == null ? "—" : money(cogs)}
+            onOpen={() =>
+              setFigure({
+                label: t("reports.costOfGoods"),
+                value: cogs == null ? "—" : money(cogs),
+              })
+            }
           />
           <StatTile
             testId="profit-expenses"
             label={t("finance.operatingExpenses")}
             value={expenses == null ? "—" : `−${money(expenses)}`}
             tone="warn"
+            onOpen={() =>
+              setFigure({
+                label: t("finance.operatingExpenses"),
+                value: expenses == null ? "—" : `−${money(expenses)}`,
+              })
+            }
           />
           <StatTile
             testId="profit-gross-profit"
@@ -365,6 +534,38 @@ export default function AdminProfitReportPage() {
               grossProfitFigure == null
                 ? "—"
                 : `${(activeRow?.unknownLines ?? 0) > 0 ? "≥ " : ""}${money(grossProfitFigure)}`
+            }
+            onOpen={() =>
+              setFigure({
+                label: t("admin.grossProfit"),
+                value:
+                  grossProfitFigure == null
+                    ? "—"
+                    : `${(activeRow?.unknownLines ?? 0) > 0 ? "≥ " : ""}${money(grossProfitFigure)}`,
+              })
+            }
+          />
+          <StatTile
+            testId="profit-average-sale"
+            label={t("workspace.web.averageBill")}
+            value={averageSale == null ? "—" : money(averageSale)}
+            onOpen={() =>
+              setFigure({
+                label: t("workspace.web.averageBill"),
+                value: averageSale == null ? "—" : money(averageSale),
+              })
+            }
+          />
+          <StatTile
+            testId="profit-returns"
+            label={t("hub.sales.returns")}
+            value={returns == null ? "—" : `−${money(returns)}`}
+            tone={returns != null && returns > 0 ? "warn" : undefined}
+            onOpen={() =>
+              setFigure({
+                label: t("hub.sales.returns"),
+                value: returns == null ? "—" : `−${money(returns)}`,
+              })
             }
           />
         </div>
@@ -384,6 +585,62 @@ export default function AdminProfitReportPage() {
         )}
       </div>
 
+
+      {/* The shape of the period, then every branch that contributed to it. Both read the same
+          window as the headline, so a branch row cannot tell a different story. */}
+      {trend.length > 0 && (
+        <div className="px-4 pt-4">
+          <div
+            className="rounded-[var(--radius-card)] p-4"
+            style={{ background: "var(--tone-card)" }}
+            data-testid="profit-trend"
+          >
+            <p className="text-14 font-bold">{t("profit.trend")}</p>
+            <div className="flex items-end gap-1.5 h-24 mt-4">
+              {trend.map((bar) => (
+                <div key={bar.label} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5">
+                  <div
+                    className="w-full rounded-t-[4px]"
+                    style={{
+                      height: `${Math.max(3, Math.round((bar.value / trendMax) * 78))}px`,
+                      background: "var(--text-secondary)",
+                    }}
+                    title={money(bar.value)}
+                  />
+                  <span className="text-9 truncate w-full text-center" style={{ color: "var(--text-secondary)" }}>
+                    {bar.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {branchBreakdown.length > 1 && (
+        <div className="px-4 pt-4" data-testid="profit-by-branch">
+          <p className="ds-section-label mb-2">{t("profit.byBranch")}</p>
+          <ListCard>
+            {branchBreakdown.map((row) => (
+              <ListRow
+                key={row.branchId}
+                title={row.branchName}
+                description={
+                  row.netSales == null
+                    ? t("profit.branchReadFailed")
+                    : `${t("sales.netSales")} ${money(row.netSales)}`
+                }
+                value={
+                  row.profit == null
+                    ? "—"
+                    : `${row.unknownLines > 0 ? "≥ " : ""}${money(row.profit)}`
+                }
+                testId={`profit-branch-${row.branchId}`}
+              />
+            ))}
+          </ListCard>
+        </div>
+      )}
 
       {/* Which products kept the money, from the sale lines this branch can read. */}
       <div className="px-4 pt-4">
@@ -454,6 +711,19 @@ export default function AdminProfitReportPage() {
         </div>
       </div>
 
+      <div className="px-4 pt-4">
+        <Button
+          fullWidth
+          variant="outline"
+          testId="profit-export"
+          onClick={() => void printCurrentPage()}
+        >
+          <span className="inline-flex items-center gap-2">
+            <Printer size={15} /> {t("sales.exportPdf")}
+          </span>
+        </Button>
+      </div>
+
       <div className="pt-3 pb-8">
         <ListRow
           testId="profit-row-all-sales"
@@ -489,6 +759,33 @@ export default function AdminProfitReportPage() {
           setRangeOpen(false);
         }}
       />
+
+      {/* One figure, over its own period, with the bills it was counted from one press away. */}
+      <Sheet
+        open={figure !== null}
+        title={figure?.label ?? ""}
+        onClose={() => setFigure(null)}
+        closeButton={false}
+      >
+        <div className="px-4 pb-5" data-testid="profit-figure-sheet">
+          <p className="text-11" style={{ color: "var(--text-tertiary)" }}>
+            {periodLine}
+          </p>
+          <p className="text-26 font-bold tabular-nums mt-2 break-words">{figure?.value ?? "—"}</p>
+          <Button
+            fullWidth
+            variant="outline"
+            className="mt-4"
+            testId="profit-figure-open-bills"
+            onClick={() => {
+              setFigure(null);
+              navigate(`${base}/sales?from=${rangeFrom}&to=${rangeTo}`);
+            }}
+          >
+            {t("hub.sales.viewAllSales")}
+          </Button>
+        </div>
+      </Sheet>
 
       <Sheet
         open={breakdownOpen}
@@ -550,19 +847,18 @@ function StatTile({
   value,
   testId,
   tone,
+  onOpen,
 }: {
   label: string;
   value: string;
   testId: string;
   /** Discounts are money that was not kept, so they read in the warning colour. */
   tone?: "warn";
+  /** What the figure is made of, one press away. A tile with no door is a dead end. */
+  onOpen?: () => void;
 }) {
-  return (
-    <div
-      className="rounded-[var(--radius-card)] p-4 min-w-0"
-      style={{ background: "var(--tone-card)" }}
-      data-testid={testId}
-    >
+  const body = (
+    <>
       <p className="text-11" style={{ color: "var(--text-secondary)" }}>
         {label}
       </p>
@@ -572,6 +868,29 @@ function StatTile({
       >
         <RollingNumber text={value} />
       </p>
-    </div>
+    </>
+  );
+  if (!onOpen) {
+    return (
+      <div
+        className="rounded-[var(--radius-card)] p-4 min-w-0"
+        style={{ background: "var(--tone-card)" }}
+        data-testid={testId}
+      >
+        {body}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      className="rounded-[var(--radius-card)] p-4 min-w-0 text-start transition-colors ds-pressable hover:bg-[var(--surface-2)]"
+      style={{ background: "var(--tone-card)" }}
+      data-testid={testId}
+    >
+      {body}
+    </button>
   );
 }

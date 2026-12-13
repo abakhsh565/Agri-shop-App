@@ -19,7 +19,7 @@ is the token every answer is read with.
 | The tools (shipped) | `supabase/functions/assistant/tools.mjs` | Every capability, and the permission each one sits behind. |
 | The models (shipped) | `supabase/functions/assistant/providers.mjs` | Gemini function-calling, the built-in answerer, the invented-figure guard. |
 | Urdu speech (shipped) | `supabase/functions/assistant/speech.mjs` | Translates a reply to Urdu and returns a WAV from Gemini TTS. |
-| The help text (shipped) | `supabase/functions/assistant/help-corpus.mjs` | The app's own tutorials, bundled so the function reads no files. |
+| The help text (shipped) | `supabase/functions/assistant/help-corpus.mjs` + `app-knowledge.mjs` | The app's own tutorials (generated), plus the rest of the product — returns, invoices, adjustments, finance, branches, marketplace orders and visits, notifications, settings — bundled so the function reads no files. |
 | The app's client | `src/lib/assistant.ts` | Calls the function with the open session. |
 | The chat screen | `src/pages/assistant/AssistantPage.tsx` | The tab, both shells (`/admin/assistant`, `/employee/assistant`). |
 | The cards | `src/components/assistant/AssistantWidget.tsx` | The detail, drawn in the conversation from the app's own primitives. |

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useDelayedDismiss } from "@/hooks/usePresence";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
@@ -60,6 +61,8 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
   const t = useT();
   const [local, setLocal] = useState<ReminderConfig>(config ?? { ...DEFAULT_CONFIG, id: "new-" + Date.now() });
   const { closing, dismiss } = useDelayedDismiss(onClose, SHEET_MS);
+  // Laptop: a centred dialog instead of a full-width strip at the bottom of the window.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   // Lock background scroll
   useEffect(() => {
@@ -101,26 +104,26 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end ds-backdrop ${
+      className={`fixed inset-0 z-50 flex ds-backdrop ${
+        isDesktop ? "items-center justify-center p-6" : "items-end"
+      } ${
         closing ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
       }`}
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full rounded-t-[24px] flex flex-col ${
+        className={`w-full flex flex-col ${
+          isDesktop ? "max-w-[620px] rounded-[24px]" : "rounded-t-[24px]"
+        } ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
-        style={{ background: "var(--tone-sheet)", maxHeight: "90vh" }}
+        style={{ background: "var(--tone-sheet)", maxHeight: isDesktop ? "min(86vh, 760px)" : "90vh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Handle */}
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-        </div>
 
         {/* Header */}
-        <div className="px-5 pb-4 flex items-center justify-between">
-          <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>{t("reminder.configTitle")}</p>
+        <div className="px-6 pt-5 pb-4 flex items-center justify-between">
+          <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }}>{t("reminder.configTitle")}</p>
           <button
             onClick={onClose}
             className="size-8 rounded-full flex items-center justify-center"
@@ -131,7 +134,7 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
         </div>
 
         {/* Scrollable body — minHeight 0 so it is the part that scrolls, never the footer. */}
-        <div className="px-5 pb-4 flex flex-col gap-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
+        <div className="px-6 pb-5 flex flex-col gap-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
 
           {/* Start reminders */}
           <div>
@@ -184,7 +187,7 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
 
           {/* Interval fields */}
           {local.repeat === "interval" && (
-            <div className="ps-4">
+            <div>
               <div className="flex items-center gap-2">
                 <span className="text-13" style={{ color: "var(--text-secondary)" }}>{t("reminder.every")}</span>
                 <NumberStepper
@@ -214,10 +217,10 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
 
           {/* Escalation fields */}
           {local.repeat === "escalate" && (
-            <div className="ps-4 flex flex-col gap-3">
+            <div className="flex flex-col gap-3">
               {local.escalation.map((step, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <span className="text-13 w-[88px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>{step.label === "Gentle" ? t("reminder.gentle") : step.label === "Firmer" ? t("reminder.firmer") : t("reminder.finalNotice")}</span>
+                  <span className="text-13 w-[76px] shrink-0 font-medium" style={{ color: "var(--text-secondary)" }}>{step.label === "Gentle" ? t("reminder.gentle") : step.label === "Firmer" ? t("reminder.firmer") : t("reminder.finalNotice")}</span>
                   <span className="text-12 shrink-0" style={{ color: "var(--text-muted, var(--text-secondary))" }}>{t("reminder.day")}</span>
                   {/* The stepper takes whatever the row has left, so the three stages line up and
                       the row reaches the sheet's edge (owner, 2026-11-29). */}
@@ -286,7 +289,12 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
           {/* Summary */}
           <div
             className="rounded-[var(--radius-card)] p-4 text-13 leading-relaxed"
-            style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--brand, #639922)", borderLeft: "3px solid var(--brand, #639922)" }}
+            style={{
+              background: "var(--surface-2)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--brand, #639922)",
+              borderInlineStartWidth: 3,
+            }}
           >
             {buildSummary(local, t)}
           </div>
@@ -299,7 +307,7 @@ export default function ReminderConfigSheet({ config, onSave, onClose }: Props) 
           how many steps were showing. Here it is outside the scroll area and its height is pinned.
         */}
         <div
-          className="px-5 pt-3 pb-4 shrink-0"
+          className="px-6 pt-4 pb-5 shrink-0"
           style={{ borderTop: "1px solid var(--divider)", background: "var(--tone-sheet)" }}
         >
           <button

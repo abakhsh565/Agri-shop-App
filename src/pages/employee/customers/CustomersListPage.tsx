@@ -40,6 +40,19 @@ function initBgColor(name: string | null | undefined) {
   return colors[hash % colors.length];
 }
 
+/**
+ * The crops recorded on this device for one customer.
+ *
+ * Pure and module-scope so the filter below can call it from inside a memo: it used to be
+ * declared in the component body, which made it a new function on every render.
+ */
+function getCustomerCrops(customerId: string): string[] {
+  try {
+    const raw = localStorage.getItem("customer_crops_" + customerId);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
 function sortCustomers(list: Customer[], sort: SortKey): Customer[] {
   const sorted = [...list];
   if (sort === "outstanding") {
@@ -112,27 +125,26 @@ export default function CustomersListPage() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, [showSortMenu]);
 
-  // Load customer crops for filtering
-  const getCustomerCrops = (customerId: string): string[] => {
-    try {
-      const raw = localStorage.getItem("customer_crops_" + customerId);
-      return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
-  };
-
-  const filtered = customers.filter((c) => {
-    const term = search.trim().toLowerCase();
-    const matchSearch = !term || c.name.toLowerCase().includes(term) || c.phone.includes(term);
-    const matchState =
-      creditFilter === "all" ||
-      (creditFilter === "outstanding" && c.outstandingBalance > 0) ||
-      (creditFilter === "overdue" && isCreditOverdue(c, todayISO)) ||
-      (creditFilter === "paid" && c.outstandingBalance <= 0);
-    return matchSearch && !c.isArchived && matchState &&
-      (!cropFilter || getCustomerCrops(c.id).includes(cropFilter));
-  });
-
-  const sorted = sortCustomers(filtered, sort);
+  // Filter and sort are one memo over the list and the controls that narrow it.
+  //
+  // They used to run on every render, including renders caused by a menu opening, a toast or a
+  // sheet — and with a crop filter chosen they read and parsed one localStorage entry per
+  // customer each time. The rows are the same rows in the same order; only the recomputation
+  // is skipped when nothing that affects the list has changed.
+  const sorted = useMemo(() => {
+    const filtered = customers.filter((c) => {
+      const term = search.trim().toLowerCase();
+      const matchSearch = !term || c.name.toLowerCase().includes(term) || c.phone.includes(term);
+      const matchState =
+        creditFilter === "all" ||
+        (creditFilter === "outstanding" && c.outstandingBalance > 0) ||
+        (creditFilter === "overdue" && isCreditOverdue(c, todayISO)) ||
+        (creditFilter === "paid" && c.outstandingBalance <= 0);
+      return matchSearch && !c.isArchived && matchState &&
+        (!cropFilter || getCustomerCrops(c.id).includes(cropFilter));
+    });
+    return sortCustomers(filtered, sort);
+  }, [customers, search, creditFilter, cropFilter, sort, todayISO]);
   // The headline is the branch's own rows, summarised by the same function the Customers &
   // Credit screen uses — one rule for "owed" and one rule for "late" across both screens.
   const summary = useMemo(

@@ -36,8 +36,9 @@ const PIN = '4321';
 const OWNER_PHONE = '03001234567';    // Shop Owner  -> 923001234567 (owner membership)
 // The Sales Employee fixture (role template "Sales Employee"). Its id is read from the database
 // in beforeAll rather than pinned to one seeding's uuid: the QA seed recreates this user, and a
-// stale id made every deep link land on the employee page's "not found" state.
-const QA_EMPLOYEE_PHONE = '923001122334';
+// stale id made every deep link land on the employee page's "not found" state. 923001122334 is a
+// legacy account nothing reseeds; the declared employee fixture is 923008888888.
+const QA_EMPLOYEE_PHONE = '923008888888';
 let QA_EMPLOYEE_ID = '';
 
 const NEW_NAME = 'UX Check Employee';
@@ -414,6 +415,11 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     await page.getByPlaceholder('e.g. Bilal Ahmed').fill(NEW_NAME);
     await page.getByPlaceholder('03001234567').fill(NEW_PHONE_LOCAL);
     await page.getByRole('button', { name: 'Next' }).click();
+    // Same rule as the first half of this lane: the role cards render only after rolesStore.load()
+    // resolves, so wait for the card instead of clicking into a bare 10s timeout. This path was the
+    // one left without the wait, and it timed out on the smoke lane at 2026-12-07 while the earlier
+    // path passed — the roles had simply not loaded yet.
+    await expect(page.getByRole('button', { name: /Sales Manager/ }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: /Sales Manager/ }).first().click();
     // The role click sets the step's answer a render later; pressing Next in the same tick left the
     // wizard on the role step, and the lane then waited for a "Send invitation" button that only
@@ -753,14 +759,15 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
 
     // The detail renders after its stores hydrate; reading the body immediately
     // can catch the loading shell ("EmployeesLoading…") instead of the detail.
-    // The shipped headings (measured 2026-11-14) are "Employee profile" with an "Access" section that
-    // states "Role & permissions", then "Assignment" / "Assigned branches". The old "Job & access" /
-    // "Can work at" copy is gone, and the word "permissions" is the product's own label here — so the
-    // no-jargon check on this screen forbids CODES, not the label.
-    await expect(page.getByText('Employee profile')).toBeVisible({ timeout: 15000 });
+    // The shipped copy on this screen (2026-12-06 redesign): the header says "Employee", the section
+    // is "Access", and its two rows are "Role and permissions" and "Branches". The earlier
+    // "Employee profile" / "Role & permissions" / "Assignment" / "Assigned branches" labels are
+    // gone from the product, so the lane asserts the screen the owner actually gets. The word
+    // "permissions" is the product's own label here — the no-jargon check forbids CODES, not the label.
+    await expect(page.getByText('Employee', { exact: true }).first()).toBeVisible({ timeout: 15000 });
 
     const body = await bodyText(page);
-    for (const label of ['Employee profile', 'Access', 'Role & permissions', 'Assignment', 'Assigned branches']) {
+    for (const label of ['Employee', 'Access', 'Role and permissions', 'Branches']) {
       expect(body, `employee detail is missing "${label}"`).toContain(label);
     }
     expect(body, 'employee detail shows permission codes the owner cannot act on').not.toMatch(/\b[a-z]+\.[a-z]+\b/);
@@ -772,11 +779,12 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
        WHERE m.user_id = '${QA_EMPLOYEE_ID}'`);
     const dbAreas = await dbAreasForRole(row.template);
     expect(dbAreas.length, 'the employee\u2019s role grants no area — the control is empty').toBeGreaterThan(0);
-    // The Access section names the ROLE whose areas the employee gets; the areas themselves live in
-    // the access editor. What must hold here is that the section names the role the DATABASE says,
-    // and does not claim the person has no access.
-    const accessRow = page.getByText('Access', { exact: true }).first().locator('xpath=..');
-    const accessValue = await accessRow.innerText();
+    // The Access section's role row names the ROLE whose areas the employee gets; the areas
+    // themselves live in the access editor. What must hold here is that the row names the role the
+    // DATABASE says, and does not claim the person has no access.
+    const roleRow = page.getByTestId('employee-role-row');
+    await expect(roleRow, 'the Access section has no role row').toBeVisible();
+    const accessValue = await roleRow.innerText();
     expect(accessValue, `the detail does not name the employee's role (${row.template})`).toContain(row.template);
     expect(accessValue, `the detail reports no access, though the role grants ${dbAreas.join(', ')}`).not.toMatch(/no access/i);
   });
@@ -790,7 +798,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     // on a page that was still a skeleton — measured 2026-11-19: the same employee rendered fine in
     // test 4, and no product code on this screen changed in the UI batch, so the wait was the bug.
     await expect(
-      page.getByText('Employee profile'),
+      page.getByText('Employee', { exact: true }).first(),
       'the employee detail never rendered — the store did not hydrate this deep link',
     ).toBeVisible({ timeout: 20000 });
 
@@ -820,7 +828,8 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
       `SELECT id FROM user_permissions WHERE user_id = '${QA_EMPLOYEE_ID}' AND is_override = true`,
     );
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // The editor's save is "Save access" (`empAccess.saveAccess`); "Save" now matches nothing on it.
+    await page.getByRole('button', { name: 'Save access', exact: true }).click();
     await page.waitForTimeout(2000);
 
     const overrides = await execSql(`
@@ -971,7 +980,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     // where the product shows them.
     const profileBody = await bodyText(page);
     expect(profileBody, 'the employee page does not name the role its access comes from').toContain(
-      'Role & permissions',
+      'Role and permissions',
     );
     expect(profileBody, 'the employee page does not name the invited role').toContain('Sales Employee');
 
@@ -984,7 +993,7 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     await page.waitForTimeout(700);
     await page.getByRole('button', { name: /Store Manager/ }).first().click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save access', exact: true }).click();
     await page.waitForTimeout(2500);
 
     // Store Manager grants View Products too, so the deny is still in force

@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrencyExact } from "@/lib/formatters";
 
 import type { TranslateFn } from "@/lib/i18n";
 
@@ -197,7 +197,7 @@ export function renderReceiptBlob(s: {
         ctx.font = "12px sans-serif"; ctx.fillStyle = "#1a1a1a";
         ctx.fillText(`${item.productName} (${item.variantName})`, cardMargin + 24, y);
         ctx.textAlign = "right";
-        ctx.fillText(`${item.qty} × ${formatCurrency(item.unitPrice)}`, W - cardMargin - 24, y);
+        ctx.fillText(`${item.qty} × ${formatCurrencyExact(item.unitPrice)}`, W - cardMargin - 24, y);
         ctx.textAlign = "left";
         y += 26;
       }
@@ -208,15 +208,15 @@ export function renderReceiptBlob(s: {
       y += 20;
 
       const summaryItems = [
-        { label: t("receipt.subtotal"), value: formatCurrency(s.subtotal) },
+        { label: t("receipt.subtotal"), value: formatCurrencyExact(s.subtotal) },
         // A discount is a line on the paper, not a quietly smaller subtotal: the customer holding
         // this receipt is the one person most entitled to see what was taken off.
         ...((s.discount ?? 0) > 0
-          ? [{ label: t("sale.discount"), value: `-${formatCurrency(s.discount ?? 0)}`, color: "#ef4444" }]
+          ? [{ label: t("sale.discount"), value: `-${formatCurrencyExact(s.discount ?? 0)}`, color: "#ef4444" }]
           : []),
-        { label: t("receipt.paid"), value: formatCurrency(s.amountPaid), color: "#22c55e" },
+        { label: t("receipt.paid"), value: formatCurrencyExact(s.amountPaid), color: "#22c55e" },
         ...(s.outstandingBalance > 0
-          ? [{ label: t("receipt.outstanding"), value: formatCurrency(s.outstandingBalance), color: "#ef4444" }]
+          ? [{ label: t("receipt.outstanding"), value: formatCurrencyExact(s.outstandingBalance), color: "#ef4444" }]
           : []),
       ];
       for (const si of summaryItems) {
@@ -236,7 +236,7 @@ export function renderReceiptBlob(s: {
       ctx.fillText(t("receipt.total"), cardMargin + 24, y);
       ctx.font = "bold 20px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(formatCurrency(s.totalAmount), W - cardMargin - 24, y);
+      ctx.fillText(formatCurrencyExact(s.totalAmount), W - cardMargin - 24, y);
       ctx.textAlign = "left";
       y += 40;
 

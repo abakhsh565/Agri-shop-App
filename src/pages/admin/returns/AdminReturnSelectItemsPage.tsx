@@ -13,6 +13,7 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import { useShellBase } from "@/lib/useShellBase";
+import MissingRecord from "@/components/ui/MissingRecord";
 
 export default function AdminReturnSelectItemsPage() {
   const { saleId } = useParams();
@@ -60,7 +61,9 @@ export default function AdminReturnSelectItemsPage() {
     () => Object.fromEntries(sale?.items.map((i) => [i.id, 0]) ?? [])
   );
 
-  if (!sale) return null;
+  if (!sale) {
+    return <MissingRecord title={t("returns.title")} backTo={`${base}/sales`} />;
+  }
 
   function setQty(itemId: string, qty: number) {
     setReturnQtys((prev) => ({ ...prev, [itemId]: qty }));

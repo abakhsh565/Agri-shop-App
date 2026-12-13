@@ -105,7 +105,7 @@ export default function ReorderSuggestionsPage() {
                 style={{ border: "1px solid var(--divider)", background: "var(--surface)" }}
               >
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: color + "22" }}>
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: "var(--surface-2)" }}>
                     <Package size={16} style={{ color }} />
                   </div>
                   <div className="flex-1 min-w-0">

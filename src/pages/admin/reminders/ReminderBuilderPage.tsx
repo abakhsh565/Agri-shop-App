@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, ChevronRight, Trash2 } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
@@ -19,6 +19,7 @@ import {
   THRESHOLD_TRIGGERS,
   WINDOW_TRIGGERS,
   deleteReminderRule,
+  isReminderTrigger,
   saveReminderRule,
   useReminderRules,
   type ReminderTrigger,
@@ -132,6 +133,23 @@ export default function ReminderBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [working, setWorking] = useState(false);
+
+  /*
+    A purpose chosen on the Reminders page arrives as `?trigger=…`. It is read once, so a new
+    reminder starts on the question that purpose needs instead of asking the owner to pick the
+    same thing a second time. An edit ignores it: the reminder already knows its condition.
+  */
+  const [query] = useSearchParams();
+  const presetTrigger = query.get("trigger");
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (editing || presetApplied.current) return;
+    if (!presetTrigger || !isReminderTrigger(presetTrigger)) return;
+    presetApplied.current = true;
+    choose(presetTrigger);
+    // `choose` only moves the form to the next question; it holds no state of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, presetTrigger]);
 
   // An edit starts from the reminder itself; a new reminder starts empty.
   useEffect(() => {
@@ -302,7 +320,7 @@ export default function ReminderBuilderPage() {
                   style={{ background: "var(--tone-card)" }}
                 >
                   {isMoney && (
-                    <span className="text-16 font-semibold me-2 shrink-0" style={{ color: "var(--text-secondary)" }}>
+                    <span className="text-14 font-semibold me-2 shrink-0" style={{ color: "var(--text-secondary)" }}>
                       Rs
                     </span>
                   )}

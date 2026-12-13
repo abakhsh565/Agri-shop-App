@@ -269,7 +269,7 @@ export default function PINLoginPage() {
           whole column — greeting, dots, keypad, "Forgot PIN" — fits a short phone and a
           phone with the keyboard up, with no scrolling. */}
       <div
-        className="ds-auth-screen flex flex-col flex-1 items-center px-4 sm:px-6"
+        className="ds-auth-screen flex flex-col flex-1 items-center px-4 sm:px-6 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 24px)", paddingBlock: "var(--auth-pad, 24px)" }}
       >
         <div className="flex flex-col items-center gap-1.5 sm:gap-2 text-center">
@@ -295,7 +295,7 @@ export default function PINLoginPage() {
               on a short screen (see the max-height rule in the stylesheet). */}
           <p className="ds-auth-hint text-xs sm:text-sm text-caption">{t("auth.pinPrompt")}</p>
           {error && (
-            <p className="text-xs sm:text-sm text-[#ef4444]">{error}</p>
+            <p className="text-xs sm:text-sm text-[var(--error)]">{error}</p>
           )}
         </div>
 
@@ -381,7 +381,7 @@ export default function PINLoginPage() {
           >
             {bioState === "working" ? t("fingerprint.checking") : t("fingerprint.sheetBody")}
           </p>
-          {error && <p className="text-13 mt-2 text-[#ef4444]">{error}</p>}
+          {error && <p className="text-13 mt-2 text-[var(--error)]">{error}</p>}
 
           <Button
             variant="ghost"

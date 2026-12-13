@@ -3,6 +3,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
 import { enqueueOperation } from "@/lib/offlineQueue";
 import { isAlertDue, loadStockAlertSettings } from "@/lib/stockAlerts";
+import { formatCurrency } from "@/lib/formatters";
 
 /**
  * Create a notification from the frontend.
@@ -64,8 +65,8 @@ export async function notifyPaymentReceived(
 ): Promise<void> {
   await createNotification({
     kind: "payment",
-    title: `Payment received: Rs. ${amount.toLocaleString("en-PK")}`,
-    body: `${customerName} paid Rs. ${amount.toLocaleString("en-PK")}`,
+    title: `Payment received: ${formatCurrency(amount)}`,
+    body: `${customerName} paid ${formatCurrency(amount)}`,
     entityId: customerId,
   });
 }
@@ -79,7 +80,7 @@ export async function notifyReturnProcessed(
   await createNotification({
     kind: "return",
     title: `Return from ${customerName}`,
-    body: `Rs. ${refundAmount.toLocaleString("en-PK")} refund processed`,
+    body: `${formatCurrency(refundAmount)} refund processed`,
     entityId: saleId,
   });
 }

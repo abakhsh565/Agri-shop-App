@@ -103,6 +103,8 @@ export default function ReturnConfirmPage() {
 
       const result = {
         refundAmount: rpcResult.totalRefund,
+        appliedToDue: rpcResult.appliedToDue,
+        refundedCash: rpcResult.refundedCash,
         returnNumber: rpcResult.returnNumber,
         resolution,
         reason: reason.trim(),

@@ -11,7 +11,8 @@ import { useT } from "@/lib/i18n";
 import { useThemeStore } from "@/stores/themeStore";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useCompaniesStore } from "@/stores/companiesStore";
-import { useEmployeesStore } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
+import { useShopStore } from "@/stores/shopStore";
 import {
   useSearchFilters,
   type SearchPayFilter,
@@ -74,6 +75,11 @@ export default function SearchFiltersPage() {
   const customers = useCustomersStore((s) => s.customers);
   const companies = useCompaniesStore((s) => s.companies);
   const employees = useEmployeesStore((s) => s.employees);
+  const activeBranchId = useShopStore((s) => s.activeBranchId);
+  // The person filter names somebody who works in the branch being searched, not anybody in the
+  // business: a sale from Branch B does not belong to Branch A's roster.
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
+  const branchEmployees = staffInBranch(employees, activeBranchId, mainBranchId);
 
   /** The chosen person can be either book; the row that owns it is the one that names it. */
   const chosen = useMemo(() => {
@@ -251,7 +257,7 @@ export default function SearchFiltersPage() {
       </Section>
 
       {/* Handled by — people again, so a row with a name and a tick, not a pill of initials. */}
-      {isAdmin && employees.length > 0 && (
+      {isAdmin && branchEmployees.length > 0 && (
         <Section title={t("search.filterEmployee")}>
           <ListCard>
             <button
@@ -266,7 +272,7 @@ export default function SearchFiltersPage() {
               <span className="flex-1 text-13 font-medium" style={{ color: "var(--text-primary)" }}>{t("search.anyone")}</span>
               {!filters.employeeId && <Check size={15} style={{ color: "var(--brand-dark)" }} />}
             </button>
-            {employees.filter((e) => e.isActive).map((employee) => {
+            {branchEmployees.filter((e) => e.isActive).map((employee) => {
               const active = filters.employeeId === employee.id;
               return (
                 <button

@@ -460,7 +460,15 @@ export async function rpcProcessReturn(payload: {
   processedBy?: string;
   processedByName?: string;
   items: { saleItemId?: string; productId?: string; productName: string; variantId?: string; variantName: string; qty: number; unitPrice: number; restock: boolean }[];
-}): Promise<{ id: string; returnNumber: string; totalRefund: number }> {
+}): Promise<{
+  id: string;
+  returnNumber: string;
+  totalRefund: number;
+  /** The part of the refund that lowered the bill's own amount due. */
+  appliedToDue: number;
+  /** The part handed back across the counter — money that left the shop. */
+  refundedCash: number;
+}> {
   // Build payload — only include optional fields that have values
   const rpcPayload: Record<string, unknown> = {
     saleId: payload.saleId,
@@ -482,6 +490,8 @@ export async function rpcProcessReturn(payload: {
     id: data.id,
     returnNumber: data.return_number,
     totalRefund: Number(data.total_refund ?? 0),
+    appliedToDue: Number(data.applied_to_due ?? 0),
+    refundedCash: Number(data.refunded_cash ?? 0),
   };
 }
 
@@ -489,6 +499,7 @@ export async function rpcProcessReturn(payload: {
 function friendly(msg: string): string {
   const m = msg ?? "";
   if (/INSUFFICIENT_STOCK/.test(m)) return tNow("errors.noStock");
+  if (/EXPIRED_STOCK/.test(m)) return tNow("errors.expiredStock");
   if (/NEGATIVE_STOCK|below zero/i.test(m)) return tNow("errors.belowZero");
   // A dead session is NOT a permission problem, and saying so sends an owner to demand
   // rights they already have: PostgREST answers an expired or unverifiable JWT with
@@ -748,9 +759,18 @@ export async function fetchCustomerPayments(customerId?: string): Promise<Custom
   const groups = new Map<string, CustomerPaymentRow[]>();
   const singles: CustomerPayment[] = [];
 
+  // How many rows share each group id, counted once. The split test used to re-scan the whole
+  // page for every row (`rows.filter(...)` inside this loop), so a 200-payment history did
+  // 40,000 comparisons to answer the same question. The counts are identical.
+  const groupSizes = new Map<string, number>();
+  for (const r of rows) {
+    const key = r.payment_group_id || r.id;
+    groupSizes.set(key, (groupSizes.get(key) ?? 0) + 1);
+  }
+
   for (const r of rows) {
     const groupId = r.payment_group_id || r.id;
-    const isSplit = groupId !== r.id || (rows.filter((x) => x.payment_group_id === groupId).length > 1);
+    const isSplit = groupId !== r.id || (groupSizes.get(groupId) ?? 0) > 1;
 
     if (isSplit) {
       if (!groups.has(groupId)) groups.set(groupId, []);

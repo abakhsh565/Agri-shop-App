@@ -23,6 +23,7 @@ import {
 import { formatCurrency } from "@/lib/formatters";
 import { useUIStore } from "@/stores/uiStore";
 import { useThemeStore } from "@/stores/themeStore";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useT } from "@/lib/i18n";
 import { clearNav } from "@/lib/navContext";
 import type { PaymentMethod, PhysicalFormCode, ProductCategory } from "@/types";
@@ -34,7 +35,7 @@ import {
   resolveClassification,
   unitGroupForBaseUnit,
 } from "@/lib/classification";
-import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, Boxes, HandCoins } from "lucide-react";
+import { Plus, Trash2, Lock, RefreshCw, Check, Printer, Package, HandCoins } from "lucide-react";
 import ConfettiBurst from "@/components/ui/ConfettiBurst";
 import NumberStepper from "@/components/ui/NumberStepper";
 import ScanButton from "@/components/ui/ScanButton";
@@ -162,6 +163,20 @@ interface CreatedProduct {
   unitCount: number;
 }
 
+/**
+ * The form's save lifecycle, as one value.
+ *
+ * `loading`, `error` and `created` used to be three independent pieces of state for one act. A
+ * validation refusal and the confirmation are both terminal outcomes of the same submit, so they
+ * belong in the same union: the screen cannot be saving and showing a created product at once,
+ * and a new attempt necessarily clears the previous refusal.
+ */
+type SaveState =
+  | { phase: "idle" }
+  | { phase: "saving" }
+  | { phase: "failed"; message: string }
+  | { phase: "created"; product: CreatedProduct };
+
 /** The one sheet this screen still opens. */
 
 /** A price moved: restate the markup from the prices, which stay the source of truth. */
@@ -192,6 +207,15 @@ export default function AddProductPage() {
   const { language } = useThemeStore();
   const isUrdu = language === "ur";
   const t = useT();
+  /**
+   * The laptop layout.
+   *
+   * From 1024px the form is a web page, not a stretched phone form: two columns, the product
+   * in the main column and the decisions that file it (its category and the unit it is
+   * measured in) beside it, with Save at the top where a web form puts it. Below 1024px
+   * nothing changes — the same fields, in the same order, in one column.
+   */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
   const companies = useCompaniesStore((s) => s.companies);
   // The shop's own shelves and units (0259). Read here rather than fetched by this screen: the
   // shell loads them once, and the Categories/Units screens keep the same store current.
@@ -381,10 +405,11 @@ export default function AddProductPage() {
   // One key per product being added. A retry after a lost response must not book the delivery a
   // second time — the server answers an existing key with the bill it already wrote.
   const billKeyRef = useRef(crypto.randomUUID());
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [save, setSave] = useState<SaveState>({ phase: "idle" });
+  const loading = save.phase === "saving";
+  const error = save.phase === "failed" ? save.message : "";
   /** Set only after a create: the form becomes the confirmation, with its own actions. */
-  const [created, setCreated] = useState<CreatedProduct | null>(null);
+  const created = save.phase === "created" ? save.product : null;
   const savingRef = useRef(false);
 
   /**
@@ -677,42 +702,44 @@ export default function AddProductPage() {
   }
 
   async function handleSave() {
-    setError("");
+    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
+    // `false` and the same product is created twice, opening its stock twice. Checked before
+    // clearing the state: a second tap while the first request is still in flight must not
+    // return the spinner to idle.
+    if (savingRef.current) return;
+    setSave({ phase: "idle" });
     if (!name.trim()) {
-      setError(t("copy.enterProductName"));
+      setSave({ phase: "failed", message: t("copy.enterProductName") });
       return;
     }
     if (!company.trim()) {
-      setError(t("copy.selectSupplier"));
+      setSave({ phase: "failed", message: t("copy.selectSupplier") });
       return;
     }
     if (packs.length === 0) {
-      setError(t("copy.addOneUnit"));
+      setSave({ phase: "failed", message: t("copy.addOneUnit") });
       return;
     }
     if (packs.some((p) => !(Number(p.sizeValue) > 0))) {
-      setError(t("copy.enterPackSize"));
+      setSave({ phase: "failed", message: t("copy.enterPackSize") });
       return;
     }
     if (packs.some((p) => !(Number(p.sellingPrice) > 0))) {
-      setError(t("copy.sellingPriceFor", { name: name.trim() }));
+      setSave({ phase: "failed", message: t("copy.sellingPriceFor", { name: name.trim() }) });
       return;
     }
     if (clashes.some(Boolean)) {
-      setError(t("addProduct.packSizeDuplicate"));
+      setSave({ phase: "failed", message: t("addProduct.packSizeDuplicate") });
       return;
     }
     if (billActive && paidNow.trim() !== "" && Number(paidNow) > openingTotal) {
-      setError(t("addProduct.paidTooMuch"));
+      setSave({ phase: "failed", message: t("addProduct.paidTooMuch") });
       return;
     }
 
 
-    // A ref, not `loading`: React batches, so two taps in one task both read the pre-render
-    // `false` and the same product is created twice, opening its stock twice.
-    if (savingRef.current) return;
     savingRef.current = true;
-    setLoading(true);
+    setSave({ phase: "saving" });
     try {
       const variants = packs.map((p, i) => ({
         id: p.id,
@@ -791,31 +818,37 @@ export default function AddProductPage() {
             },
           });
           await useCompaniesStore.getState().load();
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: result.purchase?.id ?? null,
-            total: result.billTotal ?? openingTotal,
-            paid: result.amountPaid ?? paidAmount,
-            payable: result.outstandingPayable ?? payableNow,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: result.purchase?.id ?? null,
+              total: result.billTotal ?? openingTotal,
+              paid: result.amountPaid ?? paidAmount,
+              payable: result.outstandingPayable ?? payableNow,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         } else {
           const result = await rpcCreateProduct(productPayload);
-          setCreated({
-            id: result.id,
-            name: name.trim(),
-            supplierId: savedSupplier?.id ?? null,
-            supplierName: savedSupplier?.name ?? null,
-            billId: null,
-            total: 0,
-            paid: 0,
-            payable: 0,
-            packCount: variants.length,
-            unitCount: openingUnits,
+          setSave({
+            phase: "created",
+            product: {
+              id: result.id,
+              name: name.trim(),
+              supplierId: savedSupplier?.id ?? null,
+              supplierName: savedSupplier?.name ?? null,
+              billId: null,
+              total: 0,
+              paid: 0,
+              payable: 0,
+              packCount: variants.length,
+              unitCount: openingUnits,
+            },
           });
         }
         await useProductsStore.getState().load();
@@ -834,10 +867,14 @@ export default function AddProductPage() {
       clearNav();
       navigate(returnTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.saveProductFailed"));
+      setSave({
+        phase: "failed",
+        message: err instanceof Error ? err.message : t("errors.saveProductFailed"),
+      });
     } finally {
       savingRef.current = false;
-      setLoading(false);
+      // A created product stays on screen; only a request that never resolved returns to idle.
+      setSave((current) => (current.phase === "saving" ? { phase: "idle" } : current));
     }
   }
 
@@ -1028,8 +1065,7 @@ export default function AddProductPage() {
    * answer as a replay of this one.
    */
   function addAnotherProduct() {
-    setCreated(null);
-    setError("");
+    setSave({ phase: "idle" });
     setName("");
     setBarcode("");
     setImageUrl(null);
@@ -1116,16 +1152,7 @@ export default function AddProductPage() {
               >
                 <HandCoins size={17} strokeWidth={2} /> {t("addProduct.paySupplier")}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                data-testid="product-created-view"
-                className="w-full h-[52px] rounded-full text-14 font-semibold inline-flex items-center justify-center gap-2 bg-ink text-ink-fg ds-pressable"
-              >
-                <Package size={17} strokeWidth={2} /> {t("addProduct.viewProduct")}
-              </button>
-            )}
+            ) : null}
 
             {created.billId && (
               <button
@@ -1138,51 +1165,170 @@ export default function AddProductPage() {
               </button>
             )}
 
-            {owed && (
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products/${created.id}`)}
-                className="mx-auto text-13 font-semibold underline underline-offset-2"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {t("addProduct.viewProduct")}
-              </button>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={addAnotherProduct}
-                data-testid="product-created-another"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Plus size={15} strokeWidth={2.5} /> {t("addProduct.addAnother")}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(`${base}/products`)}
-                data-testid="product-created-inventory"
-                className="flex-1 h-11 rounded-full text-13 font-semibold inline-flex items-center justify-center gap-1.5 bg-card border border-border-control text-foreground ds-pressable"
-              >
-                <Boxes size={15} strokeWidth={2} /> {t("addProduct.toInventory")}
-              </button>
-            </div>
+            {/* One stack, in the order a shopkeeper settles a delivery: pay what is owed, print
+                the bill, look at the product, then start the next one. The two record actions that
+                are not about this purchase are text, so the money and the paper stay the loud ones. */}
+            <button
+              type="button"
+              onClick={() => navigate(`${base}/products/${created.id}`)}
+              data-testid="product-created-view"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.viewProduct")}
+            </button>
+            <button
+              type="button"
+              onClick={addAnotherProduct}
+              data-testid="product-created-another"
+              className="mx-auto h-11 px-4 text-13 font-semibold underline underline-offset-2 ds-pressable"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {t("addProduct.addAnother")}
+            </button>
           </div>
         </div>
       </div>
     );
   }
 
+  /**
+   * The one save control, worn by the header on a laptop and by the foot of the page on a
+   * phone. One element, so the two layouts can never disagree about when it is saving.
+   */
+  const saveControl = (
+    <button
+      type="button"
+      onClick={handleSave}
+      disabled={loading}
+      data-testid="product-save"
+      className={
+        isLaptop
+          ? "h-10 shrink-0 whitespace-nowrap rounded-full px-6 text-13 font-semibold active:scale-[0.98] disabled:opacity-50"
+          : "w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+      }
+      style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
+    >
+      {loading ? t("common.saving") : isEdit ? t("products.saveChanges") : t("products.addButton")}
+    </button>
+  );
+
+  /**
+   * What files the product: its shelf and the form it arrives in.
+   *
+   * One block with one home. On a laptop it sits in the right column, where a web form keeps
+   * the questions that describe the record rather than its numbers; on a phone it stays where
+   * it has always been, between the product and its packs. It is built once and mounted once,
+   * so no field can be duplicated.
+   */
+  const classificationSection = (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("inline.category")}</p>
+        <InlineSelect
+          value={categoryId}
+          options={categoryOptions}
+          label={t("inline.category")}
+          testId="product-category"
+          action={categoryCreateAction}
+          onChange={(id) => {
+            classificationTouched.current = true;
+            setCategoryId(id);
+            setPhysicalForm("");
+            const shelf = categories.find((c) => c.id === id);
+            const root = shelf?.parentId
+              ? categories.find((c) => c.id === shelf.parentId) ?? shelf
+              : shelf;
+            if (root?.legacyCategory) setCategory(root.legacyCategory);
+          }}
+        />
+      </div>
+
+      {formOptions.length > 0 && (
+        <div>
+          <p className={labelCls} style={{ color: "var(--text-secondary)" }}>
+            {t("classification.physicalForm")}
+          </p>
+          <InlineSelect
+            value={selectedForm?.code ?? ""}
+            options={formOptions}
+            label={t("classification.physicalForm")}
+            placeholder={t("classification.chooseForm")}
+            testId="product-form"
+            onChange={choosePhysicalForm}
+          />
+          {selectedForm && !automaticUnit && (
+            <p className="text-11 mt-1.5" style={{ color: "var(--text-secondary)" }}>
+              {t("classification.noUnits")}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  /** Listing on the farmer marketplace — a decision about the record, so it sits in the side column. */
+  const marketplaceSection = (
+    <div
+      className={
+        isLaptop
+          ? "rounded-[var(--radius-card)] p-5 flex items-start gap-3"
+          : "pt-4 flex items-start gap-3"
+      }
+      style={
+        isLaptop
+          ? { background: "var(--tone-card)" }
+          : { borderTop: "1px solid var(--hairline)" }
+      }
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={marketplaceListed}
+        aria-label={t("marketplace.listOn")}
+        onClick={() => { marketplaceTouched.current = true; setMarketplaceListed((v) => !v); }}
+        data-testid="product-marketplace-toggle"
+        className="mt-0.5 flex items-center justify-center shrink-0"
+      >
+        <Checkbox checked={marketplaceListed} />
+      </button>
+      <div className="min-w-0">
+        <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
+          {t("marketplace.listOn")}
+        </p>
+        <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>
+          {t("marketplace.listOnHint")}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className="flex flex-col w-full min-h-full justify-between"
+      className={
+        isLaptop
+          ? "flex w-full min-w-0 flex-col"
+          : "flex flex-col w-full min-h-full justify-between"
+      }
       style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
     >
-      <div>
-        <StatusBar />
-        <NavHeader title={isEdit ? t("products.editProduct") : t("products.addButton")} />
+      <div className="min-w-0">
+        {!isLaptop && <StatusBar />}
+        <div className={isLaptop ? "sticky top-0 z-20 bg-background" : ""}>
+          <NavHeader
+            title={isEdit ? t("products.editProduct") : t("products.addButton")}
+            right={isLaptop ? saveControl : undefined}
+          />
+        </div>
 
-        <div className="flex flex-col gap-3.5 p-4">
+        <div
+          className={
+            isLaptop
+              ? "grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6 pb-2"
+              : "flex flex-col gap-3.5 p-4"
+          }
+        >
+          <div className={isLaptop ? "flex min-w-0 flex-col gap-5" : "flex flex-col gap-3.5"}>
           {/* ── What it is, and how it is sold ────────────────────────────────────
               One block, not three. Every field that describes the product rather than a pack
               lives here, because a box per question made a short form look like a long one:
@@ -1191,16 +1337,37 @@ export default function AddProductPage() {
               The block has no surface of its own: the fields sit on the page, and the rules
               below separate the subjects (the product, each pack, the listing) rather than
               drawing boxes around them (owner's correction, 2026-10-31). */}
-          <div className="flex flex-col gap-4">
+          <div
+            role="group"
+            aria-labelledby="product-section-details"
+            className={
+              isLaptop
+                ? "rounded-[var(--radius-card)] p-5 flex flex-col gap-4"
+                : "flex flex-col gap-4"
+            }
+            style={isLaptop ? { background: "var(--tone-card)" } : undefined}
+          >
+            {/* A real heading, so a screen reader can list this form's sections and jump
+                between them. On a phone it is visually hidden: the layout there is unchanged. */}
+            <h2
+              id="product-section-details"
+              className={isLaptop ? "text-15 font-semibold" : "sr-only"}
+              style={{ color: "var(--text-primary)" }}
+            >
+              {t("addProduct.sectionDetails")}
+            </h2>
             {/* The app's one upload block, at its normal size: the 150 it used to be asked
-                for pushed the only optional field on the screen to the whole top of it. */}
-            <div className="flex justify-center pt-1">
+                for pushed the only optional field on the screen to the whole top of it.
+                On a laptop it is the full-width drop row a web form puts above its fields. */}
+            <div className={isLaptop ? "" : "flex justify-center pt-1"}>
               <ImageUpload
                 bucket="product-images"
                 value={imageUrl}
                 onChange={setImageUrl}
                 shape="circle"
                 size={112}
+                variant={isLaptop ? "block" : "tile"}
+                title={t("addProduct.uploadImage")}
                 label={t("addProduct.uploadImage")}
               />
             </div>
@@ -1296,56 +1463,11 @@ export default function AddProductPage() {
               </p>
             </div>
 
-            {/* The shelves are the shop's own (0259), created on Categories. A shop with a few
-                of them needs a picker, not a row of chips that overflows; the parent is named
-                in the row so "Insect powder" cannot be mistaken for a top-level shelf. */}
-            <div>
-              <p className={labelCls} style={{ color: "var(--text-secondary)" }}>{t("inline.category")}</p>
-              {/* A panel under the field, not a sheet: a shelf is one word, and raising a
-                  full overlay to answer one word cost the reader their place in the form
-                  (owner's correction, 2026-10-31). */}
-              <InlineSelect
-                value={categoryId}
-                options={categoryOptions}
-                label={t("inline.category")}
-                testId="product-category"
-                action={categoryCreateAction}
-                onChange={(id) => {
-                  classificationTouched.current = true;
-                  setCategoryId(id);
-                  setPhysicalForm("");
-                  // Keep the stored kind in step with the shelf, for the draft and for a client
-                  // that predates `categoryId`: the kind comes from the shelf's root.
-                  const shelf = categories.find((c) => c.id === id);
-                  const root = shelf?.parentId
-                    ? categories.find((c) => c.id === shelf.parentId) ?? shelf
-                    : shelf;
-                  if (root?.legacyCategory) setCategory(root.legacyCategory);
-                }}
-              />
-            </div>
-
-            {formOptions.length > 0 && (
-              <div>
-                <p className={labelCls} style={{ color: "var(--text-secondary)" }}>
-                  {t("classification.physicalForm")}
-                </p>
-                <InlineSelect
-                  value={selectedForm?.code ?? ""}
-                  options={formOptions}
-                  label={t("classification.physicalForm")}
-                  placeholder={t("classification.chooseForm")}
-                  testId="product-form"
-                  onChange={choosePhysicalForm}
-                />
-                {selectedForm && !automaticUnit && (
-                  <p className="text-11 mt-1.5" style={{ color: "var(--text-secondary)" }}>
-                    {t("classification.noUnits")}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
+
+          {/* On a phone the shelf and the form stay here, between the product and its packs,
+              exactly where they have always been. On a laptop they sit in the side column. */}
+          {!isLaptop && classificationSection}
 
           {/* ── The packs, in one box ─────────────────────────────────────────────
               One surface for the whole shelf, not one per pack. A pack is a part of the
@@ -1354,9 +1476,24 @@ export default function AddProductPage() {
               altogether. Inside this box the packs are still told apart by a rule, and
               "add another" stays in the same block (owner's correction, 2026-10-31). */}
           <div
-            className="rounded-[var(--radius-card)] p-3.5 flex flex-col gap-3"
+            role="group"
+            aria-labelledby="product-section-inventory"
+            className={`rounded-[var(--radius-card)] flex flex-col ${
+              isLaptop ? "gap-4 p-5" : "gap-3 p-3.5"
+            }`}
             style={{ background: "var(--tone-card)" }}
           >
+          <h2
+            id="product-section-inventory"
+            className={isLaptop ? "text-15 font-semibold" : "sr-only"}
+            style={{ color: "var(--text-primary)" }}
+          >
+            {t("addProduct.sectionInventory")}
+          </h2>
+          {/* One pack under the next, at every width. Two packs side by side split one
+              shelf into two half-width forms and halved every field; stacked, each pack
+              keeps the full width a size, two prices and a stock count need. */}
+          <div className={isLaptop ? "flex flex-col" : "contents"}>
           {packs.map((p, i) => (
             <div
               key={p.id ?? `new-${i}`}
@@ -1364,9 +1501,9 @@ export default function AddProductPage() {
               style={i > 0 ? { borderTop: "1px solid var(--hairline)" } : undefined}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+                <h3 className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
                   {t("addProduct.variantTitle", { n: String(i + 1) })}
-                </p>
+                </h3>
                 {packs.length > 1 && (
                   <button
                     type="button"
@@ -1527,14 +1664,22 @@ export default function AddProductPage() {
                     </button>
                   </div>
                 ) : (
-                  <NumberStepper
-                    value={Number(p.stockQty) || 0}
-                    min={0}
-                    width={148}
-                    ariaLabel={t("addProduct.itemsLabel")}
-                    inputTestId={`product-pack-stock-${i}`}
-                    onChange={(v) => setPack(i, { stockQty: String(v) })}
-                  />
+                  <>
+                    {/* `live`: the opening figure decides whether the purchase block below
+                        exists, so it has to reach this form as it is typed. Committed only on
+                        blur, it mounted that block during the Save tap itself, moving the button
+                        out from under the pointer — the tap produced no click and the product was
+                        never created (measured 2026-12-03). */}
+                    <NumberStepper
+                      value={Number(p.stockQty) || 0}
+                      min={0}
+                      width={148}
+                      live
+                      ariaLabel={t("addProduct.itemsLabel")}
+                      inputTestId={`product-pack-stock-${i}`}
+                      onChange={(v) => setPack(i, { stockQty: String(v) })}
+                    />
+                  </>
                 )}
               </div>
 
@@ -1589,6 +1734,7 @@ export default function AddProductPage() {
               </div>
             </div>
           ))}
+          </div>
 
           <button
             type="button"
@@ -1612,7 +1758,19 @@ export default function AddProductPage() {
               entered, a saved supplier, and the permission to record purchases. Otherwise it
               explains why the stock is being recorded without a bill, and nothing is invented. */}
           {!isEdit && openingTotal > 0 && (
-            <div className="pt-4 flex flex-col gap-3" style={{ borderTop: "1px solid var(--hairline)" }} data-testid="product-payment">
+            <div
+              className={
+                isLaptop
+                  ? "rounded-[var(--radius-card)] p-5 flex flex-col gap-3"
+                  : "pt-4 flex flex-col gap-3"
+              }
+              style={
+                isLaptop
+                  ? { background: "var(--tone-card)" }
+                  : { borderTop: "1px solid var(--hairline)" }
+              }
+              data-testid="product-payment"
+            >
               <div>
                 <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>{t("addProduct.paymentTitle")}</p>
                 <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>{t("addProduct.paymentHint")}</p>
@@ -1731,46 +1889,63 @@ export default function AddProductPage() {
 
               No separate save: the switch travels with the product on the same button, so
               there is no second write to forget and no half-listed state. */}
-          <div
-            className="pt-4 flex items-start gap-3"
-            style={{ borderTop: "1px solid var(--hairline)" }}
-          >
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={marketplaceListed}
-              aria-label={t("marketplace.listOn")}
-              onClick={() => { marketplaceTouched.current = true; setMarketplaceListed((v) => !v); }}
-              data-testid="product-marketplace-toggle"
-              className="mt-0.5 flex items-center justify-center shrink-0"
-            >
-              <Checkbox checked={marketplaceListed} />
-            </button>
-            <div className="min-w-0">
-              <p className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
-                {t("marketplace.listOn")}
-              </p>
-              <p className="text-11 mt-1" style={{ color: "var(--text-secondary)" }}>
-                {t("marketplace.listOnHint")}
-              </p>
-            </div>
-          </div>
+          {!isLaptop && marketplaceSection}
 
           {error && <p className="text-xs" style={{ color: "var(--error)" }} data-testid="product-error">{error}</p>}
+          </div>
+
+          {isLaptop && (
+            <aside className="flex flex-col gap-4" data-testid="product-side">
+              <section
+                aria-labelledby="product-section-category"
+                className="rounded-[var(--radius-card)] p-5 flex flex-col gap-4"
+                style={{ background: "var(--tone-card)" }}
+              >
+                <h2
+                  id="product-section-category"
+                  className="text-15 font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {t("addProduct.sectionCategory")}
+                </h2>
+                {classificationSection}
+              </section>
+
+              <section
+                aria-labelledby="product-section-unit"
+                className="rounded-[var(--radius-card)] p-5 flex flex-col gap-2"
+                style={{ background: "var(--tone-card)" }}
+              >
+                <h2
+                  id="product-section-unit"
+                  className="text-15 font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {t("addProduct.unitLabel")}
+                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-12" style={{ color: "var(--text-secondary)" }}>
+                    {t("addProduct.sectionUnitHint")}
+                  </span>
+                  <span className="text-13 font-semibold">
+                    {automaticUnit ? unitLabel(automaticUnit) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-12" style={{ color: "var(--text-secondary)" }}>
+                    {t("addProduct.sectionPacks")}
+                  </span>
+                  <span className="text-13 font-semibold tabular-nums">{packs.length}</span>
+                </div>
+              </section>
+
+              {marketplaceSection}
+            </aside>
+          )}
         </div>
       </div>
 
-      <div className="p-4 pb-6">
-        <button
-          onClick={handleSave}
-          disabled={loading}
-          data-testid="product-save"
-          className="w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
-          style={{ background: "var(--cta)", color: "var(--cta-fg)" }}
-        >
-          {loading ? t("common.saving") : isEdit ? t("products.saveChanges") : t("products.addButton")}
-        </button>
-      </div>
+      {!isLaptop && <div className="p-4 pb-6">{saveControl}</div>}
 
       {/* ── Leaving with unsaved work ──────────────────────────────────────────── */}
       {/* An alert, not a sheet. A sheet is a container you browse — a supplier list, a pack

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { formatCurrency } from "@/lib/formatters";
 import { supabase } from "@/lib/supabase";
 import { rpcCreateSale } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
@@ -12,7 +13,7 @@ const CACHE_KEY = "sales";
 // DB columns are snake_case; the app's types are camelCase. Keep the mapping in
 // one place so every read/write goes through the same shape.
 
-interface SaleItemRow {
+export interface SaleItemRow {
   id: string;
   sale_id: string;
   product_id: string | null;
@@ -28,7 +29,7 @@ interface SaleItemRow {
   cogs_amount: number | null;
 }
 
-interface SaleRow {
+export interface SaleRow {
   id: string;
   sale_number: string;
   customer_id: string | null;
@@ -52,7 +53,7 @@ interface SaleRow {
   sale_items?: SaleItemRow[];
 }
 
-function itemFromRow(r: SaleItemRow): SaleItem {
+export function itemFromRow(r: SaleItemRow): SaleItem {
   return {
     id: r.id,
     saleId: r.sale_id,
@@ -70,7 +71,14 @@ function itemFromRow(r: SaleItemRow): SaleItem {
   };
 }
 
-function saleFromRow(r: SaleRow): Sale {
+/**
+ * One database row, as the screen's `Sale`.
+ *
+ * Exported so a bill that is NOT in this session's sales feed — a bill from another branch, or
+ * one the feed has not delivered — can still be drawn from `get_sale_record` (0389) using the
+ * same mapping as every other sale. A second mapping would let the two disagree.
+ */
+export function saleFromRow(r: SaleRow): Sale {
   return {
     id: r.id,
     saleNumber: r.sale_number,
@@ -272,7 +280,7 @@ export const useSalesStore = create<SalesState>((set, get) => ({
 
     const notifPayload = {
       kind: "sale",
-      title: `New sale: Rs. ${computedTotal.toLocaleString("en-PK")} (${paymentLabel})`,
+      title: `New sale: ${formatCurrency(computedTotal)} (${paymentLabel})`,
       body: `${input.customerName} — sold by ${soldByLabel}`,
       entityId: null as string | null,
       actor_id: input.employeeId || null,
@@ -354,11 +362,13 @@ export const useSalesStore = create<SalesState>((set, get) => ({
           isVoided: false,
           note: input.note,
           createdAt: new Date().toISOString(),
+          // Shown in this session, marked, and never cached: the queue is the record of a bill the
+          // database has not accepted. Caching it as a sale made it a bill on this phone that no
+          // other device could see, and once the queue replayed it the phone held two copies.
+          syncPending: true,
         };
 
-        // Add to local sales list
         set({ sales: [sale, ...get().sales] });
-        setLocalCache(CACHE_KEY, [sale, ...get().sales]);
 
         // Queue for sync (notification needs snake_case for DB insert)
         enqueueOperation({ type: "create_sale", payload: rpcPayload });

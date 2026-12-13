@@ -251,6 +251,7 @@ export default function PaymentReminderSheet({
       open={open}
       title={reminder ? t("cashPosition.editReminder") : t("cashPosition.setReminder")}
       onClose={onClose}
+      draggable
     >
       <div className="px-5 flex flex-col gap-4" data-testid="payment-reminder-sheet">
         <div className="flex flex-col gap-2">

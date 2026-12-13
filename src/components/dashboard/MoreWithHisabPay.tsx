@@ -34,7 +34,7 @@ import { useDir } from "@/lib/dirContext";
 
 type GroupId = "credit" | "stock" | "purchases" | "money" | "shop";
 
-interface ShopAction {
+export interface ShopAction {
   id: string;
   icon: LucideIcon;
   labelKey: I18nKey;
@@ -111,7 +111,7 @@ const ACTIONS: ShopAction[] = [
     group: "shop",
     to: "/admin/alerts/reminders",
     permission: "alerts.view",
-    keywords: ["alerts", "action center", "triage", "alert", "اطلاع", "تنبیہ"],
+    keywords: ["alerts", "alerts and reminders", "action center", "triage", "alert", "اطلاع", "تنبیہ", "ایکشن سینٹر"],
   },
   {
     id: "collect-udhaar",
@@ -201,7 +201,9 @@ const ACTIONS: ShopAction[] = [
     icon: Truck,
     labelKey: "shopAction.purchases",
     group: "purchases",
-    to: "/admin/purchases",
+    // The one purchases screen: the History ledger. `/admin/purchases` redirects here, so a
+    // tile that kept the old address would be a second door to a screen that no longer exists.
+    to: "/admin/history/purchases",
     permission: "purchases.view",
     keywords: ["purchase", "purchases", "kharid", "bill", "خریداری", "بل"],
   },
@@ -291,7 +293,7 @@ const ACTIONS: ShopAction[] = [
   // own jobs onto later pages.
 ];
 
-const GROUPS: Array<{ id: GroupId; labelKey: I18nKey }> = [
+export const GROUPS: Array<{ id: GroupId; labelKey: I18nKey }> = [
   { id: "credit", labelKey: "shopAction.group.credit" },
   { id: "stock", labelKey: "shopAction.group.stock" },
   { id: "purchases", labelKey: "shopAction.group.purchases" },
@@ -301,6 +303,35 @@ const GROUPS: Array<{ id: GroupId; labelKey: I18nKey }> = [
 
 /** Eight actions per page; the ninth cell is the door to everything else. */
 const PER_PAGE = 8;
+
+/**
+ * The order the owner reads the counter by (2026-12-04): the customer first, then the bill, then
+ * the money written down, History, Reminders, the Action center, a credit request and Purchases.
+ * These eight are the first page and the top of the sheet; everything else follows in the order
+ * it always had. The sequence is stated once here rather than by moving blocks around, so the
+ * rest of the catalogue is not renumbered when a tile is added.
+ */
+const FEATURED_ORDER = [
+  "customers",
+  "invoices",
+  "record-money",
+  "history",
+  "reminders",
+  "alerts",
+  "credit-requests",
+  "purchases",
+];
+
+/**
+ * The counter's own catalogue, exported so the laptop's module grid is the SAME list of
+ * destinations rather than a second guess at it.
+ */
+export const SHOP_ACTIONS = ACTIONS;
+
+export function featuredRank(id: string): number {
+  const index = FEATURED_ORDER.indexOf(id);
+  return index < 0 ? FEATURED_ORDER.length : index;
+}
 
 /**
  * "More with HisabPay" — the discovery surface under Quick alerts.
@@ -319,7 +350,9 @@ export default function MoreWithHisabPay() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const actions = ACTIONS.filter((a) => !a.permission || hasPermission(a.permission));
+  const actions = [...ACTIONS]
+    .filter((a) => !a.permission || hasPermission(a.permission))
+    .sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
   if (actions.length === 0) return null;
 
   const pages: ShopAction[][] = [];
@@ -472,18 +505,11 @@ export default function MoreWithHisabPay() {
             </p>
           )}
 
-          {GROUPS.map((group) => {
-            const rows = matches.filter((a) => a.group === group.id);
-            if (rows.length === 0) return null;
-            return (
-              <div key={group.id} className="pt-4">
-                <p className="ds-section-label px-1 pb-2" style={{ color: "var(--text-secondary)" }}>
-                  {t(group.labelKey)}
-                </p>
-                <div className="grid grid-cols-3 gap-2.5">{rows.map((a) => tile(a, true))}</div>
-              </div>
-            );
-          })}
+          {/* One ordered grid, not sections: the owner reads the sheet in the same sequence as
+              the first page above, so the two surfaces cannot present the same jobs differently. */}
+          <div className="pt-4">
+            <div className="grid grid-cols-3 gap-2.5">{matches.map((a) => tile(a, true))}</div>
+          </div>
         </div>
       </Sheet>
     </>

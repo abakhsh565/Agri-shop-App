@@ -8,6 +8,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { sendOTP, verifyConfirmOTP } from "@/lib/auth";
 import { formatPhoneDisplay } from "@/lib/formatters";
 import { digitsOnlyPhone, isValidPhone, localPhone } from "@/lib/phoneInput";
+import ContactPickButton from "@/components/ui/ContactPickButton";
 import {
   updateBusinessProfile,
   type BusinessPatch,
@@ -187,7 +188,7 @@ export default function BusinessProfileSheet({
   const verifying = pending !== null;
 
   return (
-    <Sheet open title={label} onClose={onClose}>
+    <Sheet open title={label} onClose={onClose} draggable>
       <div className="px-5 flex flex-col gap-4" data-testid={`business-field-sheet-${field}`}>
         {!verifying ? (
           <>
@@ -215,7 +216,8 @@ export default function BusinessProfileSheet({
                 })}
               </div>
             ) : (
-              <div className="ds-field">
+              <div className="flex items-center gap-2">
+              <div className="ds-field flex-1 min-w-0">
                 <input
                   className="h-full w-full flex-1 bg-transparent outline-none ds-body text-start"
                   // A phone number and an email address are left-to-right wherever the reader is:
@@ -242,6 +244,14 @@ export default function BusinessProfileSheet({
                   aria-label={label}
                   data-testid={`business-input-${field}`}
                 />
+              </div>
+              {field === "whatsapp" && (
+                <ContactPickButton
+                  variant="icon"
+                  testId="business-contact-pick"
+                  onPick={(contact) => contact.phone && setValue(digitsOnlyPhone(contact.phone))}
+                />
+              )}
               </div>
             )}
 

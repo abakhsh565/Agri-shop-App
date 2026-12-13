@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import Photo from "@/components/ui/Photo";
-import { useNotificationStore, type AppNotification } from "@/stores/notificationStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { notificationRoute } from "@/lib/notificationRoute";
 import { useThemeStore } from "@/stores/themeStore";
 import { useCurrentTime } from "@/lib/useCurrentTime";
 import { useSalesStore } from "@/stores/salesStore";
@@ -24,7 +25,7 @@ import { useT } from "@/lib/i18n";
 import { branchContextLabel } from "@/lib/branchContext";
 import { canSeeDashboard } from "@/lib/tenantContext";
 import { branchIdentity } from "@/lib/branchKind";
-import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, MessageCircle, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronRight, ChevronDown, PackageX, ShoppingCart, Search, Bell, MessageCircle, Truck, Wallet, CheckCircle2, HandCoins, PackagePlus, Store, Mic, RefreshCw, X } from "lucide-react";
 import StatusBar from "@/components/ui/StatusBar";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { useCartStore } from "@/stores/cartStore";
@@ -35,54 +36,21 @@ import MoreWithHisabPay from "@/components/dashboard/MoreWithHisabPay";
 import { getCreditRequestsDB, type LocalCreditRequest } from "@/lib/localGroupRegistry";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
 import { latestRedCreditOverride, nextHarvestWindow, pkDayStartISO } from "@/lib/quickAlerts";
+import { forgetSearch, readRecentSearches } from "@/lib/recentSearches";
 
-/** Map admin notification kind + entity_id → the specific detail page, not a list */
-function adminNotifRoute(n: AppNotification): string | null {
-  // When entity_id exists → always go to the specific record
-  if (n.entity_id) {
-    switch (n.kind) {
-      case "sale": return "/admin/sales/" + n.entity_id;
-      case "return": return "/admin/sales/" + n.entity_id; // return links to original sale
-      case "purchase": return "/admin/purchases/" + n.entity_id;
-      case "employee": return "/admin/employees/" + n.entity_id;
-      case "low_stock": return "/admin/products/" + n.entity_id; // low-stock product detail
-      case "stock_adjust": return "/admin/products";
-      case "payment": return "/admin/payments"; // no individual payment detail
-      // A farmer's ask is answered in the conversation it came from. The bell used to have no
-      // route for these at all, so tapping one closed the panel and left the owner on Home with
-      // no idea which conversation had asked.
-      case "farmer_message":
-      case "farmer_credit":
-      case "farmer_visit":
-      case "farmer_accepted":
-      case "farmer_declined":
-      case "farmer_joined":
-        return "/admin/messages/" + n.entity_id;
-      default: return null;
-    }
-  }
-  // No entity_id → fall back to the relevant list page
-  switch (n.kind) {
-    case "sale": return "/admin/sales";
-    case "return": return "/admin/sales";
-    case "payment": return "/admin/payments";
-    case "purchase": return "/admin/purchases";
-    case "low_stock": case "stock_adjust": return "/admin/products";
-    case "employee": return "/admin/employees";
-    // Alerts are about a book rather than one record; each opens the screen that acts on it.
-    case "payment_reminder": return "/admin/alerts/reminders";
-    case "credit_request": return "/admin/customers/credit-requests";
-    case "farmer_message": case "farmer_credit": case "farmer_visit":
-    case "farmer_accepted": case "farmer_declined": case "farmer_joined":
-      return "/admin/messages";
-    default: return null;
-  }
-}
+/*
+ * The bell used to carry its own copy of the notification routes, and that copy is where the
+ * report came from: `stock_adjust` sent every adjustment to `/admin/products` (the catalogue)
+ * while `low_stock` opened the product. Two maps also meant two answers for the same row — the
+ * bell and the Notifications screen disagreed about where a tap goes. There is now ONE map
+ * (`lib/notificationRoute`), shared by every shell and every surface, so a row opens the record
+ * it names wherever it is tapped.
+ */
 
 type DateFilter = "all" | "today" | "yesterday" | "this_week" | "this_month";
 
 function formatRs(n: number) {
-  return "Rs. " + Math.round(n).toLocaleString("en-PK");
+  return formatCurrency(n);
 }
 
 
@@ -94,6 +62,12 @@ export default function AdminDashboardPage() {
   const t = useT();
   const isUrdu = language === "ur";
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  // Home's search is a door, so its recent terms sit under it: a term tapped here opens the
+  // search screen with that query already answered. Removal is one tap, on the chip itself.
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  useEffect(() => {
+    setRecentSearches(readRecentSearches("admin", user?.id ?? "anon"));
+  }, [user?.id]);
   // The till's open sales, for the cart icon: one sale opens straight onto it, several open onto
   // the list that says whose they are (owner, 2026-11-17).
   const cartDrafts = useCartStore((s) => s.drafts);
@@ -342,12 +316,22 @@ export default function AdminDashboardPage() {
   const [customerCropsMap, setCustomerCropsMap] = useState<Record<string, string[]>>({});
   useEffect(() => {
     loadBusinessSettings().then(setBizSettings).catch(() => {});
-    // Load all customer crops for harvest alert filtering
-    import("@/lib/reminderEngine").then(async (m) => {
+    // Load all customer crops for harvest alert filtering.
+    //
+    // This used to await one customer at a time — a 200-customer shop made 200 sequential
+    // requests before the harvest card could settle. A small pool keeps the same rows and the
+    // same per-customer fallback, without opening hundreds of connections at once.
+    void import("@/lib/reminderEngine").then(async (m) => {
       const map: Record<string, string[]> = {};
-      for (const c of customers) {
-        try { map[c.id] = await m.loadCustomerCrops(c.id); } catch { map[c.id] = []; }
-      }
+      const ids = customers.map((c) => c.id);
+      let next = 0;
+      const worker = async () => {
+        while (next < ids.length) {
+          const id = ids[next++];
+          try { map[id] = await m.loadCustomerCrops(id); } catch { map[id] = []; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, ids.length) }, worker));
       setCustomerCropsMap(map);
     }).catch(() => {});
   }, [customers.length]);
@@ -684,7 +668,7 @@ export default function AdminDashboardPage() {
             <MessageCircle size={16} style={{ color: "var(--text-primary)" }} />
             {unreadMessages > 0 && (
               <span
-                className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]"
+                className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]"
                 data-testid="home-messages-badge"
               >
                 {unreadMessages > 99 ? "99+" : unreadMessages}
@@ -703,7 +687,7 @@ export default function AdminDashboardPage() {
                 something that is not in this list. The Notifications screen is where
                 every branch is counted, and it says so with its own tabs. */}
             {scopedUnread.length > 0 && (
-              <span className="absolute top-1 end-1 bg-red-500 text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
+              <span className="absolute top-1 end-1 bg-[var(--error-solid)] text-white text-8 font-bold rounded-full min-w-[13px] h-[13px] flex items-center justify-center px-[2px]">
                 {scopedUnread.length}
               </span>
             )}
@@ -796,7 +780,7 @@ export default function AdminDashboardPage() {
                         {group.heading}
                       </p>
                       {group.items.map((n) => {
-                        const route = adminNotifRoute(n);
+                        const route = notificationRoute(n, "/admin");
                         return (
                           <button
                             key={n.id}
@@ -868,6 +852,40 @@ export default function AdminDashboardPage() {
             <Mic size={17} />
           </button>
         </div>
+        {recentSearches.length > 0 && (
+          <div
+            className="mt-2 flex items-center gap-2 overflow-x-auto no-scrollbar"
+            data-testid="home-recent-searches"
+          >
+            {recentSearches.slice(0, 3).map((term) => (
+              <span
+                key={term}
+                className="inline-flex h-8 shrink-0 items-center rounded-full ps-3 pe-1"
+                style={{ background: "var(--surface-2)", border: "1px solid var(--divider)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin/search?q=${encodeURIComponent(term)}`)}
+                  className="max-w-[150px] truncate text-11 font-medium"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecentSearches(forgetSearch("admin", user?.id ?? "anon", term))
+                  }
+                  aria-label={t("search.removeRecent", { query: term })}
+                  className="ms-0.5 flex size-6 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ── Time-period filter — controls all figures below ── */}
@@ -960,7 +978,7 @@ export default function AdminDashboardPage() {
               <p className="ds-section-label" style={{ color: "var(--brand-dark)" }}>
                 {t("dashboard.netProfit")}
               </p>
-              <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-net-profit">
+              <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-net-profit">
                 {netProfit == null ? (
                   "—"
                 ) : (
@@ -978,7 +996,7 @@ export default function AdminDashboardPage() {
                 {t("inline.credit_collect")}
               </p>
               <div className="flex items-center gap-2">
-                <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-credit-collect">
+                <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }} data-testid="home-credit-collect">
                   <RollingNumber value={money.udhaar} format={formatRs} animateOnMount />
                 </p>
                 <p className="text-11 font-semibold" style={{ color: "var(--text-secondary)" }}>

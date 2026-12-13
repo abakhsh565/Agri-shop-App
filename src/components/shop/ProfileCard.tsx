@@ -51,7 +51,7 @@ export default function ProfileCard({ onOpen, onEdit, editTestId, testId }: {
   const lines = (
     <>
       <span className="flex items-center gap-2 min-w-0">
-        <span className="text-16 font-semibold truncate">{user?.name}</span>
+        <span className="text-14 font-semibold truncate">{user?.name}</span>
         {/* The role, as a filled pill: on this screen it is the fact that decides what every row
             below can do. */}
         <span

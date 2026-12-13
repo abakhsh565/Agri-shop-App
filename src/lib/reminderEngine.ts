@@ -3,6 +3,7 @@ import type { I18nKey, TranslateFn } from "@/lib/i18n";
 import { tNow } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { pkDate, pkDateFromISO } from "@/lib/pkDate";
+import { formatCurrency } from "@/lib/formatters";
 import type { CustomerCropRecord } from "@/lib/recommendationEngine";
 import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
@@ -30,6 +31,38 @@ function daysBetweenPk(date1Str: string, date2Str: string): number {
 
 // ─── Supabase Data Access ─────────────────────────────────────────────────────
 
+/**
+ * One stored row, read as a config.
+ *
+ * The mapping lives here and nowhere else: a schedule read for one customer and the same schedule
+ * read for the whole shop must produce the same object, or the two screens start disagreeing about
+ * when a reminder ends.
+ */
+function mapConfigRow(row: any): ReminderConfig {
+  const raw = typeof row.escalation === "string" ? JSON.parse(row.escalation) : (row.escalation ?? []);
+  return {
+    id: row.id,
+    enabled: row.enabled ?? true,
+    startDays: row.start_days ?? 1,
+    anchor: row.anchor as ReminderConfig["anchor"],
+    repeat: row.repeat_type as ReminderConfig["repeat"],
+    intervalN: row.interval_n ?? 7,
+    intervalUnit: row.interval_unit as ReminderConfig["intervalUnit"],
+    escalation: Array.isArray(raw)
+      ? raw.map((s: any) => ({
+          label: s.label || s.tone || tNow("common.stage"),
+          tone: s.tone || "nudge",
+          day: s.day ?? 1,
+        }))
+      : [],
+    ends: row.ends as ReminderConfig["ends"],
+    endsDate: row.ends_date ?? null,
+    endsCount: row.ends_count ?? 5,
+    groupId: row.group_id ?? null,
+    groupName: row.group_name ?? null,
+  };
+}
+
 export async function loadReminderConfigs(customerId: string): Promise<ReminderConfig[]> {
   try {
     const { data } = await supabase
@@ -38,28 +71,31 @@ export async function loadReminderConfigs(customerId: string): Promise<ReminderC
       .eq("customer_id", customerId)
       .order("created_at");
     if (!data) return [];
-    return data.map(row => ({
-      id: row.id,
-      enabled: row.enabled ?? true,
-      startDays: row.start_days ?? 1,
-      anchor: row.anchor as ReminderConfig["anchor"],
-      repeat: row.repeat_type as ReminderConfig["repeat"],
-      intervalN: row.interval_n ?? 7,
-      intervalUnit: row.interval_unit as ReminderConfig["intervalUnit"],
-      escalation: (() => {
-        const raw = typeof row.escalation === "string" ? JSON.parse(row.escalation) : (row.escalation ?? []);
-        return Array.isArray(raw) ? raw.map((s: any) => ({
-          label: s.label || s.tone || tNow("common.stage"),
-          tone: s.tone || "nudge",
-          day: s.day ?? 1,
-        })) : [];
-      })(),
-      ends: row.ends as ReminderConfig["ends"],
-      endsDate: row.ends_date ?? null,
-      endsCount: row.ends_count ?? 5,
-      groupId: row.group_id ?? null,
-      groupName: row.group_name ?? null,
-    }));
+    return data.map(mapConfigRow);
+  } catch {
+    return [];
+  }
+}
+
+/** A chase schedule with the customer it belongs to — the shape one shared list needs. */
+export interface CustomerReminderConfig extends ReminderConfig {
+  customerId: string;
+}
+
+/**
+ * Every chase schedule in the shop, newest first.
+ *
+ * The one Reminders page lists all of them together; the customer's own screen keeps reading its
+ * own rows through `loadReminderConfigs`. Same table, same mapper, so the two cannot drift.
+ */
+export async function loadAllReminderConfigs(): Promise<CustomerReminderConfig[]> {
+  try {
+    const { data, error } = await supabase
+      .from("reminder_configs")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+    return data.map((row) => ({ ...mapConfigRow(row), customerId: row.customer_id }));
   } catch {
     return [];
   }
@@ -1146,7 +1182,7 @@ export async function markOccurrenceSent(
 
 export function generateReminderMessage(reminder: GeneratedReminder): string {
   const name = reminder.customerName.split(" ")[0];
-  const amount = "Rs. " + Math.round(reminder.outstanding).toLocaleString("en-PK");
+  const amount = formatCurrency(reminder.outstanding);
   if (reminder.tone === "gentle") return "Hello " + name + ", this is a friendly reminder that " + amount + " is currently outstanding on your account. Please arrange payment when convenient.";
   if (reminder.tone === "firmer") return "Hello " + name + ", " + amount + " remains outstanding on your account. Please arrange payment at your earliest convenience.";
   return "Hello " + name + ", " + amount + " remains outstanding on your account. Please contact us regarding settlement. Do not ignore this message.";

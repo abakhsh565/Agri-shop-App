@@ -43,7 +43,7 @@ export default function Button({
     primary: "bg-ink text-ink-fg",
     outline: "bg-card border border-border-control text-foreground",
     ghost: "bg-transparent text-foreground",
-    danger: "bg-[#ef4444] text-white",
+    danger: "bg-[var(--error-solid)] text-white",
     // The quiet dark action from the people frames: a step above the page, not the brand.
     cta: "bg-cta text-cta-fg",
   };

@@ -27,6 +27,7 @@ import { useShellBase } from "@/lib/useShellBase";
 import { useThemeStore } from "@/stores/themeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAuthStore } from "@/stores/authStore";
+import { useShopStore } from "@/stores/shopStore";
 import { hasPermission } from "@/lib/tenantContext";
 import {
   MONEY_SOURCE_KEY,
@@ -81,6 +82,7 @@ const EVERY_KEY = {
 
 export default function MoneyStatementPage() {
   const t = useT();
+  const activeBranchName = useShopStore((s) => s.activeBranchName);
   const base = useShellBase();
   const navigate = useNavigate();
   const language = useThemeStore((s) => s.language);
@@ -347,6 +349,12 @@ export default function MoneyStatementPage() {
         }
       />
 
+      {/* The statement is this branch's money. Say which branch, so the same day cannot read as
+          the business's own ledger. */}
+      <p className="px-4 pt-2 text-11 text-center" style={{ color: "var(--text-secondary)" }}>
+        {t("common.branchScope", { branch: activeBranchName ?? "—" })}
+      </p>
+
       <SectionActionsSheet
         open={actionsOpen}
         onClose={() => setActionsOpen(false)}
@@ -415,7 +423,7 @@ export default function MoneyStatementPage() {
                 onClick={() => navigate(`${base}/settings/hub/finance/record`, { state: { from: "finance" } })}
                 data-testid="money-record"
                 className="w-full h-12 rounded-[var(--radius-tile)] flex items-center justify-center gap-2 text-13 font-semibold active:opacity-80"
-                style={{ background: "#2c2c2a", color: "var(--brand)" }}
+                style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
               >
                 <Plus size={16} />
                 {t("money.recordAction")}

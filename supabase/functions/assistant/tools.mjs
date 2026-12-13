@@ -48,6 +48,7 @@
  * than papered over here.
  */
 import HELP_TOPICS from "./help-corpus.mjs";
+import APP_KNOWLEDGE from "./app-knowledge.mjs";
 
 /** The shop's wall clock. Pakistan is UTC+05:00 all year — there is no DST to get wrong. */
 const TZ_MINUTES = 300;
@@ -1253,12 +1254,29 @@ export const TOOLS = [
       const term = String(args?.branch ?? "").trim().toLowerCase();
       const restricted = !seesAllBranches(ctx);
       const allowed = new Set(ctx.branchScope ?? []);
+      // The Team screen shows the branch being worked in, so the assistant does too. A question
+      // that names a branch is answered for that branch; one that does not is the current one,
+      // not the whole business. An empty scope is the owner/admin, who belongs everywhere.
+      const namedBranch = term
+        ? branches.find((b) => String(b.name ?? "").toLowerCase().includes(term))
+        : null;
+      const currentBranch = term ? null : branches.find((b) => b.branch_id === ctx.branchId) ?? null;
+      const targetBranch = namedBranch ?? currentBranch;
+      const targetBranchId = targetBranch?.branch_id ?? null;
+      const targetIsMain = targetBranch?.is_main === true;
       const people = (rows ?? []).filter((r) => {
         if (r.is_original_owner) return false;
         if (r.membership_role === "owner" || r.membership_role === "co_owner") return false;
         if (restricted) {
           const scope = Array.isArray(r.branch_scope) ? r.branch_scope : [];
           if (scope.length && !scope.some((id) => allowed.has(id))) return false;
+        }
+        if (targetBranchId) {
+          const scope = Array.isArray(r.branch_scope) ? r.branch_scope : [];
+          // An explicit scope belongs to those branches only. An empty scope belongs to the main
+          // branch — the same rule the Team screen, People and the officer picker use. It used to
+          // pass every branch, so the assistant put Branch B's staff in Branch A's answer.
+          if (scope.length ? !scope.includes(targetBranchId) : !targetIsMain) return false;
         }
         if (!term) return true;
         const names = (Array.isArray(r.branch_scope) ? r.branch_scope : [])
@@ -2464,7 +2482,11 @@ export async function runTool(name, ctx, args = {}) {
  * is exactly the thing that drifts away from the screens it describes.
  */
 export function helpTopics() {
-  return HELP_TOPICS;
+  // The generated corpus is the shop's day; the hand-written bundle is the rest of the product
+  // (returns, invoices, stock adjustments, branches, marketplace orders and visits, notifications,
+  // the assistant, settings). Both carry the same fields, so permission filtering and ranking do
+  // not need a second code path.
+  return [...HELP_TOPICS, ...APP_KNOWLEDGE];
 }
 
 const STOP = new Set([

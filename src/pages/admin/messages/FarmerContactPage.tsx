@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CalendarClock, Link2, MessageSquare, Phone, Wallet } from "lucide-react";
 import PersonProfileScreen from "@/components/people/PersonProfileScreen";
@@ -8,12 +8,14 @@ import {
   usePersonConnection,
 } from "@/components/people/PersonConnection";
 import { useFarmerMessagesStore } from "@/stores/farmerMessagesStore";
+import { useCustomersStore } from "@/stores/customersStore";
 import { useShellBase } from "@/lib/useShellBase";
 import { useT } from "@/lib/i18n";
 import { whatsappShareUrl } from "@/lib/appInvite";
 import Skeleton from "@/components/ui/Skeleton";
 import CustomerProfilePage from "@/pages/employee/customers/CustomerProfilePage";
 import PersonRequestsCard, { type RequestItem } from "@/components/people/PersonRequestsCard";
+import type { Customer } from "@/types";
 
 /**
  * The farmer behind a conversation, before he is a customer.
@@ -32,10 +34,18 @@ export default function FarmerContactPage() {
   const thread = useFarmerMessagesStore((s) => s.thread);
   const threads = useFarmerMessagesStore((s) => s.threads);
   const loadThread = useFarmerMessagesStore((s) => s.loadThread);
+  const customers = useCustomersStore((s) => s.customers);
+  const customersReady = useCustomersStore((s) => s.ready);
+  const loadCustomers = useCustomersStore((s) => s.load);
+  const loadOneCustomer = useCustomersStore((s) => s.loadOne);
 
   useEffect(() => {
     if (farmerId) void loadThread(farmerId, { markRead: false });
   }, [farmerId, loadThread]);
+
+  useEffect(() => {
+    if (!customersReady) void loadCustomers();
+  }, [customersReady, loadCustomers]);
 
   const farmer = thread && thread.farmer.id === farmerId ? thread.farmer : null;
   const conn = usePersonConnection({
@@ -76,11 +86,64 @@ export default function FarmerContactPage() {
     return () => window.removeEventListener("person-connection-changed", onChange);
   }, [conn]);
 
-  // Connected, this is the same person the customer book holds — so the screen becomes that
-  // record in place, with its money, Khata and tabs. No extra route, no second design: the short
-  // page only exists for the gap before the link. Disconnecting drops back to it.
-  if (conn.connected && conn.other?.id) {
-    return <CustomerProfilePage customerId={conn.other.id} />;
+  // Connected, this page BECOMES the customer record — with its three-dot actions, money card
+  // and tabs — whether the counterparty is in this branch or not (owner, 2026-12-06). The list
+  // is branch-scoped, so a connected record from another branch is read on its own and shown
+  // as a preview: it is never merged into this branch's customer list.
+  const linkedId = conn.connected ? conn.other?.id ?? null : null;
+  const [linkedPreview, setLinkedPreview] = useState<Customer | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  // The list was loaded before the connection happened, so a customer created by "Add as
+  // customer" would not be found until the next reload. Re-read it when the link appears.
+  useEffect(() => {
+    if (conn.connected) void loadCustomers();
+  }, [conn.connected, loadCustomers]);
+
+  useEffect(() => {
+    if (!linkedId) {
+      setLinkedPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+    if (customers.some((row) => row.id === linkedId)) {
+      setLinkedPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+    let alive = true;
+    setPreviewLoading(true);
+    void loadOneCustomer(linkedId)
+      .then((record) => {
+        if (alive) setLinkedPreview(record);
+      })
+      .finally(() => {
+        if (alive) setPreviewLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [linkedId, customers, loadOneCustomer]);
+
+  const linkedCustomer =
+    (linkedId ? customers.find((row) => row.id === linkedId) : null) ??
+    (linkedPreview && linkedPreview.id === linkedId ? linkedPreview : null);
+
+  if (linkedId && (!customersReady || previewLoading) && !linkedCustomer) {
+    return (
+      <div className="pt-4 px-4">
+        <Skeleton className="h-[104px] w-full" />
+      </div>
+    );
+  }
+
+  if (linkedCustomer) {
+    return (
+      <CustomerProfilePage
+        customerId={linkedCustomer.id}
+        previewCustomer={linkedPreview?.id === linkedCustomer.id ? linkedPreview : undefined}
+      />
+    );
   }
 
   if (!farmer) {
@@ -127,14 +190,34 @@ export default function FarmerContactPage() {
         },
         {
           icon: Link2,
-          label: conn.connected ? t("link.manageConnection") : t("connect.short"),
-          onClick: conn.connected ? conn.openManage : conn.openConnect,
+          // None of the three doors asks a question it can answer itself: connected manages,
+          // a phone match opens the one-tap confirmation, and no record adds the farmer directly.
+          label: conn.connected
+            ? t("link.manageConnection")
+            : conn.matched
+              ? t("connect.short")
+              : t("link.addAsCustomer"),
+          onClick: conn.connected
+            ? conn.openManage
+            : conn.matched
+              ? conn.openConnect
+              : () => void conn.addAsCustomer(),
           emphasis: true,
           testId: "farmer-contact-connect",
         },
       ]}
     >
       <div className="px-4 flex flex-col gap-3.5">
+        {conn.connected && conn.other?.id && !linkedCustomer && (
+          <div className="ds-card p-4 flex flex-col gap-1" data-testid="customer-other-branch">
+            <p className="text-13 font-semibold" style={{ color: "var(--text-primary)" }}>
+              {t("connect.otherBranchTitle")}
+            </p>
+            <p className="text-11 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {t("connect.otherBranchBody")}
+            </p>
+          </div>
+        )}
         <PersonConnectionCard conn={conn} />
       </div>
       {requestItems.length > 0 && (

@@ -102,7 +102,9 @@ export const HUB_SECTIONS: HubSection[] = [
     titleKey: "settings.menu.purchases",
     rows: [
       { id: "suppliers", labelKey: "hub.purchases.suppliers", to: "/companies" },
-      { id: "history", labelKey: "hub.purchases.history", to: "/purchases" },
+      // One purchases screen (2026-12-04): `/purchases` forwards to the History ledger, so
+      // the catalogue names the surviving address directly.
+      { id: "history", labelKey: "hub.purchases.history", to: "/history/purchases" },
       { id: "new", labelKey: "hub.purchases.new", to: "/purchases/new" },
       // The supplier payments book, not the general payments ledger: this section's rows are
       // about suppliers, and that ledger also holds customer receipts and expenses
@@ -208,4 +210,20 @@ export const HUB_SECTIONS: HubSection[] = [
 export function hubSection(sectionId: string | undefined): HubSection | null {
   if (!sectionId) return null;
   return HUB_SECTIONS.find((section) => section.id === sectionId) ?? null;
+}
+
+/**
+ * The section a hub address names.
+ *
+ * Most hubs answer `/settings/hub/:sectionId`, but a section with its own literal route gives the
+ * screen no parameter at all. Reading the last segment in that case is what keeps a real address
+ * from drawing "that section does not exist" — the exact empty screen Finance showed on a laptop.
+ * One helper, so a new literal hub cannot reintroduce it.
+ */
+export function hubSectionFromPath(
+  pathname: string,
+  paramId?: string,
+): HubSection | null {
+  const id = paramId ?? pathname.split("/").filter(Boolean).pop();
+  return hubSection(id);
 }

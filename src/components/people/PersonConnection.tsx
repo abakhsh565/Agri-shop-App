@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Check, Smartphone, UserPlus, UserRound } from "lucide-react";
+import { ArrowRight, Check, Smartphone, UserRound } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ListRow from "@/components/ui/ListRow";
 import Skeleton from "@/components/ui/Skeleton";
-import { useT } from "@/lib/i18n";
+import { tNow, useT } from "@/lib/i18n";
 import { useUIStore } from "@/stores/uiStore";
+import { useCustomersStore } from "@/stores/customersStore";
 import { useShellBase } from "@/lib/useShellBase";
-import { formatCurrency } from "@/lib/formatters";
 import {
   createCustomerFromFarmer,
   fetchCustomerFarmerLink,
   fetchDeliverySettings,
   fetchFarmerCustomerLink,
   linkCustomerFarmer,
-  listLinkableCustomers,
   listLinkableFarmers,
   saveDeliverySetting,
   unlinkCustomerFarmer,
@@ -50,17 +49,32 @@ export interface PersonConnectionController {
   farmer: FarmerSummary | null;
   customer: CustomerSummary | null;
   connected: boolean;
+  /** A customer with this farmer's number already exists — one tap connects the two. */
+  matched: boolean;
+  /** A farmer with no record at all: the one-tap add is running. */
+  addingCustomer: boolean;
+  /** Add this farmer to the customer book, or connect the customer who already has his number. */
+  addAsCustomer: () => Promise<void>;
   refresh: () => Promise<void>;
-  openConnect: () => void;
-  openManage: () => void;
   customerId?: string;
   farmerId?: string;
-  /** Sheet visibility, so the page can render both sheets once and drive them from its actions. */
-  connectOpen: boolean;
-  manageOpen: boolean;
-  setConnectOpen: (open: boolean) => void;
-  setManageOpen: (open: boolean) => void;
+  /**
+   * Which sheet is open, as one value.
+   *
+   * These used to be `connectOpen` and `manageOpen`, so opening one while the other was open
+   * left two sheets mounted and two backdrops in the DOM. A single union makes the choice
+   * explicit: at most one top-level sheet exists, and the picker replaces the connect sheet
+   * rather than stacking on it.
+   */
+  sheet: PersonSheet;
+  openConnect: () => void;
+  openManage: () => void;
+  openPicker: () => void;
+  closeSheet: () => void;
 }
+
+/** The one sheet the connection UI can show at a time. */
+export type PersonSheet = "none" | "connect" | "manage" | "picker";
 
 /**
  * The connection between a customer record and a farmer app profile, as one piece of screen.
@@ -86,8 +100,8 @@ export function usePersonConnection(input: {
   const [other, setOther] = useState<PersonConnectionController["other"]>(null);
   const [farmer, setFarmer] = useState<FarmerSummary | null>(null);
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [manageOpen, setManageOpen] = useState(false);
+  const [sheet, setSheet] = useState<PersonSheet>("none");
+  const [addingCustomer, setAddingCustomer] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -124,6 +138,40 @@ export function usePersonConnection(input: {
     void refresh();
   }, [refresh]);
 
+  /**
+   * The farmer's one-tap door into the customer book.
+   *
+   * WHY THERE IS NO SHEET. The old sheet asked the owner to choose between "create a customer"
+   * and "link an existing customer" when the app already knew which one applied: the database
+   * matches the farmer's normalised phone against the shop's customers, and
+   * `create_customer_from_farmer` either connects that record or writes the missing one. Asking
+   * the question twice is what produced the duplicate-key toast — the "create" path was picked
+   * for a number that already existed. One tap now does the right thing, and the connected screen
+   * is the customer record itself.
+   */
+  const addAsCustomer = useCallback(async () => {
+    if (!farmerId || addingCustomer) return;
+    setAddingCustomer(true);
+    try {
+      const result = await createCustomerFromFarmer(farmerId);
+      useUIStore.getState().addToast(
+        result.created ? tNow("link.customerAdded") : tNow("link.connectedToast"),
+        "success",
+      );
+      await refresh();
+      // A front-end store reads only active customers, and connecting may have revived an
+      // archived record. Re-read it now so the customer screen that opens next is not missing.
+      await useCustomersStore.getState().load().catch(() => undefined);
+      // The thread's banner and the profile both listen: connecting on one has to clear the other
+      // in the same breath, not after the next visit.
+      window.dispatchEvent(new CustomEvent("person-connection-changed", { detail: { farmerId } }));
+    } catch (e) {
+      useUIStore.getState().addToast(e instanceof Error ? e.message : tNow("link.failed"), "error");
+    } finally {
+      setAddingCustomer(false);
+    }
+  }, [farmerId, addingCustomer, refresh]);
+
   return {
     mode,
     customerId,
@@ -133,13 +181,15 @@ export function usePersonConnection(input: {
     farmer,
     customer,
     connected: state === "linked",
+    matched: state === "matched",
+    addingCustomer,
+    addAsCustomer,
     refresh,
-    openConnect: () => setConnectOpen(true),
-    openManage: () => setManageOpen(true),
-    connectOpen,
-    manageOpen,
-    setConnectOpen,
-    setManageOpen,
+    sheet,
+    openConnect: () => setSheet("connect"),
+    openManage: () => setSheet("manage"),
+    openPicker: () => setSheet("picker"),
+    closeSheet: () => setSheet("none"),
   };
 }
 
@@ -156,6 +206,14 @@ export function PersonConnectionCard({ conn }: { conn: Controller }) {
 
   if (conn.state === null) return <Skeleton className="h-[104px] w-full" />;
   if (conn.connected) return null;
+
+  /**
+   * A customer on this screen is already both things. There is nothing to connect until a real
+   * Farmer App conversation exists on the same number — that is the only state that produces
+   * `matched`. Showing "connect to a farmer" on every manually added customer asked the owner to
+   * solve a problem that did not exist, and the picker allowed connecting an unrelated number.
+   */
+  if (conn.mode === "customer" && conn.state !== "matched") return null;
 
   const farmerSide = conn.mode === "customer";
 
@@ -224,12 +282,17 @@ export function PersonConnectionCard({ conn }: { conn: Controller }) {
       </div>
       <button
         type="button"
-        onClick={conn.openConnect}
+        onClick={() => (farmerSide ? conn.openConnect() : void conn.addAsCustomer())}
+        disabled={!farmerSide && conn.addingCustomer}
         data-testid="connection-open-connect"
-        className="h-11 rounded-full text-14 font-semibold ds-pressable"
+        className="h-11 rounded-full text-14 font-semibold ds-pressable disabled:opacity-60"
         style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--divider)" }}
       >
-        {farmerSide ? t("connect.connectFarmer") : t("connect.addAsCustomerTitle")}
+        {farmerSide
+          ? t("connect.connectFarmer")
+          : conn.addingCustomer
+            ? t("common.saving")
+            : t("connect.addAsCustomerTitle")}
       </button>
     </div>
   );
@@ -327,7 +390,6 @@ export function PersonConnectionSheets({
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
   const [confirmUnlink, setConfirmUnlink] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -348,8 +410,8 @@ export function PersonConnectionSheets({
   }, []);
 
   useEffect(() => {
-    if (sheets.connectOpen || sheets.manageOpen) void loadPrefs();
-  }, [sheets.connectOpen, sheets.manageOpen, loadPrefs]);
+    if (sheets.sheet === "connect" || sheets.sheet === "manage") void loadPrefs();
+  }, [sheets.sheet, loadPrefs]);
 
   async function savePrefs(values: Record<string, boolean> = prefs) {
     try {
@@ -377,26 +439,19 @@ export function PersonConnectionSheets({
     try {
       await linkCustomerFarmer(linkCustomerId, linkFarmerId);
       await savePrefs();
-      sheets.setConnectOpen(false);
-      setPickerOpen(false);
+      // Connecting an archived match revives the customer; the active-only store must see it.
+      await useCustomersStore.getState().load().catch(() => undefined);
+      sheets.closeSheet();
       setPendingDifferent(null);
       addToast(t("link.connectedToast"), "success");
       await conn.refresh();
-    } catch (e) {
-      addToast(e instanceof Error ? e.message : t("link.failed"), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function addAsCustomer() {
-    if (busy || !farmerId) return;
-    setBusy(true);
-    try {
-      const result = await createCustomerFromFarmer(farmerId);
-      addToast(result.created ? t("link.customerAdded") : t("link.connectedToast"), "success");
-      sheets.setConnectOpen(false);
-      await conn.refresh();
+      // The conversation behind the sheet must learn that this farmer is now a customer: its
+      // header leads to the customer record, and the strip comes down, without a reload.
+      window.dispatchEvent(
+        new CustomEvent("person-connection-changed", {
+          detail: { farmerId: mode === "customer" ? other?.id ?? null : farmerId ?? null },
+        }),
+      );
     } catch (e) {
       addToast(e instanceof Error ? e.message : t("link.failed"), "error");
     } finally {
@@ -411,7 +466,7 @@ export function PersonConnectionSheets({
     try {
       await unlinkCustomerFarmer(target);
       setConfirmUnlink(false);
-      sheets.setManageOpen(false);
+      sheets.closeSheet();
       addToast(t("link.disconnectedToast"), "success");
       await conn.refresh();
       // Pages showing this person's other half have to let go too: the farmer's short page comes
@@ -429,7 +484,7 @@ export function PersonConnectionSheets({
   }
 
   async function openPicker() {
-    setPickerOpen(true);
+    sheets.openPicker();
     setSearch("");
     setCandidates([]);
     setLoadingCandidates(true);
@@ -446,21 +501,6 @@ export function PersonConnectionSheets({
             takenBy: row.linked_customer_id ? (row.linked_customer_name ?? "") : null,
           })),
         );
-      } else if (mode === "farmer" && farmerId) {
-        const rows = await listLinkableCustomers(farmerId, "");
-        setCandidates(
-          rows.map((row) => ({
-            id: row.customer_id,
-            name: row.name,
-            phone: row.phone,
-            extra:
-              row.outstanding_balance != null
-                ? t("link.outstanding", { amount: formatCurrency(Number(row.outstanding_balance)) })
-                : null,
-            samePhone: row.same_phone,
-            takenBy: row.linked_farmer_id ? (row.linked_farmer_name ?? "") : null,
-          })),
-        );
       }
     } catch (e) {
       addToast(e instanceof Error ? e.message : t("link.failed"), "error");
@@ -475,7 +515,8 @@ export function PersonConnectionSheets({
       void connect(candidate.id);
       return;
     }
-    setPickerOpen(false);
+    // The confirmation replaces the picker; the connect sheet is what sits behind it.
+    sheets.openConnect();
     setPendingDifferent(candidate);
   }
 
@@ -484,6 +525,11 @@ export function PersonConnectionSheets({
     if (!q) return true;
     return row.name.toLowerCase().includes(q) || row.phone.includes(q) || (row.extra ?? "").toLowerCase().includes(q);
   });
+
+  // No matched record means no sheet. A farmer with no customer has one action on the card: add
+  // him. A customer with no Farmer App conversation has no action at all. The old picker could
+  // link any number to any profile; connection is now only ever the same-phone match.
+  if (!conn.other) return null;
 
   const primaryClass =
     "h-12 rounded-full text-14 font-semibold w-full ds-pressable disabled:opacity-60";
@@ -498,45 +544,12 @@ export function PersonConnectionSheets({
     <>
       {/* ── Connect ─────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={sheets.connectOpen}
-        title={
-          mode === "customer"
-            ? other && !conn.connected
-              ? t("connect.title")
-              : t("connect.title")
-            : t("connect.addAsCustomerTitle")
-        }
-        onClose={() => sheets.setConnectOpen(false)}
+        open={sheets.sheet === "connect"}
+        title={t("connect.title")}
+        onClose={sheets.closeSheet}
       >
         <div className="px-4 pb-6 flex flex-col">
-          {mode === "farmer" && !conn.other ? (
-            <>
-              <p className="text-13" style={{ color: "var(--text-secondary)" }}>
-                {t("connect.addAsCustomerBody")}
-              </p>
-              <div className="flex flex-col gap-2 mt-4">
-                <button
-                  type="button"
-                  className={primaryClass}
-                  style={primaryStyle}
-                  onClick={() => void addAsCustomer()}
-                  disabled={busy}
-                  data-testid="connect-create-customer"
-                >
-                  {t("connect.createCustomer")}
-                </button>
-                <button
-                  type="button"
-                  className={primaryClass}
-                  style={ghostStyle}
-                  onClick={() => void openPicker()}
-                  data-testid="connect-link-existing"
-                >
-                  {t("connect.linkExisting")}
-                </button>
-              </div>
-            </>
-          ) : mode === "customer" && !conn.other ? (
+          {mode === "customer" && !conn.other ? (
             <>
               <p className="text-13" style={{ color: "var(--text-secondary)" }}>
                 {t("connect.pickFarmerBody")}
@@ -604,13 +617,13 @@ export function PersonConnectionSheets({
             </>
           )}
 
-          {!(mode === "farmer" && !conn.other) && !(mode === "customer" && !conn.other) && (
+          {conn.other && (
             <div className="flex gap-3 mt-5">
               <button
                 type="button"
                 className={primaryClass}
                 style={ghostStyle}
-                onClick={() => sheets.setConnectOpen(false)}
+                onClick={sheets.closeSheet}
               >
                 {t("common.cancel")}
               </button>
@@ -636,9 +649,9 @@ export function PersonConnectionSheets({
 
       {/* ── Manage ──────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={sheets.manageOpen}
+        open={sheets.sheet === "manage"}
         title={t("connect.manageTitle")}
-        onClose={() => sheets.setManageOpen(false)}
+        onClose={sheets.closeSheet}
         centered
       >
         <div className="px-5 pb-6 flex flex-col items-center text-center">
@@ -675,7 +688,7 @@ export function PersonConnectionSheets({
               type="button"
               className={`${primaryClass} mt-2`}
               style={ghostStyle}
-              onClick={() => sheets.setManageOpen(false)}
+              onClick={sheets.closeSheet}
               data-testid="connect-manage-cancel"
             >
               {t("common.cancel")}
@@ -686,9 +699,9 @@ export function PersonConnectionSheets({
 
       {/* ── Pickers ─────────────────────────────────────────────────────────────────────── */}
       <Sheet
-        open={pickerOpen}
+        open={sheets.sheet === "picker"}
         title={mode === "customer" ? t("connect.chooseFarmer") : t("connect.chooseCustomer")}
-        onClose={() => setPickerOpen(false)}
+        onClose={sheets.openConnect}
       >
         <div className="px-4 pb-6 flex flex-col gap-3">
           <input
@@ -711,7 +724,7 @@ export function PersonConnectionSheets({
                 title={row.name}
                 meta={`${row.phone}${row.extra ? ` · ${row.extra}` : ""}`}
                 value={row.takenBy ? t("connect.taken", { name: row.takenBy }) : row.samePhone ? t("link.samePhone") : undefined}
-                icon={mode === "customer" ? UserRound : UserPlus}
+                icon={UserRound}
                 disabled={Boolean(row.takenBy)}
                 onClick={() => choose(row)}
                 testId={`connect-candidate-${row.id}`}

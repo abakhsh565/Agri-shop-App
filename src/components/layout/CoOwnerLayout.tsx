@@ -28,6 +28,12 @@ export interface CoOwnerAccess {
  */
 export default function CoOwnerLayout() {
   const { pathname, search, hash } = useLocation();
-  const target = pathname.replace(/^\/co-owner/, "/admin");
+  // The legacy team pages map to the employee pages they became. Activity keeps its own
+  // settings address so `/co-owner/team/activity` does not become an employee called
+  // "activity" in the admin shell.
+  const target = pathname
+    .replace(/^\/co-owner\/team\/activity(?=\/|$)/, "/admin/settings/hub/people/activity")
+    .replace(/^\/co-owner\/team(?=\/|$)/, "/admin/employees")
+    .replace(/^\/co-owner/, "/admin");
   return <Navigate to={`${target}${search}${hash}`} replace />;
 }

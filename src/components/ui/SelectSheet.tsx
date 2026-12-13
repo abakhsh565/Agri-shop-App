@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import SearchBar from "@/components/ui/SearchBar";
 import { useT } from "@/lib/i18n";
 import usePresence from "@/hooks/usePresence";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import Photo from "@/components/ui/Photo";
 
 /** Matches --dur-3, the sheet duration token. */
@@ -51,6 +52,8 @@ export default function SelectSheet({
   const t = useT();
   const [query, setQuery] = useState("");
   const { mounted, leaving, finishExit } = usePresence(open, SHEET_MS);
+  // Laptop: a centred dialog instead of a full-width strip at the bottom of the window.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     if (!open) return;
@@ -68,19 +71,22 @@ export default function SelectSheet({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col justify-end ds-backdrop ${
+      className={`fixed inset-0 z-50 flex flex-col ds-backdrop ${
+        isDesktop ? "items-center justify-center p-6" : "justify-end"
+      } ${
         leaving ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
       }`}
       onClick={leaving ? undefined : onClose}
     >
       <div
-        className={`ds-sheet w-full max-w-[480px] mx-auto max-h-[75vh] flex flex-col ${
+        className={`ds-sheet w-full max-w-[480px] mx-auto flex flex-col ${
+          isDesktop ? "max-h-[70vh] rounded-[24px]" : "max-h-[75vh]"
+        } ${
           leaving ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
         onAnimationEnd={finishExit}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="ds-grabber" />
         <div className="flex items-center px-5 pt-3 pb-3">
           <p className="text-15 font-bold" style={{ color: "var(--text-primary)" }}>{title}</p>
         </div>

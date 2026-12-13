@@ -63,18 +63,18 @@
 
 :root {
   /* ── Surface tone ramp ─────────────────────────────────────────────────────
-     Measured off the Claude reference board (1pt = 3px): page #f9faf7 →
-     card #f4f4f2 → separator #f0f0ee. Separation is by TONE — no borders, no
-     shadows on resting surfaces. Card and sunken are lifted one step from the
-     measured values so chips and fields stay legible in daylight. */
-  --tone-page: #f9faf7;
-  --tone-card: #f2f2ef;
-  --tone-sunken: #eaeae6;
-  /* The in-card separator. The measured value (#f0f0ee) is 2/255 from the card
-     (#f2f2ef), which is invisible on a light screen — the dark theme's hairline is
-     a real 13/255 step (#242422 on #171716), so light mode now matches that
-     relationship instead of being a formality. */
-  --hairline: #e5e5e0;
+     Cards are separated from the page by FILL, never by an outline. A white card
+     on a tinted page is the light-theme shape; on dark the card is a visibly
+     lighter charcoal, not "the page with a border". The steps are deliberately
+     wide: a grouped card, a chip and a field must be legible as separate surfaces
+     before any hairline is drawn. The page stays a light warm grey (the owner's
+     reference); chips and wells are a distinctly deeper grey so they cannot be
+     mistaken for the page, and the card is white. */
+  --tone-page: #f1f2ec;
+  --tone-card: #ffffff;
+  --tone-sunken: #e4e6de;
+  /* The in-card separator: a real step from the white card. */
+  --hairline: #dee0d6;
 
   --background: var(--tone-page);
   --foreground: #090a08;
@@ -85,15 +85,15 @@
   --secondary: var(--tone-card);
   --secondary-foreground: #090a08;
   --muted: var(--tone-sunken);
-  --muted-foreground: #949491;
+  --muted-foreground: #666661;
   --accent: #090a08;
   --accent-foreground: #ffffff;
   /* The reference separates surfaces by TONE, not by outline. `--border` and
      `--divider` are the legacy names the whole app already draws its card edges
      and separators with, so pointing them at the measured hairline converts every
      outlined box in the product into a tone surface in one move. */
-  --border: #e5e5e0;
-  --border-light: #e5e5e0;
+  --border: #dee0d6;
+  --border-light: #dee0d6;
   /* Control outline — a SEPARATE job from the hairline above, and the reason this
      token exists. `--divider` #f0f0ee against a field's `--surface` #f2f2ef is a
      delta of 2/255: a text field was drawn with no discernible edge, so on the
@@ -102,7 +102,7 @@
      page must not be, so they can never share one value. Measured against the field
      tone: #d7d5cc is ~27/255 away from #f2f2ef — visible in daylight on a cheap
      phone, still lighter than the placeholder so it does not read as a filled box. */
-  --border-control: #d7d5cc;
+  --border-control: #b0b2a6;
   --ring: rgba(0, 0, 0, 0.15);
   /* Solid high-emphasis controls — the primary button, a selected payment chip, a filled
      PIN dot. Light fills them black; dark fills them brand. One token pair replaces the
@@ -142,8 +142,8 @@
   /* ── Text: measured warm neutrals. The board's greys are #7a7a78 / #a3a3a1;
      lifted so body and secondary text clear 4.5:1 on the warm page tone. */
   --text-primary: #090a08;
-  --text-secondary: #6e6e6b;
-  --text-tertiary: #949491;
+  --text-secondary: #5f5f5b;
+  --text-tertiary: #666661;
 
   /* ── Radii (measured) ───────────────────────────────────────────────────── */
   --radius-sheet: 40px;         /* sheet top corners (measured ~40pt) */
@@ -243,8 +243,13 @@
   --date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23949491' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E");
 
   --success: #84cc16;
-  --warning: #f59e0b;
-  --error: #DC2626;
+  /* Text and solid fills are separate jobs. Amber #f59e0b is a good fill and a poor small
+     label; red #dc2626 is a good fill and a poor small label on the dark theme. Each theme
+     therefore gets an ink value that passes WCAG and a solid value for filled controls. */
+  --warning: #c2410c;
+  --warning-solid: #f97316;
+  --error: #b91c1c;
+  --error-solid: #b91c1c;
   --brand: #84cc16;
   --brand-fg: #0a0a0a;
   --brand-dark: #3f6212;
@@ -256,6 +261,16 @@
      nav pill and the scan button must read as the SAME green on white and on black (owner,
      2026-11-16). Only the text on top changes, because lime text on white is unreadable. */
   --brand-tint: rgba(132, 204, 22, 0.16);
+  /* The blue initial mark. Its text must pass on its own tint in BOTH themes; the old
+     #7db2ff was legible only on dark and vanished on the light avatar. */
+  --info-bg: rgba(37, 99, 235, 0.12);
+  --info-fg: #1d4ed8;
+  /* The deliberate dark plate used for scan/select actions with a brand label. It stays dark
+     in both themes, but follows the dark ramp instead of a fixed #2c2c2a slab. */
+  --dark-plate: #2c2c2a;
+  /* The assistant's 32px avatar circle. The SAME value in both themes, deliberately: the mark
+     is one identity, so it may not drift a tone when the theme changes (owner, 2026-12-08). */
+  --assistant-avatar-plate: #232321;
   --chat-mine: #dcf8c6;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
@@ -284,28 +299,52 @@
    * scrim that moved the backdrop 4/255). Tokens are per theme, because the ramp INVERTS:
    * on light a step forward gets darker, on dark it must get lighter.
    */
-  --tone-sheet: var(--tone-page);
+  /* A sheet must be a step away from the cards that sit ON it. It used to be `#ffffff`, the
+     exact value of `--tone-card`, so every grouped card inside a sheet was invisible in the
+     light theme — the groups read as one flat wall of rows (owner, 2026-12-08). One step below
+     the white card and above the page: the dark theme's relationship, inverted. */
+  --tone-sheet: #f4f5ef;
   --scrim: rgba(0, 0, 0, 0.32);
   /* A chip drawn ON a sheet, for close/action icons. Translucent rather than a fixed tone so
      it reads the same on white, on near-black and over a photo behind a transparent panel. */
   --sheet-chip: rgba(127, 127, 127, 0.16);
-  --divider: #e5e5e0;
-  --error-bg: rgba(239,68,68,0.08);
-  --error-border: rgba(239,68,68,0.2);
-  --warning-bg: rgba(245,158,11,0.08);
-  --warning-border: rgba(245,158,11,0.2);
+  --divider: #dee0d6;
+  /* The guide's group edge and its row lines, one step stronger than the resting hairline so a
+     guide card reads as a card in daylight, and identical inside and out (owner, 2026-12-06):
+     "main card have more prominent border colour ... same border colour inside". */
+  --guide-line: #dcddd4;
+  /* The Quick alerts row sits on the white triage card; a lighter grey keeps it distinct from
+     the card without the heavier sunken tone reading as a pressed state (owner, 2026-12-06:
+     lighter again by 30–40% on the white theme only). */
+  --alert-card: #f8f9f3;
+  /* Solid status surfaces, not alpha washes: a red or orange plate must stay the same colour on
+     a page, a card and a sheet, so it is painted as a colour rather than as ink at 10%. */
+  --error-soft: #fdeaea;
+  --warning-soft: #fdf1e4;
+  --error-bg: #fdecec;
+  --error-border: #f5caca;
+  --warning-bg: #fdf2e4;
+  --warning-border: #f3d3ad;
+  /* The modal layer's light edge. On the light theme a white sheet on a pale page had no drawn
+     boundary; the 1px edge and the 4px top band give it one without changing the dark layer. */
+  --sheet-edge: #cfd2c3;
+  --sheet-top: #c3c7b2;
+  --sheet-line: #d9dbd0;
 }
 
 .dark {
   /* Same tonal relationships, inverted. On light, a step forward gets DARKER
      (page → card → separator); on dark it must get LIGHTER, otherwise the
      ramp collapses. Warm hue family kept so it is one palette, not two. */
-  --tone-page: #0d0d0c;
-  --tone-card: #171716;
-  --tone-sunken: #1e1e1c;
+  --tone-page: #070706;
+  /* The black theme is a quiet black, not a grey theme: the page stays near-black, a card
+     is only a step of charcoal above it, and a group/content plate is a smaller step again.
+     Each step is deliberately small so grouped rows do not read as grey slabs. */
+  --tone-card: #131312;
+  --tone-sunken: #1b1b1a;
   --hairline: #242422;
   /* One step above the card, so a sheet is unmistakably the raised layer on a dark screen. */
-  --tone-sheet: #232322;
+  --tone-sheet: #1f1f1d;
   --scrim: rgba(0, 0, 0, 0.62);
   --sheet-chip: rgba(127, 127, 127, 0.2);
 
@@ -318,20 +357,22 @@
   --secondary: var(--tone-card);
   --secondary-foreground: #f6f6f4;
   --muted: var(--tone-sunken);
-  --muted-foreground: #7c7c78;
+  --muted-foreground: #a8a8a2;
   --accent: #84cc16;
   --accent-foreground: #0d0d0c;
   --border: #242422;
   --border-light: #242422;
   --ring: rgba(132, 204, 22, 0.4);
   --text-primary: #f6f6f4;
-  --text-secondary: #a8a8a4;
-  --text-tertiary: #7c7c78;
+  --text-secondary: #b8b8b3;
+  --text-tertiary: #a8a8a2;
   color-scheme: dark;
   --date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23a8a8a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E");
   --success: #84cc16;
-  --warning: #f59e0b;
-  --error: #DC2626;
+  --warning: #fbbf24;
+  --warning-solid: #f59e0b;
+  --error: #f87171;
+  --error-solid: #ef4444;
   --brand: #84cc16;
   /* `brand-dark` is the colour of brand TEXT on a page surface and `brand-light` is the chip
      BEHIND that text, so on dark they have to swap jobs with the ramp: keeping the light
@@ -339,21 +380,36 @@
      is effectively invisible. `brand-light` becomes the same tint at low opacity so the light
      text on it still reads, instead of a pale solid that keeps a light-theme value on a dark
      screen. */
-  --brand-dark: #a3e635;
+  --brand-dark: #bef264;
   --brand-light: rgba(132, 204, 22, 0.18);
   --brand-tint: rgba(132, 204, 22, 0.16);
+  --info-bg: rgba(96, 165, 250, 0.2);
+  --info-fg: #bfdbfe;
+  --dark-plate: #191918;
+  /* Same value as the light theme: the avatar circle does not change with the theme. */
+  --assistant-avatar-plate: #232321;
   --chat-mine: #2b5220;
   --surface: var(--tone-card);
   --surface-2: var(--tone-sunken);
   --surface-3: var(--tone-sunken);
   --divider: #242422;
+  /* The guide's edge uses the same hairline the More tab's action cards draw, so a guide
+     group reads as one of the app's lists in the dark theme instead of a brighter outline
+     (owner, 2026-12-06). The light theme keeps its own step, which was already right. */
+  --guide-line: var(--hairline);
+  --alert-card: #212120;
+  --error-soft: #331919;
+  --warning-soft: #33280f;
+  --sheet-edge: #3f3f39;
+  --sheet-top: #4a4a40;
+  --sheet-line: #242422;
   /* The same wash, inverted: white ink at the same weight lands one step off #0d0d0c, #171716 and
      #232322 alike, so a field on the page and a field on a sheet are the same relationship. */
   --field-wash: rgba(255, 255, 255, 0.04);
   /* Same job as in light, tuned for the dark ramp: a washed field lands near #171716, and
      #3a3a34 is ~35/255 off it, so the field still has an edge without becoming a bright
      outline. It reads the same on a sheet, because the edge does not follow the container. */
-  --border-control: #3a3a34;
+  --border-control: #3a3a35;
   /*
    * Primary actions are the page's inverse, never the brand.
    *
@@ -369,13 +425,13 @@
   --seg-pill-shadow: none;
   --seg-badge-bg: rgba(255, 255, 255, 0.22);
   --seg-badge-fg: #ffffff;
-  --cta: #1f1f1e;
+  --cta: #222220;
   --cta-fg: var(--brand);
   --caption: var(--text-tertiary);
-  --error-bg: rgba(239,68,68,0.15);
-  --error-border: rgba(239,68,68,0.3);
-  --warning-bg: rgba(245,158,11,0.12);
-  --warning-border: rgba(245,158,11,0.25);
+  --error-bg: #2a1515;
+  --error-border: #5c2727;
+  --warning-bg: #2a2111;
+  --warning-border: #5a431c;
 }
 
 * {
@@ -512,6 +568,16 @@ textarea,
     outline: none;
     border-color: var(--brand);
     box-shadow: 0 0 0 3px var(--brand-light);
+  }
+  /*
+   * A stepper's number is not a field — the plate around it is the control. The rule above would
+   * draw a green box around the digits INSIDE that plate, which reads as a broken input nested in
+   * a working one (measured on Adjust Stock, 2026-12-03). The plate already shows the caret, the
+   * selected digits and the two keys; focus needs no second frame.
+   */
+  .ds-stepper input:focus {
+    border-color: transparent;
+    box-shadow: none;
   }
   :where(
     input[type="text"],
@@ -689,8 +755,8 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--ink);
+  color: var(--ink-fg);
   transition: opacity 0.15s, transform 0.1s;
 }
 .ds-btn-primary:active {
@@ -726,7 +792,7 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
+  background: var(--dark-plate);
   color: var(--brand);
   transition: opacity 0.15s, transform 0.1s;
 }
@@ -744,7 +810,7 @@ input[type="time"]:focus {
   border-radius: 14px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: var(--error);
+  background: var(--error-solid);
   color: #fff;
   transition: opacity 0.15s, transform 0.1s;
 }
@@ -762,8 +828,8 @@ input[type="time"]:focus {
   border-radius: 100px;
   font-size: var(--fs-14);
   font-weight: 500;
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--ink);
+  color: var(--ink-fg);
   transition: opacity 0.15s, transform 0.1s;
 }
 .ds-btn-pill:active {
@@ -825,9 +891,9 @@ input[type="time"]:focus {
   background: var(--surface-3);
 }
 .ds-chip-active {
-  background: #1a1a1a;
-  color: #fff;
-  border-color: #1a1a1a;
+  background: var(--ink);
+  color: var(--ink-fg);
+  border-color: var(--ink);
 }
 
 /* ── Empty state ── */
@@ -1504,8 +1570,12 @@ svg.ds-row-chevron {
   overscroll-behavior: none;
 }
 
-body:has(.fixed.inset-0) [data-app-scroll],
-body:has(.fixed.inset-0) .app-frame {
+/* Scoped to the phone frame. The desktop shell is itself a `fixed inset-0` element, so the
+   old rule matched the shell at all times and pinned the content area to `overflow: hidden`:
+   scrolling by wheel or trackpad died while script could still move it. A sheet only blocks
+   the page behind it where there is a phone frame to block. */
+body:has(.fixed.inset-0):not(:has(.web-shell)) [data-app-scroll],
+body:has(.fixed.inset-0):not(:has(.web-shell)) .app-frame {
   overflow: hidden;
   /* Deliberately no `touch-action: none`: the sheet lives inside this element, so it would
      disable finger-scrolling inside the sheet as well. The hook cancels touchmove outside the
@@ -1564,6 +1634,27 @@ svg.lucide {
     background: transparent;
     border-radius: 0;
   }
+  /* An outlined group: the page itself shows through, and one border owns the edge. */
+  .ds-listcard-outline {
+    background: transparent;
+    border: 1px solid var(--border-control);
+  }
+  /* The guide's groups use one edge colour inside and out, in both themes: the card border and
+     every row hairline are the same `--guide-line`, so a group cannot look half-drawn. */
+  [data-testid="guide-page"] .ds-listcard-outline,
+  [data-testid="guide-area"] .ds-listcard-outline,
+  [data-testid="guide-detail"] .ds-listcard-outline {
+    border-color: var(--guide-line);
+  }
+  /* The guide only changes the separator COLOUR, through the one rule that draws it — the
+     geometry still has a single owner. Setting the variable here keeps the guard's
+     "exactly one separator rule" true. */
+  [data-testid="guide-page"],
+  [data-testid="guide-area"],
+  [data-testid="guide-detail"] {
+    --list-line: var(--guide-line);
+  }
+
   .ds-listcard > * + * {
     position: relative;
   }
@@ -1579,7 +1670,7 @@ svg.lucide {
     inset-inline-start: 0;
     inset-inline-end: 0;
     height: 1px;
-    background: var(--hairline);
+    background: var(--list-line, var(--hairline));
   }
   /* A flat menu: the section label, the glyph and the context line already separate each
      action, so the rule is deliberately absent. The opt-out is still ListCard's decision,
@@ -1661,6 +1752,14 @@ svg.lucide {
   }
   button.ds-row:active {
     opacity: 0.7;
+  }
+  /* A row inside a desktop dropdown: flat, rounded, and it lights up under the pointer. A sheet
+     row has a finger over it and needs no hover; a menu row has a mouse and needs one. */
+  button.ds-row-menu:hover {
+    background: var(--tone-sunken);
+  }
+  .ds-row-menu {
+    border-radius: var(--radius-tile);
   }
   button.ds-row:disabled {
     opacity: 0.4;
@@ -1749,6 +1848,17 @@ svg.lucide {
     background: var(--tone-sheet);
     /* The sheet floats inside the screen now (a margin on every side), so all four corners are
        rounded; the call site supplies the radius. */
+    /* One modal edge in both themes, with the reference's heavier top band: on the light theme
+       the sheet used to be white on a pale page with only the scrim between them. The band is a
+       border, not a child, so it follows the rounded top corners and cannot overlap content. */
+    /* The outline is on the sides and the bottom only. The top edge carries no line at all:
+       the sheet's own grabber is the only thing drawn there (owner, 2026-12-06). */
+    border: 0;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.16);
+    /* Rows inside a sheet separate on the sheet's own line, not the page's almost-white
+       hairline. Dark keeps the value it already had. */
+    --hairline: var(--sheet-line);
+    --divider: var(--sheet-line);
   }
   /* Any full-bleed panel used as a form surface (the money record screen draws one with a
      gradient instead of a modal sheet). It does not re-point the field tokens: the wash already
@@ -1756,12 +1866,18 @@ svg.lucide {
   .ds-panel {
     color: var(--text-primary);
   }
+  /* The sheet's one handle, now at the top and 68px wide — the old 36 plus the requested 32.
+     It replaces both the small outlined grabber and the extra bottom bar: one mark, in the
+     secondary ink, so it reads in both themes without relying on opacity. */
   .ds-grabber {
-    width: 36px;
+    width: 68px;
     height: 5px;
-    margin: var(--space-2) auto 0;
+    /* 20px of air above and below the handle, so it reads as its own control instead of
+       touching the sheet's title (owner, 2026-12-06). */
+    margin: 20px auto;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--text-tertiary);
+    flex-shrink: 0;
   }
   .ds-backdrop {
     background: var(--scrim);
@@ -1819,6 +1935,49 @@ svg.lucide {
     color: var(--text-secondary);
   }
 
+  /* -- More hub: the owner's reference --
+     The hub's group cards are a step lighter than a resting list and carry a hairline edge, and
+     their rows are a step taller with a 16px name, so the page reads as a menu of destinations
+     rather than a settings checklist. Scoped to `.more-menu` so every other list keeps the
+     system row scale. */
+  .more-menu .ds-listcard {
+    background: var(--background);
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .more-menu .ds-row {
+    min-height: 56px;
+  }
+  .more-menu .ds-row-label {
+    font-size: var(--text-16);
+    font-weight: 500;
+  }
+    /* The More menu's row descriptions are subheadings, not body copy: 14px regular (owner,
+     2026-12-06). This is the one rule that owns them; no screen-level override. */
+  .more-menu .ds-row-desc { font-size: var(--text-row); font-weight: 400; }
+
+  /* Co-owners: grouped rows sit directly on the page, separated by a hairline border —
+     not a second card surface inside the page. Reference: People with access / Pending invites. */
+  .co-owner-group .ds-listcard {
+    background: var(--background);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .co-owner-group .ds-row {
+    min-height: 68px;
+  }
+  .co-owner-group .ds-row-desc {
+    font-size: var(--text-12);
+    font-weight: 400;
+  }
+  .co-owner-access .ds-listcard {
+    background: var(--background);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--divider);
+  }
+  .co-owner-access .ds-row {
+    min-height: 52px;
+  }
+
   /* -- Pill (compact action, inverts with the theme) -- */
   .ds-pill {
     display: inline-flex;
@@ -1865,11 +2024,13 @@ svg.lucide {
   background: transparent;
 }
 .ds-assistant-orb--compact {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
+/* The splash's own 3.6s breath, kept identical here: the mark must not change rhythm with the
+   screen it is on. */
 .ds-assistant-orb .ds-brand-logo {
-  animation-duration: 2.8s;
+  animation-duration: 3.6s;
 }
 /* The bot's mark where the chat used to draw its own shapes: the hero at the top of an empty
    conversation, the avatar beside a reply, and the working state while an answer is fetched. */
@@ -1877,11 +2038,12 @@ svg.lucide {
   display: block;
 }
 .ds-assistant-orb-mark--lg {
-  animation: ds-fab-mark-breathe 3.8s ease-in-out infinite;
+  animation: ds-logo-breathe 3.6s ease-in-out infinite;
 }
-.ds-assistant-busy-mark {
-  display: block;
-  animation: ds-fab-mark-breathe 1.4s ease-in-out infinite;
+/* The same slow breath the splash mark runs, for the reply avatar: identical motion before and
+   after sign-in instead of a still copy. */
+.ds-assistant-orb-mark--loop {
+  animation: ds-logo-breathe 3.6s ease-in-out infinite;
 }
 
 /* The voice being prepared, as sound rather than text: three bars of different heights rising and
@@ -2212,6 +2374,130 @@ prefers-reduced-motion. */
 .chat-bubble-in {
   animation: chatBubbleIn 160ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
+
+/* ── Message direction ─────────────────────────────────────────────────────────
+   A sent bubble travels in from its own (end) edge and a received one from the
+   other, so the transcript reads as two people talking rather than a list that
+   repainted. Transform, opacity and a 1px blur only, all on the compositor. */
+.chat-bubble-in--mine {
+  animation: chatBubbleMine var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.chat-bubble-in--theirs {
+  animation: chatBubbleTheirs var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes chatBubbleMine {
+  from { opacity: 0; transform: translate(12px, 6px) scale(0.985); filter: blur(1px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes chatBubbleTheirs {
+  from { opacity: 0; transform: translate(-12px, 6px) scale(0.985); filter: blur(1px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* ── Assistant states ──────────────────────────────────────────────────────────
+   Four distinct beats, each with its own motion so the person can tell what the
+   assistant is doing without reading: thinking (status line that shimmers and
+   swaps), tool work (matrix dots pulsing), streaming (words resolving through a
+   soft blur) and completion (a check that draws itself in). */
+.ds-think {
+  position: relative;
+  display: inline-block;
+  text-align: start;
+  min-width: 0;
+}
+.ds-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.ds-think-text {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  display: block;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--motion-fast, 160ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: transform, filter, opacity;
+}
+.ds-think-text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg,
+    transparent 0%, transparent 40%,
+    var(--text-primary) 50%,
+    transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: ds-think-shimmer 2000ms linear infinite;
+}
+.ds-think-text.is-exit {
+  transform: translateY(-8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+.ds-think-text.is-enter-start {
+  transition: none;
+  transform: translateY(8px);
+  filter: blur(2px);
+  opacity: 0;
+}
+@keyframes ds-think-shimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+.ds-stream-w {
+  opacity: 0;
+  filter: blur(1px);
+  transition:
+    opacity 350ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 350ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ds-stream-w.is-in { opacity: 1; filter: blur(0); }
+
+.ds-check-pop {
+  animation: ds-check-pop var(--motion-slow, 420ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+@keyframes ds-check-pop {
+  0%   { opacity: 0; transform: scale(0.62) rotate(-18deg); filter: blur(2px); }
+  60%  { opacity: 1; transform: scale(1.08) rotate(2deg); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.ds-done-in {
+  animation: ds-done-in var(--motion-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+@keyframes ds-done-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.ds-shake {
+  animation: ds-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes ds-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+.ds-widget-in {
+  animation: ds-widget-in 360ms var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes ds-widget-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(2px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
 @keyframes chatRecDot {
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
   50%      { opacity: 1;    transform: scale(1.12); }
@@ -2221,8 +2507,19 @@ prefers-reduced-motion. */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-bubble-in { animation: none; }
+  .chat-bubble-in,
+  .chat-bubble-in--mine,
+  .chat-bubble-in--theirs { animation: none; }
   .chat-rec-dot { animation: none; opacity: 1; transform: none; }
+  .ds-think-text,
+  .ds-think-text.is-exit,
+  .ds-think-text.is-enter-start { transition: none; transform: none; filter: none; opacity: 1; }
+  .ds-think-text::before { display: none; }
+  .ds-stream-w { transition: none; opacity: 1; filter: none; }
+  .ds-check-pop,
+  .ds-done-in,
+  .ds-shake,
+  .ds-widget-in { animation: none; }
 }
 
 /* ══ Voice note (Bencho, MIT) ═══════════════════════════════
@@ -2487,7 +2784,7 @@ prefers-reduced-motion. */
   height: 9px;
   flex: none;
   border-radius: 50%;
-  background: var(--error);
+  background: var(--error-solid);
   animation: vn-blink 1s ease-in-out infinite;
 }
 .vr-dot[data-paused] { animation: none; opacity: 0.45; }
@@ -2557,7 +2854,7 @@ prefers-reduced-motion. */
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--error);
+  background: var(--error-solid);
   color: var(--brand-fg);
   pointer-events: none;
   opacity: 0;
@@ -2635,4 +2932,121 @@ prefers-reduced-motion. */
   .vr-dot, .vr[data-phase="hold"] .vr-mic { animation: none; }
   .vr[data-discarding] .vr-bar { transform: none; transition: opacity 120ms linear; }
   .vr[data-discarding] .vr-pill { transition: opacity 120ms linear; }
+}
+
+/* ── the laptop's conversation is denser ────────────────
+   The thread drawn inside the web Messages screen is the phone's own component, so the
+   gesture and the states stay one implementation. Only the sizes change: a pointer needs a
+   44px button, not the 56px a thumb is given on a phone. `msg-compact` is set on that
+   screen's composer alone, so the phone's composer is byte-for-byte unchanged. */
+.msg-compact .vr-mic { width: 44px; height: 44px; }
+.msg-compact .vr-mic svg { width: 22px; height: 22px; }
+.msg-compact .vr-controls { padding-inline-end: 54px; }
+/* Idle: the voice action is a plain glyph inside the field, not a second green circle. */
+.msg-compact .vr[data-phase="idle"] .vr-mic {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.msg-compact .vr[data-phase="idle"] .vr-mic:hover { color: var(--text-primary); }
+.msg-compact .vr[data-phase="idle"] .vr-mic svg { width: 20px; height: 20px; }
+/* The field inside the pill: the pill is the frame, so the field draws no second one. */
+.msg-compact textarea.msg-input:focus,
+.msg-compact textarea.msg-input:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Idle and typing: one row, nothing moves under the pointer when the state changes. */
+.msg-compact .vr { gap: 0; }
+.msg-compact .vr-pill { height: 40px; padding: 0 10px; gap: 8px; border: 0; background: transparent; transition: background-color 140ms ease; }
+.msg-compact .vr-slide { display: none; }
+.msg-compact .vr-time { min-width: 32px; font-size: var(--fs-13); }
+.msg-compact .vr-wave { height: 24px; }
+
+/* Recording: one bar, one line. The hint below the bar was a second row of empty space. */
+.msg-compact .vr-hint { display: none; }
+.msg-compact .vr-controls { gap: 8px; padding-inline-end: 48px; }
+.msg-compact .vr-delete,
+.msg-compact .vr-mid { width: 40px; height: 40px; }
+.msg-compact .vr-mid { flex: none; }
+.msg-compact .vr-mid span { display: none; }
+.msg-compact .vr[data-phase="hold"] .vr-pill,
+.msg-compact .vr[data-phase="locked"] .vr-pill,
+.msg-compact .vr[data-phase="preview"] .vr-pill {
+  background: var(--tone-sunken);
+}
+
+/* The send arrives with a short pop, and only when there is something to send. */
+.msg-send { animation: msg-send-in 160ms cubic-bezier(0.24, 1.34, 0.38, 1); }
+.msg-send:hover { filter: brightness(1.05); }
+@keyframes msg-send-in {
+  from { opacity: 0; scale: 0.7; }
+  to   { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-send { animation: none; }
+}
+
+/* ══ The laptop's dropdown menu ══════════════════════════════
+   ONE PANEL, NOT A STACK OF CARDS. A web menu reads as a single soft panel: a 12px inset, a
+   short list of 40px rows, 6px between them, and each row rounded inside the panel's own
+   corner so it looks nested rather than merely sitting there. The pointer is the reader's
+   finger here, so a row lights under it instead of being pressed. Two actions never touch:
+   each one is its own clearly outlined hover target.
+
+   The motion follows the same idea as the reference create menu: the panel arrives with a
+   short settle (160ms), then its rows follow in a 18ms stagger. Nothing overshoots, and every
+   piece of it is off under reduced motion. */
+@keyframes ds-menu-in {
+  from { opacity: 0; scale: 0.97; translate: 0 -2px; }
+  to   { opacity: 1; scale: 1;    translate: 0 0; }
+}
+.ds-anim-menu-in { animation: ds-menu-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+[data-popover="below"].ds-anim-menu-in { transform-origin: top center; }
+[data-popover="above"].ds-anim-menu-in { transform-origin: bottom center; }
+
+@keyframes ds-menu-row {
+  from { opacity: 0; translate: 0 6px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+
+[data-popover] .ds-listcard-plain > * + * { margin-top: 6px; }
+
+[data-popover] .ds-row-menu {
+  min-height: 40px;
+  padding-block: 0;
+  padding-inline: 12px;
+  gap: 10px;
+  border-radius: 10px;
+  animation: ds-menu-row 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(2) { animation-delay: 18ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(3) { animation-delay: 36ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(4) { animation-delay: 54ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(5) { animation-delay: 72ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(6) { animation-delay: 90ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(7) { animation-delay: 108ms; }
+[data-popover] .ds-listcard-plain > .ds-row-menu:nth-child(n+8) { animation-delay: 126ms; }
+
+[data-popover] button.ds-row-menu { transition: background-color 160ms ease, color 220ms ease; }
+[data-popover] button.ds-row-menu:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+[data-popover] button.ds-row-menu:active { opacity: 1; background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-anim-menu-in,
+  [data-popover] .ds-row-menu { animation: none; }
+  [data-popover] button.ds-row-menu { transition: none; }
+}
+
+/* ── a field inside a card, not on a page ────────────────────
+   The app's fields light a brand ring when focused, which is right for a form standing on the
+   page. A 28px control inside a totals ledger is read as a figure, not a form, and a lime box
+   there competes with the one green action on the screen. These fields keep the caret and the
+   typed number; only the ring is dropped. */
+input.ds-quiet-field:focus,
+input.ds-quiet-field:focus-visible {
+  border-color: var(--border-control);
+  box-shadow: none;
 }

@@ -59,8 +59,10 @@ describe("module-aware back navigation", () => {
   });
 
   it("sends a cold-entry module root to the authorized workspace board", () => {
-    expect(resolveRouteMeta("/admin/purchases").moduleRootPath).toBe("/admin/purchases");
-    expect(pressBack("/admin/purchases").visits[0].to).toBe("/admin/dashboard");
+    // The owner has one purchases screen: the History ledger, inside the History module.
+    expect(resolveRouteMeta("/admin/history").moduleRootPath).toBe("/admin/history");
+    expect(pressBack("/admin/history").visits[0].to).toBe("/admin/dashboard");
+    expect(pressBack("/admin/history/purchases").visits[0].to).toBe("/admin/history");
     expect(pressBack("/employee/products").visits[0].to).toBe("/employee/dashboard");
     expect(pressBack("/co-owner/team").visits[0].to).toBe("/co-owner/dashboard");
   });
@@ -109,11 +111,10 @@ describe("module-aware back navigation", () => {
     recordNavigation("/admin/sales/s1", "/admin/sales", "push");
     recordNavigation("/admin/companies", "/admin/sales/s1", "push");
     recordNavigation("/admin/companies/c1", "/admin/companies", "push");
-    recordNavigation("/admin/purchases/p1", "/admin/companies/c1", "push");
+    recordNavigation("/admin/history/purchases", "/admin/companies/c1", "push");
 
     expect(navDepth()).toBe(1);
-    expect(pressBack("/admin/purchases/p1").visits[0].to).toBe("/admin/purchases");
-    expect(pressBack("/admin/purchases").visits[0].to).toBe("/admin/dashboard");
+    expect(pressBack("/admin/history/purchases").visits[0].to).toBe("/admin/history");
   });
 
   it("keeps filters and list state on the previous step", () => {

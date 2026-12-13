@@ -66,23 +66,34 @@ function userFromRow(
   };
 }
 
-/** One branch's role for this person. `roleId` null means the membership default applies. */
+/** The branch a person with no explicit placement belongs to: the business's main branch. */
+export function mainBranchIdOf(branches: Array<{ id: string; isMain: boolean }>): string | null {
+  return branches.find((branch) => branch.isMain)?.id ?? branches[0]?.id ?? null;
+}
+
 /**
- * The people who work in one branch.
+ * The people who work in one branch — the same population the branch card counts.
  *
- * A membership carries the branches it was placed in (`branch_scope`). An empty scope is the
- * business's own owner/admin, who belongs everywhere; everyone else belongs only to the branches
- * they were given. Reading the whole shop's roster on a branch screen is why every branch showed
- * the main branch's staff.
+ * A membership carries the branches it was placed in (`branch_scope`). A person with an explicit
+ * placement belongs only to those branches. A person the roster places nowhere belongs to the
+ * main branch, exactly as `get_my_branches()` counts them (0244): the main branch carries the
+ * unplaced roster, and a sub-branch counts only the people actually assigned to it.
+ *
+ * This used to treat an empty scope as "belongs everywhere", which put Branch B's unplaced staff
+ * (and every branch's) on Branch A's Team screen while the card above it counted differently.
  */
 export function staffInBranch<T extends { branchScope?: string[] | null }>(
   people: T[],
   branchId: string | null,
+  mainBranchId: string | null = null,
 ): T[] {
   if (!branchId) return people;
-  return people.filter(
-    (person) => !person.branchScope || person.branchScope.length === 0 || person.branchScope.includes(branchId),
-  );
+  const isMainBranch = mainBranchId != null && branchId === mainBranchId;
+  return people.filter((person) => {
+    const scope = person.branchScope;
+    if (scope && scope.length > 0) return scope.includes(branchId);
+    return isMainBranch;
+  });
 }
 
 export interface EmployeeBranchRole {
@@ -134,7 +145,7 @@ interface EmployeesState {
    * the ones they were given. Reading the whole shop's roster on a branch screen is what showed
    * the main branch's staff under every other branch.
    */
-  employeesInBranch: (branchId: string | null) => User[];
+  employeesInBranch: (branchId: string | null, mainBranchId?: string | null) => User[];
   subscribe: () => () => void;
   createEmployee: (input: {
     name: string;
@@ -150,6 +161,17 @@ interface EmployeesState {
     branchRoles?: Record<string, string>;
     createdBy?: string | null;
   }) => Promise<User>;
+  /**
+   * The editable part of an employee's identity.
+   *
+   * Phone is deliberately absent: it is the sign-in identity, and changing it here would desync
+   * the auth account from the roster. A different number is a new invitation, not a profile edit.
+   */
+  updateEmployeeDetails: (id: string, input: {
+    name: string;
+    jobTitle?: string | null;
+    employeeNumber?: string | null;
+  }) => Promise<void>;
   setActive: (id: string, active: boolean, byUserId?: string | null) => Promise<void>;
   /**
    * Remove an employee from this business for good.
@@ -197,7 +219,8 @@ export const useEmployeesStore = create<EmployeesState>((set, get) => ({
   // The active shop changed: the previous shop's staff list must not be shown as this one's.
   reset: () => set({ employees: [], loading: false, ready: false, error: null }),
 
-  employeesInBranch: (branchId) => staffInBranch(get().employees, branchId),
+  employeesInBranch: (branchId, mainBranchId) =>
+    staffInBranch(get().employees, branchId, mainBranchId ?? null),
 
   load: async () => {
     const context = captureDataContext();
@@ -294,6 +317,19 @@ export const useEmployeesStore = create<EmployeesState>((set, get) => ({
     await get().load();
     const created = get().employees.find((e) => e.id === data.id);
     return created!;
+  },
+
+  updateEmployeeDetails: async (id, input) => {
+    const { error } = await supabase
+      .from("users")
+      .update({
+        name: input.name.trim(),
+        job_title: input.jobTitle?.trim() || null,
+        employee_number: input.employeeNumber?.trim() || null,
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    await get().load();
   },
 
   updateAccess: async (employeeId, input) => {

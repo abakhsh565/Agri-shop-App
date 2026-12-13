@@ -1,15 +1,15 @@
 /**
- * localStorage-based registry for Group Reminders and Credit Limit Requests.
+ * Reminder groups and credit limit requests — read and written in the database.
  *
- * WHY: The Supabase migrations (20260903_reminder_groups.sql, 20260903_credit_limit_requests.sql)
- * have not been deployed. The reminder_configs table lacks group_id/group_name columns,
- * and the credit_limit_requests table doesn't exist.
+ * WHY THEY MOVED. Both features once lived in localStorage because the tables they needed were
+ * believed missing. They are not: `reminder_configs` carries `group_id`/`group_name` (0060, checked
+ * by 0228) and `credit_limit_requests` exists with its review columns (0060). A second copy on the
+ * device meant a group or a request was visible to one browser only, was lost when that browser
+ * cleared its storage, and could be approved against a customer limit with no request row left
+ * behind. Every write below is a database write; a failed write throws instead of inventing a row.
  *
- * This module provides a working localStorage-based fallback so the features are functional NOW.
- * When the migrations are deployed, this code should be replaced with proper Supabase queries.
- *
- * IMPORTANT: Individual reminder_configs are still saved to Supabase per-customer.
- * Only the GROUP METADATA (which customers belong to which group) is stored here.
+ * The device cache is a mirror of the last confirmed read. It is never written before the database
+ * accepts the row, and it is never the answer when the database could not be asked.
  */
 
 import { supabase } from "@/lib/supabase";
@@ -69,33 +69,56 @@ export interface LocalCreditRequest {
   createdAt: string;
 }
 
-// ── Group Registry ──
+// ── Reminder groups — the database is the registry ──
+//
+// A group IS its rows. `reminder_configs.group_id` and `.group_name` name the customers a group
+// holds (0060, verified present by 0228), so the list reads back on any device, in any browser.
+// It used to have a second copy in localStorage because those columns were believed missing: a
+// group then lived on one browser only, and a cleared cache or another device showed a different
+// set of groups for the same shop. Nothing below writes a group outside the database.
+//
+// The name and settings are copied onto every row of a group, which is what the columns are for:
+// a row read on its own still knows which group it belongs to and how it behaves.
 
-const GROUP_KEY = "agri_group_registry";
+const GROUP_COLUMNS =
+  "group_id, group_name, customer_id, enabled, start_days, anchor, repeat_type, interval_n, " +
+  "interval_unit, escalation, ends, ends_date, ends_count, created_at";
 
-function readGroupRegistry(): LocalGroupEntry[] {
-  try {
-    const raw = localStorage.getItem(shopScopedKey(GROUP_KEY));
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+function groupConfigFromRow(row: {
+  enabled: boolean | null;
+  start_days: number | null;
+  anchor: string | null;
+  repeat_type: string | null;
+  interval_n: number | null;
+  interval_unit: string | null;
+  escalation: unknown;
+  ends: string | null;
+  ends_date: string | null;
+  ends_count: number | null;
+}) {
+  return {
+    enabled: row.enabled ?? false,
+    startDays: Number(row.start_days ?? 0),
+    anchor: row.anchor ?? "purchase",
+    repeatType: row.repeat_type ?? "once",
+    intervalN: Number(row.interval_n ?? 1),
+    intervalUnit: row.interval_unit ?? "day",
+    escalation: row.escalation ?? [],
+    ends: row.ends ?? "never",
+    endsDate: row.ends_date ?? null,
+    endsCount: Number(row.ends_count ?? 0),
+  };
 }
 
-function writeGroupRegistry(groups: LocalGroupEntry[]): void {
-  localStorage.setItem(shopScopedKey(GROUP_KEY), JSON.stringify(groups));
+/** The group's own id. `randomUUID` is in every browser this app runs in; the fallback is a name. */
+function newGroupId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `grp-${Date.now()}`;
 }
 
-/** Save a group: create individual reminder_configs in Supabase + store group metadata in localStorage */
-export async function saveLocalGroup(
-  config: ReminderConfig,
-  customerIds: string[],
-  groupName: string
-): Promise<void> {
-  const groupId = "grp-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-
-  // 1. Save individual reminder_configs to Supabase (without group columns)
-  const configPayload = {
+function configPayloadOf(config: ReminderConfig) {
+  return {
     enabled: config.enabled,
     start_days: config.startDays,
     anchor: config.anchor,
@@ -107,173 +130,134 @@ export async function saveLocalGroup(
     ends_date: config.endsDate || null,
     ends_count: config.endsCount,
   };
-
-  const rows = customerIds.map((customerId) => ({
-    ...configPayload,
-    customer_id: customerId,
-    updated_at: new Date().toISOString(),
-  }));
-
-  const { error } = await supabase.from("reminder_configs").insert(rows);
-  if (error) {
-    console.error("Failed to save reminder configs:", error);
-    throw error;
-  }
-
-  // 2. Store group metadata in localStorage
-  const groups = readGroupRegistry();
-  groups.push({
-    id: groupId,
-    name: groupName,
-    config: {
-      enabled: config.enabled,
-      startDays: config.startDays,
-      anchor: config.anchor,
-      repeatType: config.repeat,
-      intervalN: config.intervalN,
-      intervalUnit: config.intervalUnit,
-      escalation: config.escalation,
-      ends: config.ends,
-      endsDate: config.endsDate,
-      endsCount: config.endsCount,
-    },
-    customerIds,
-    createdAt: new Date().toISOString(),
-  });
-  writeGroupRegistry(groups);
 }
 
-/** Load all groups from localStorage, enriched with customer data from Supabase */
+/** Save a group: one insert, and each row carries the group's id and name. */
+export async function saveLocalGroup(
+  config: ReminderConfig,
+  customerIds: string[],
+  groupName: string,
+): Promise<void> {
+  if (customerIds.length === 0) return;
+  const groupId = newGroupId();
+  const { error } = await supabase.from("reminder_configs").insert(
+    customerIds.map((customerId) => ({
+      customer_id: customerId,
+      group_id: groupId,
+      group_name: groupName,
+      ...configPayloadOf(config),
+      updated_at: new Date().toISOString(),
+    })),
+  );
+  if (error) throw error;
+}
+
+/** Every group in this shop, rebuilt from its rows. */
 export async function loadLocalGroups(): Promise<
   Array<{
     id: string;
     name: string;
     createdAt: string;
     customerCount: number;
-    customers: Array<{ id: string; name: string; outstandingBalance: number; dueDate: string | null; imageUrl?: string }>;
-    config: any;
+    customers: Array<{
+      id: string;
+      name: string;
+      outstandingBalance: number;
+      dueDate: string | null;
+      imageUrl?: string;
+    }>;
+    config: ReturnType<typeof groupConfigFromRow>;
   }>
 > {
-  const groups = readGroupRegistry();
-  if (groups.length === 0) return [];
+  const { data, error } = await supabase
+    .from("reminder_configs")
+    .select(GROUP_COLUMNS)
+    .not("group_id", "is", null)
+    .order("created_at", { ascending: true });
+  if (error || !data) return [];
 
-  // Collect all customer IDs across all groups
-  const allCustomerIds = [...new Set(groups.flatMap((g) => g.customerIds))];
-  if (allCustomerIds.length === 0) return [];
+  const byGroup = new Map<
+    string,
+    { id: string; name: string; createdAt: string; customerIds: Set<string>; row: Record<string, any> }
+  >();
+  for (const row of data as Record<string, any>[]) {
+    const id = String(row.group_id);
+    const existing = byGroup.get(id);
+    if (!existing) {
+      byGroup.set(id, {
+        id,
+        name: row.group_name ?? "",
+        createdAt: row.created_at,
+        customerIds: new Set(row.customer_id ? [row.customer_id] : []),
+        row,
+      });
+    } else if (row.customer_id) {
+      existing.customerIds.add(row.customer_id);
+    }
+  }
+  if (byGroup.size === 0) return [];
 
-  // Fetch customer details from Supabase
-  const { data: custRows } = await supabase
-    .from("customers")
-    .select("id, name, outstanding_balance, due_date, image_url")
-    .in("id", allCustomerIds);
+  const allCustomerIds = [
+    ...new Set([...byGroup.values()].flatMap((group) => [...group.customerIds])),
+  ];
+  const custMap = new Map<string, Record<string, any>>();
+  if (allCustomerIds.length > 0) {
+    const { data: custRows } = await supabase
+      .from("customers")
+      .select("id, name, outstanding_balance, due_date, image_url")
+      .in("id", allCustomerIds);
+    (custRows ?? []).forEach((c: Record<string, any>) => custMap.set(c.id, c));
+  }
 
-  const custMap = new Map<string, any>();
-  (custRows || []).forEach((c: any) => custMap.set(c.id, c));
-
-  return groups.map((g) => ({
-    id: g.id,
-    name: g.name,
-    createdAt: g.createdAt,
-    customerCount: g.customerIds.length,
-    customers: g.customerIds.map((cId) => {
-      const c = custMap.get(cId);
+  return [...byGroup.values()].map((group) => ({
+    id: group.id,
+    name: group.name,
+    createdAt: group.createdAt,
+    customerCount: group.customerIds.size,
+    customers: [...group.customerIds].map((customerId) => {
+      const c = custMap.get(customerId);
       return {
-        id: cId,
+        id: customerId,
         name: c?.name || tNow("common.unknown"),
         outstandingBalance: c?.outstanding_balance || 0,
         dueDate: c?.due_date || null,
         imageUrl: resolveImageUrl(c?.image_url ?? null),
       };
     }),
-    config: g.config,
+    config: groupConfigFromRow(group.row as Parameters<typeof groupConfigFromRow>[0]),
   }));
 }
 
-/** Delete a group: remove individual reminder_configs from Supabase + remove metadata from localStorage */
+/** Delete a group: its rows go, so the group goes with them. */
 export async function deleteLocalGroup(groupId: string): Promise<void> {
-  const groups = readGroupRegistry();
-  const group = groups.find((g) => g.id === groupId);
-
-  if (group) {
-    // Delete individual reminder_configs from Supabase
-    for (const customerId of group.customerIds) {
-      await supabase
-        .from("reminder_configs")
-        .delete()
-        .eq("customer_id", customerId)
-        .eq("anchor", group.config.anchor)
-        .eq("start_days", group.config.startDays);
-    }
-  }
-
-  // Remove from localStorage
-  const filtered = groups.filter((g) => g.id !== groupId);
-  writeGroupRegistry(filtered);
+  const { error } = await supabase.from("reminder_configs").delete().eq("group_id", groupId);
+  if (error) throw error;
 }
 
-/** Update a group: update individual reminder_configs in Supabase + update metadata in localStorage */
+/** Update a group: replace its rows, under the same group id. */
 export async function updateLocalGroup(
   groupId: string,
   config: ReminderConfig,
   customerIds: string[],
-  name: string
+  name: string,
 ): Promise<void> {
-  const groups = readGroupRegistry();
-  const idx = groups.findIndex((g) => g.id === groupId);
-  if (idx === -1) return;
+  const { error: removeError } = await supabase
+    .from("reminder_configs")
+    .delete()
+    .eq("group_id", groupId);
+  if (removeError) throw removeError;
+  if (customerIds.length === 0) return;
 
-  const oldGroup = groups[idx];
-
-  // Remove old reminder_configs from Supabase
-  for (const customerId of oldGroup.customerIds) {
-    await supabase
-      .from("reminder_configs")
-      .delete()
-      .eq("customer_id", customerId)
-      .eq("anchor", oldGroup.config.anchor)
-      .eq("start_days", oldGroup.config.startDays);
-  }
-
-  // Create new reminder_configs in Supabase
-  const configPayload = {
-    anchor: config.anchor,
-    start_days: config.startDays,
-    repeat_type: config.repeat,
-    interval_n: config.intervalN,
-    interval_unit: config.intervalUnit,
-    escalation: config.escalation,
-    ends: config.ends,
-    ends_date: config.endsDate,
-    ends_count: config.endsCount,
-    enabled: config.enabled,
-  };
-
-  for (const customerId of customerIds) {
-    await supabase.from("reminder_configs").insert({
+  const { error } = await supabase.from("reminder_configs").insert(
+    customerIds.map((customerId) => ({
       customer_id: customerId,
-      ...configPayload,
-    });
-  }
-
-  // Update localStorage
-  groups[idx] = {
-    ...oldGroup,
-    name,
-    config: {
-      enabled: config.enabled,
-      startDays: config.startDays,
-      anchor: config.anchor,
-      repeatType: config.repeat,
-      intervalN: config.intervalN,
-      intervalUnit: config.intervalUnit,
-      escalation: config.escalation,
-      ends: config.ends,
-      endsDate: config.endsDate,
-      endsCount: config.endsCount,
-    },
-    customerIds,
-  };
-  writeGroupRegistry(groups);
+      group_id: groupId,
+      group_name: name,
+      ...configPayloadOf(config),
+      updated_at: new Date().toISOString(),
+    })),
+  );
+  if (error) throw error;
 }
 
 /** Get a single group by ID */
@@ -320,7 +304,14 @@ function rowToRequest(r: any): LocalCreditRequest {
   };
 }
 
-/** Create a credit limit increase request — persists to DB, falls back to localStorage */
+/**
+ * Create a credit limit increase request.
+ *
+ * A database write, or an error. This used to fall back to writing the request into localStorage
+ * when the call failed, so an action that was refused (a missing permission, a duplicate, a
+ * dropped connection) still appeared as a pending request — on that one device, with no row any
+ * other person or device could see, and no request for the owner to approve.
+ */
 export async function createCreditRequest(params: {
   customerId: string;
   customerName: string;
@@ -329,51 +320,22 @@ export async function createCreditRequest(params: {
   requestedLimit: number;
   reason: string;
 }): Promise<LocalCreditRequest> {
-  // Try DB first
-  try {
-    const { data, error } = await supabase.rpc('create_credit_limit_request', {
-      payload: {
-        customer_id: params.customerId,
-        customer_name: params.customerName,
-        requested_by: params.requestedBy,
-        current_limit: params.currentLimit,
-        requested_limit: params.requestedLimit,
-        reason: params.reason,
-        actorId: useAuthStore.getState().user?.id ?? null,
-      },
-    });
-    if (error) throw error;
-    if (data) {
-      const req: LocalCreditRequest = {
-        id: data.id,
-        ...params,
-        approvedLimit: null,
-        status: 'pending',
-        reviewedBy: null,
-        reviewedAt: null,
-        rejectionReason: null,
-        createdAt: new Date().toISOString(),
-      };
-      // Update local cache
-      const cache = readLocalCache();
-      cache.push(req);
-      writeLocalCache(cache);
-      return req;
-    }
-  } catch {
-    // Fall through to localStorage
-  }
+  const { data, error } = await supabase.rpc('create_credit_limit_request', {
+    payload: {
+      customer_id: params.customerId,
+      customer_name: params.customerName,
+      requested_by: params.requestedBy,
+      current_limit: params.currentLimit,
+      requested_limit: params.requestedLimit,
+      reason: params.reason,
+      actorId: useAuthStore.getState().user?.id ?? null,
+    },
+  });
+  if (error) throw error;
+  if (!data) throw new Error('CREDIT_REQUEST_FAILED');
 
-  // Fallback: localStorage only
-  const requests = readLocalCache();
-  const existing = requests.find(
-    (r) => r.customerId === params.customerId && r.status === 'pending'
-  );
-  if (existing) {
-    throw new Error('A pending credit limit request already exists for this customer.');
-  }
-  const newRequest: LocalCreditRequest = {
-    id: 'cr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+  const request: LocalCreditRequest = {
+    id: data.id,
     ...params,
     approvedLimit: null,
     status: 'pending',
@@ -382,42 +344,29 @@ export async function createCreditRequest(params: {
     rejectionReason: null,
     createdAt: new Date().toISOString(),
   };
-  requests.push(newRequest);
-  writeLocalCache(requests);
-  return newRequest;
+  // A mirror of the row the database just accepted — never a row of its own.
+  const cache = readLocalCache();
+  cache.push(request);
+  writeLocalCache(cache);
+  return request;
 }
 
 /**
- * Get all credit requests — DB primary, localStorage fallback.
+ * Get all credit requests — the database's list.
  *
- * An answer with NO rows is an answer: the cache is replaced with it. Treating "the database has
- * none" as a failure and serving the cached list instead made a request that had been approved,
- * rejected or removed elsewhere stay on screen as pending — the customer card then told the shop
- * a decision was waiting on a request that no longer existed. The fallback is for the case where
- * the database could not be asked at all.
+ * An answer with NO rows is an answer, and it replaces the mirror. A read that FAILED is not an
+ * answer: this returns nothing rather than the last list the device saw, because a request that
+ * was approved or rejected on another device would otherwise sit here as pending, and a person
+ * would decide it twice. The screens show "nothing waiting" for a moment instead of a ghost row.
  */
 export async function getCreditRequestsDB(): Promise<LocalCreditRequest[]> {
-  try {
-    const { data, error } = await supabase
-      .from('credit_limit_requests')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    const requests = (data ?? []).map(rowToRequest);
-    writeLocalCache(requests); // sync cache
-    return requests;
-  } catch {
-    // Could not ask: the last list this device was told about is the honest answer.
-    return readLocalCache();
-  }
-}
-
-/** Synchronous getter — reads from localStorage cache only.
- *  Use getCreditRequestsDB() for authoritative data.
- *  The cache is refreshed by getCreditRequestsDB() calls. */
-export function getCreditRequests(status?: 'pending' | 'approved' | 'rejected'): LocalCreditRequest[] {
-  const requests = readLocalCache();
-  if (status) return requests.filter((r) => r.status === status);
+  const { data, error } = await supabase
+    .from('credit_limit_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) return [];
+  const requests = (data ?? []).map(rowToRequest);
+  writeLocalCache(requests); // mirror of the confirmed read
   return requests;
 }
 
@@ -433,48 +382,27 @@ export async function approveCreditRequest(
   approvedLimit?: number | null,
 ): Promise<void> {
   const requested = approvedLimit == null ? null : Number(approvedLimit);
-  // Try DB RPC first — v3 carries the owner's amount.
-  try {
-    const { data, error } = await supabase.rpc('approve_credit_limit_request_v3', {
-      p_request_id: requestId,
-      p_reviewed_by: reviewedBy,
-      p_approved_limit: requested,
-    });
-    if (error) throw error;
-    const applied = data && typeof data === 'object' && (data as any).approvedLimit != null
-      ? Number((data as any).approvedLimit)
-      : null;
-    // Update local cache
-    const cache = readLocalCache();
-    const req = cache.find((r) => r.id === requestId);
-    if (req) {
-      req.status = 'approved';
-      req.approvedLimit = applied ?? req.requestedLimit;
-      req.reviewedBy = reviewedBy;
-      req.reviewedAt = new Date().toISOString();
-      writeLocalCache(cache);
-    }
-    return;
-  } catch {
-    // Fall through to localStorage
-  }
-
-  // Fallback: localStorage
-  const requests = readLocalCache();
-  const req = requests.find((r) => r.id === requestId && r.status === 'pending');
-  if (!req) throw new Error('Request not found or already processed.');
-  const effective = requested ?? req.requestedLimit;
-  const { error } = await supabase
-    .from('customers')
-    .update({ credit_limit: effective, updated_at: new Date().toISOString() })
-    .eq('id', req.customerId);
+  // One reviewed decision, in the database. The old fallback wrote the customer's limit directly
+  // and marked the request approved only on this device: the limit moved, but the request row it
+  // answered stayed pending, and nobody else could see which decision had been made.
+  const { data, error } = await supabase.rpc('approve_credit_limit_request_v3', {
+    p_request_id: requestId,
+    p_reviewed_by: reviewedBy,
+    p_approved_limit: requested,
+  });
   if (error) throw error;
-  req.status = 'approved';
-  req.approvedLimit = effective;
-  req.reviewedBy = reviewedBy;
-  req.reviewedAt = new Date().toISOString();
-  req.rejectionReason = null;
-  writeLocalCache(requests);
+  const applied = data && typeof data === 'object' && (data as any).approvedLimit != null
+    ? Number((data as any).approvedLimit)
+    : null;
+  const cache = readLocalCache();
+  const req = cache.find((r) => r.id === requestId);
+  if (req) {
+    req.status = 'approved';
+    req.approvedLimit = applied ?? req.requestedLimit;
+    req.reviewedBy = reviewedBy;
+    req.reviewedAt = new Date().toISOString();
+    writeLocalCache(cache);
+  }
 }
 
 /** Reject a credit limit request — DB authoritative, updates cache */
@@ -483,37 +411,20 @@ export async function rejectCreditRequest(
   reviewedBy: string,
   reason?: string
 ): Promise<void> {
-  // Try DB RPC first
-  try {
-    const { error } = await supabase.rpc('reject_credit_limit_request_v2', {
-      p_request_id: requestId,
-      p_reviewed_by: reviewedBy,
-      p_reason: reason ?? null,
-      p_actor_id: useAuthStore.getState().user?.id ?? null,
-    });
-    if (error) throw error;
-    // Update local cache
-    const cache = readLocalCache();
-    const req = cache.find((r) => r.id === requestId);
-    if (req) {
-      req.status = 'rejected';
-      req.reviewedBy = reviewedBy;
-      req.reviewedAt = new Date().toISOString();
-      req.rejectionReason = reason || null;
-      writeLocalCache(cache);
-    }
-    return;
-  } catch {
-    // Fall through to localStorage
+  const { error } = await supabase.rpc('reject_credit_limit_request_v2', {
+    p_request_id: requestId,
+    p_reviewed_by: reviewedBy,
+    p_reason: reason ?? null,
+    p_actor_id: useAuthStore.getState().user?.id ?? null,
+  });
+  if (error) throw error;
+  const cache = readLocalCache();
+  const req = cache.find((r) => r.id === requestId);
+  if (req) {
+    req.status = 'rejected';
+    req.reviewedBy = reviewedBy;
+    req.reviewedAt = new Date().toISOString();
+    req.rejectionReason = reason || null;
+    writeLocalCache(cache);
   }
-
-  // Fallback: localStorage
-  const requests = readLocalCache();
-  const req = requests.find((r) => r.id === requestId && r.status === 'pending');
-  if (!req) throw new Error('Request not found or already processed.');
-  req.status = 'rejected';
-  req.reviewedBy = reviewedBy;
-  req.reviewedAt = new Date().toISOString();
-  req.rejectionReason = reason || null;
-  writeLocalCache(requests);
 }

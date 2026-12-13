@@ -60,8 +60,8 @@ export default function ToastContainer() {
         const style = inverted
           ? { background: "var(--text-primary)", color: "var(--tone-page)" }
           : toast.type === "error"
-            ? { background: "var(--error)", color: "#ffffff" }
-            : { background: "var(--warning)", color: "#0a0a0a" };
+            ? { background: "var(--error-solid)", color: "#ffffff" }
+            : { background: "var(--warning-solid)", color: "#0a0a0a" };
         const Icon =
           toast.type === "success"
             ? Check

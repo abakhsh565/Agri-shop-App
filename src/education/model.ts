@@ -279,6 +279,17 @@ export const FAQS: FaqItem[] = [
   { id: "branches",     qKey: "edu.faq.q14", aKey: "edu.faq.a14", featureId: "branches" },
   { id: "moneyAccess",  qKey: "edu.faq.q15", aKey: "edu.faq.a15", featureId: "staff" },
   { id: "roleAccess",   qKey: "edu.faq.q16", aKey: "edu.faq.a16", featureId: "staff" },
+  // Day-one questions a new owner hits before any of the above: creating the first product,
+  // getting a bill out of the phone, undoing a mistake, understanding a limit, and what
+  // "connected" means when a farmer's profile joins a customer record.
+  { id: "firstProduct", qKey: "edu.faq.q17", aKey: "edu.faq.a17", featureId: "stock" },
+  { id: "printShare",   qKey: "edu.faq.q18", aKey: "edu.faq.a18", featureId: "sales" },
+  { id: "undoSale",     qKey: "edu.faq.q19", aKey: "edu.faq.a19", featureId: "sales" },
+  { id: "creditLimit",  qKey: "edu.faq.q20", aKey: "edu.faq.a20", featureId: "customers" },
+  { id: "farmerLinked", qKey: "edu.faq.q21", aKey: "edu.faq.a21", featureId: "customers" },
+  { id: "shopDetails",  qKey: "edu.faq.q22", aKey: "edu.faq.a22", featureId: "branches" },
+  { id: "offline",      qKey: "edu.faq.q23", aKey: "edu.faq.a23", featureId: "assistant" },
+  { id: "export",       qKey: "edu.faq.q24", aKey: "edu.faq.a24", featureId: "reports" },
 ];
 
 /** True when this role is taught the owner tour. */
@@ -343,7 +354,7 @@ export const FEATURES: Feature[] = [
   { id: "sales",     titleKey: "edu.f.sales.title",     whatKey: "edu.f.sales.what",     whyKey: "edu.f.sales.why",     icon: ShoppingBag,  requires: "sales.view",     adminPath: "/sales",              employeePath: "/sales" },
   { id: "stock",     titleKey: "edu.f.stock.title",     whatKey: "edu.f.stock.what",     whyKey: "edu.f.stock.why",     icon: Package,      requires: "products.view",  adminPath: "/products",           employeePath: "/products" },
   { id: "customers", titleKey: "edu.f.customers.title", whatKey: "edu.f.customers.what", whyKey: "edu.f.customers.why", icon: UserCheck,    requires: "customers.view", adminPath: "/customers",          employeePath: "/customers" },
-  { id: "purchases", titleKey: "edu.f.purchases.title", whatKey: "edu.f.purchases.what", whyKey: "edu.f.purchases.why", icon: ShoppingCart, requires: "purchases.view", adminPath: "/purchases" },
+  { id: "purchases", titleKey: "edu.f.purchases.title", whatKey: "edu.f.purchases.what", whyKey: "edu.f.purchases.why", icon: ShoppingCart, requires: "purchases.view", adminPath: "/history/purchases" },
   // The payment list, the recorded-money ledger and the statement became ONE money book
   // (owner, 2026-10-31), and Business overview merged into the Finance screen (2026-11-12).
   // The guide names the screen that exists now, not the two it replaced.

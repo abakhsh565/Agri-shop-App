@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeftRight,
   Banknote,
   ChevronRight,
   HandCoins,
@@ -35,13 +34,16 @@ const DOORS: HistoryDoor[] = [
   { id: "customer-payments", icon: HandCoins, labelKey: "history.customerPayments", permission: "payments.view" },
   { id: "supplier-payments", icon: Banknote, labelKey: "history.supplierPayments", permission: "purchases.view" },
   { id: "money", icon: Wallet, labelKey: "history.money", permission: "payments.view" },
-  { id: "stock", icon: ArrowLeftRight, labelKey: "history.stock", permission: "products.view" },
+  // Stock movements is not a second ledger here. Its screen (`/inventory/movements`) owns the
+  // shelf's history and now carries this screen's date strip, so a "Stock movement history"
+  // door here was a second door to a duplicate screen — and the owner asked for one screen.
+  // The old address redirects there.
 ];
 
 /**
  * History — the shop's books, one door each.
  *
- * This screen is an index, not a report: it names the eight ledgers and nothing else. The date
+ * This screen is an index, not a report: it names the seven ledgers and nothing else. The date
  * range belongs to the ledger being read, so it lives on that screen where the transactions are —
  * one choice of days, one list of cards (owner's correction, 2026-11-19).
  */

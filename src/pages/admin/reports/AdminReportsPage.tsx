@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
-import DateField from "@/components/ui/DateField";
+import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import { formatCurrency, getStockStatus, productLowStockThreshold } from "@/lib/formatters";
 import { useThemeStore } from "@/stores/themeStore";
 import { useSalesStore } from "@/stores/salesStore";
 import { useProductsStore } from "@/stores/productsStore";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useCompaniesStore } from "@/stores/companiesStore";
+import { useShopStore } from "@/stores/shopStore";
 import { AlertTriangle, Calendar, BarChart3, LayoutGrid } from "lucide-react";
 import { pkToday } from "@/lib/pkDate";
 import { summariseSales, profitDisplay } from "@/lib/profit";
@@ -107,6 +108,7 @@ function buildBuckets(
 
 export default function AdminReportsPage() {
   const t = useT();
+  const activeBranchName = useShopStore((s) => s.activeBranchName);
   const navigate = useNavigate();
   const base = useShellBase();
   // The long-form report is a drill-down from the Reports directory, whether it was reached
@@ -118,10 +120,10 @@ export default function AdminReportsPage() {
   const [showDateModal, setShowDateModal] = useState(false);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const mockSales = useSalesStore((s) => s.sales);
-  const mockProducts = useProductsStore((s) => s.products);
-  const mockCustomers = useCustomersStore((s) => s.customers);
-  const mockCompanies = useCompaniesStore((s) => s.companies);
+  const branchSales = useSalesStore((s) => s.sales);
+  const branchProducts = useProductsStore((s) => s.products);
+  const branchCustomers = useCustomersStore((s) => s.customers);
+  const supplierRows = useCompaniesStore((s) => s.companies);
   // Every figure below is derived from these four stores, so the report body
   // waits for all of them rather than settling from empty arrays.
   // Every read is its own hook call — combining them inside one expression would
@@ -145,16 +147,16 @@ export default function AdminReportsPage() {
 
   const variantCost = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const p of mockProducts) for (const v of p.variants) map[v.id] = v.costPrice;
+    for (const p of branchProducts) for (const v of p.variants) map[v.id] = v.costPrice;
     return map;
-  }, [mockProducts]);
+  }, [branchProducts]);
 
   const now = new Date();
   const todayISO = pkToday();
 
   const report = useMemo(() => {
     const { from, to } = startOf(period, customFrom, customTo);
-    const sales = mockSales.filter((s) => !s.isVoided && +new Date(s.createdAt) >= from && +new Date(s.createdAt) <= to);
+    const sales = branchSales.filter((s) => !s.isVoided && +new Date(s.createdAt) >= from && +new Date(s.createdAt) <= to);
 
     const byEmployee: Record<string, { name: string; total: number }> = {};
     const byProduct: Record<string, { name: string; total: number; qty: number }> = {};
@@ -205,7 +207,7 @@ export default function AdminReportsPage() {
     const span = Math.max(to - from, 1);
     const prevFrom = from - span;
     const prevTo = from;
-    const prevSales = mockSales.filter(
+    const prevSales = branchSales.filter(
       (s) => !s.isVoided && +new Date(s.createdAt) >= prevFrom && +new Date(s.createdAt) < prevTo,
     );
     const prevGross = summariseSales(prevSales, (id) => (id ? variantCost[id] : undefined));
@@ -229,13 +231,13 @@ export default function AdminReportsPage() {
     const topEmployees = Object.values(byEmployee).sort((a, b) => b.total - a.total).slice(0, 4);
     const topProducts = Object.values(byProduct).sort((a, b) => b.total - a.total).slice(0, 5);
 
-    const outstandingCredit = mockCustomers.reduce((t, c) => t + c.outstandingBalance, 0);
-    const supplierPayable = mockCompanies.reduce((t, c) => t + c.outstandingPayable, 0);
+    const outstandingCredit = branchCustomers.reduce((t, c) => t + c.outstandingBalance, 0);
+    const supplierPayable = supplierRows.reduce((t, c) => t + c.outstandingPayable, 0);
     // Same inventory rule as the dashboard and alerts (see
     // productLowStockThreshold): the product is "low" only while it still has
     // sellable stock, and it is measured against its most demanding variant.
     let lowStock = 0;
-    for (const p of mockProducts) {
+    for (const p of branchProducts) {
       const threshold = productLowStockThreshold(p.variants);
       if (p.stockQty > 0 && getStockStatus(p.stockQty, threshold) !== "in_stock") lowStock++;
     }
@@ -256,7 +258,7 @@ export default function AdminReportsPage() {
         moneyIn: change(money.total, prevMoney.total),
       },
     };
-  }, [period, customFrom, customTo, mockSales, mockProducts, mockCustomers, mockCompanies, variantCost, creditPayments]);
+  }, [period, customFrom, customTo, branchSales, branchProducts, branchCustomers, supplierRows, variantCost, creditPayments]);
 
   return (
     <div
@@ -284,6 +286,12 @@ export default function AdminReportsPage() {
           ) : undefined
         }
       />
+
+      {/* These figures are one branch's. The laptop report reads every branch, so the scope is
+          said here rather than left to be inferred from two screens that disagree. */}
+      <p className="px-4 pt-2 text-11" style={{ color: "var(--text-secondary)" }}>
+        {t("common.branchScope", { branch: activeBranchName ?? "—" })}
+      </p>
 
       {/* Period filter — horizontal scroll */}
       <div
@@ -482,42 +490,23 @@ export default function AdminReportsPage() {
         </>
       )}
 
-      {/* Custom date modal */}
-      {showDateModal && (
-        <div className="fixed inset-0 z-50 flex items-end" style={{ background: "var(--scrim)" }} onClick={() => setShowDateModal(false)}>
-          <div className="w-full max-w-[390px] mx-auto rounded-t-[24px] p-6 flex flex-col gap-4"
-            style={{ background: "var(--tone-sheet)" }} onClick={(e) => e.stopPropagation()}>
-            <p className="text-base font-bold text-center" style={{ color: "var(--text-primary)" }}>{t("admin.selectDateRange")}</p>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("admin.from")}</p>
-                <DateField
-                  value={customFrom}
-                  max={customTo || todayISO}
-                  onChange={setCustomFrom}
-                  testId="reports-from"
-                />
-              </div>
-              <div className="flex-1">
-                <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("admin.to")}</p>
-                <DateField
-                  value={customTo}
-                  min={customFrom || undefined}
-                  max={todayISO}
-                  onChange={setCustomTo}
-                  testId="reports-to"
-                />
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => { setCustomFrom(""); setCustomTo(""); }}
-                className="flex-1 h-12 rounded-full text-sm font-bold" style={{ border: "1px solid var(--divider)", color: "var(--text-primary)" }}>{t("reports.clear")}</button>
-              <button onClick={() => setShowDateModal(false)}
-                className="flex-1 h-12 rounded-full text-sm font-bold" style={{ background: "var(--text-primary)", color: "var(--background)" }}>{t("reports.apply")}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Custom range — the shared date sheet. */}
+      <DateRangeSheet
+        open={showDateModal}
+        from={customFrom}
+        to={customTo}
+        max={todayISO}
+        onClose={() => setShowDateModal(false)}
+        onClear={() => {
+          setCustomFrom("");
+          setCustomTo("");
+        }}
+        onApply={(from, to) => {
+          setCustomFrom(from);
+          setCustomTo(to);
+          setShowDateModal(false);
+        }}
+      />
     </div>
   );
 }

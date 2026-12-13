@@ -61,10 +61,24 @@ export default function ImageUpload({
   const labelText = label ?? t("common.addPhoto");
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(value ?? null);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  /**
+   * The upload is one state, not three booleans.
+   *
+   * Before this, a failed upload left `error` set while the next successful one set `done`, so
+   * the block could show a success tick and the previous failure sentence at the same time. A
+   * single union makes "uploading", "uploaded" and "failed" exclusive, and starting a new
+   * upload necessarily clears the old refusal.
+   */
+  type UploadState =
+    | { phase: "idle" }
+    | { phase: "uploading" }
+    | { phase: "done" }
+    | { phase: "failed"; message: string };
+  const [uploadState, setUpload] = useState<UploadState>({ phase: "idle" });
+  const busy = uploadState.phase === "uploading";
+  const done = uploadState.phase === "done";
+  const error = uploadState.phase === "failed" ? uploadState.message : null;
   const doneTimer = useRef<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // The file waiting behind the framing screen; nothing is uploaded until it is confirmed.
   const [framing, setFraming] = useState<File | null>(null);
@@ -86,7 +100,7 @@ export default function ImageUpload({
     // The input is cleared straight away so choosing the same file twice still opens the frame.
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
-    setError(null);
+    setUpload({ phase: "idle" });
     setFraming(file);
   }
 
@@ -97,28 +111,30 @@ export default function ImageUpload({
     reader.onload = (ev) => setPreview(ev.target?.result as string);
     reader.readAsDataURL(file);
 
-    setBusy(true);
+    // A previous upload's success timer must not clear THIS upload's spinner when it fires.
+    if (doneTimer.current) window.clearTimeout(doneTimer.current);
+    setUpload({ phase: "uploading" });
     try {
       const url = await uploadImage(bucket, file);
       setPreview(url);
       onChange(url);
-      setDone(true);
+      setUpload({ phase: "done" });
       if (doneTimer.current) window.clearTimeout(doneTimer.current);
-      doneTimer.current = window.setTimeout(() => setDone(false), 1800);
+      doneTimer.current = window.setTimeout(
+        () => setUpload((current) => (current.phase === "done" ? { phase: "idle" } : current)),
+        1800,
+      );
     } catch {
       // The raw uploader error is not something a shop owner can act on.
-      setError(tNow("errors.uploadFailed"));
+      setUpload({ phase: "failed", message: tNow("errors.uploadFailed") });
       setPreview(value ?? null);
       onChange(value ?? null);
-    } finally {
-      setBusy(false);
     }
   }
 
   function clear() {
     setPreview(null);
-    setDone(false);
-    setError(null);
+    setUpload({ phase: "idle" });
     setConfirmRemove(false);
     onChange(null);
   }

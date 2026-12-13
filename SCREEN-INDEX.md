@@ -25,26 +25,37 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `/register/shop-details` | RegisterShopDetailsPage | `src/pages/register/RegisterShopDetailsPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `/register/status` | RegisterStatusPage | `src/pages/register/RegisterStatusPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `/admin` | AdminLayout | `src/components/layout/AdminLayout` | accessibility, actionCenter, crossScreenSync, education, overlayAboveNav |
-| `dashboard` | AdminDashboardPage | `src/pages/admin/dashboard/AdminDashboardPage` | accessibility, actionCenter, adminMicrocopy, crossScreenSync, dashboardScope, dependencyContinuity, imageSync, setupCompletion, skeletonCoverage |
+| `dashboard` | AdminDashboardPage | `src/pages/admin/dashboard/AdminDashboardRoute` | accessibility, actionCenter, adminMicrocopy, crossScreenSync, dashboardScope, dependencyContinuity, imageSync, setupCompletion, skeletonCoverage |
 | `assistant` | AssistantPage | `src/pages/assistant/AssistantPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
-| `more` | AdminMorePage | `src/pages/admin/more/MorePage` | accessibility, adminMicrocopy, crossScreenSync, education, imageSync, marketplaceListing, skeletonCoverage |
-| `messages` | AdminMessagesPage | `src/pages/admin/messages/AdminMessagesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `more` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `messages` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `messages/:farmerId` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `messages/:farmerId/profile` | FarmerContactPage | `src/pages/admin/messages/FarmerContactPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `messages/:farmerId/visit-officer/:visitId` | VisitOfficerPage | `src/pages/admin/messages/VisitOfficerPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `history` | AdminHistoryPage | `src/pages/admin/history/AdminHistoryPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `history/purchases` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `history/:kind` | AdminHistoryListPage | `src/pages/admin/history/AdminHistoryListPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `guide` | AppGuidePage | `src/pages/shared/AppGuidePage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `guide/:kind/:id` | GuideDetailPage | `src/pages/shared/GuideDetailPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `guide/step/:workflowId/:step` | GuideDetailPage | `src/pages/shared/GuideDetailPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
-| `search` | SearchPage | `src/pages/employee/search/SearchPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
-| `customers` | CustomersListPage | `src/pages/employee/customers/CustomersListPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `guide/area/:areaId` | GuideAreaPage | `src/pages/shared/GuideAreaPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
+| `search` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `search/filters` | SearchFiltersPage | `src/pages/employee/search/SearchFiltersPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `search/filters/people` | SearchPersonPickerPage | `src/pages/employee/search/SearchPersonPickerPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `customers` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `customers/new` | AddCustomerPage | `src/pages/employee/customers/AddCustomerPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/outstanding` | OutstandingCreditPage | `src/pages/admin/customers/OutstandingCreditPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `customers/payments` | CustomerPaymentsPage | `src/pages/admin/customers/CustomerPaymentsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `customers/credit-requests` | CreditLimitRequestsPage | `src/pages/admin/customers/CreditLimitRequestsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `customers/credit-requests` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `customers/reminders` | PaymentRemindersPage | `src/pages/admin/customers/PaymentRemindersPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `customers/:customerId/visit-officer` | VisitOfficerPage | `src/pages/admin/messages/VisitOfficerPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `customers/:customerId/chat` | CustomerChatPage | `src/pages/employee/customers/CustomerChatPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/:customerId` | CustomerProfilePage | `src/pages/employee/customers/CustomerProfilePage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/:customerId/purchases` | CustomerPurchaseHistoryPage | `src/pages/employee/customers/CustomerPurchaseHistoryPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/:customerId/payments` | CustomerPaymentHistoryPage | `src/pages/employee/customers/CustomerPaymentHistoryPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/:customerId/record-payment` | RecordCustomerPaymentPage | `src/pages/employee/customers/RecordCustomerPaymentPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `customers/:customerId/reminders` | ReminderHistoryPage | `src/pages/employee/customers/ReminderHistoryPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
-| `products` | ProductsListPage | `src/pages/employee/products/ProductsListPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, productOpeningStock, skeletonCoverage |
+| `products` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `products/:productId` | ProductDetailPage | `src/pages/employee/products/ProductDetailPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, productOpeningStock, skeletonCoverage |
 | `inventory/new` | AddProductPage | `src/pages/admin/inventory/AddProductPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/catalogue` | InventoryCataloguePage | `src/pages/admin/inventory/InventoryCataloguePage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
@@ -54,33 +65,43 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `inventory/categories/:categoryId` | CategoryFormPage | `src/pages/admin/inventory/CategoryFormPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/:productId/edit` | AddProductPage | `src/pages/admin/inventory/AddProductPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/:productId/adjust` | InventoryAdjustPage | `src/pages/admin/inventory/InventoryAdjustPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
+| `inventory/:productId/movements` | ProductMovementHistoryPage | `src/pages/admin/inventory/ProductMovementHistoryPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/stockvalues` | StockManagementPage | `src/pages/admin/inventory/StockManagementPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/movements` | StockMovementHistoryPage | `src/pages/admin/inventory/StockMovementHistoryPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/reorder` | ReorderSuggestionsPage | `src/pages/admin/inventory/ReorderSuggestionsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `inventory/barcodes` | BarcodeGeneratePage | `src/pages/admin/inventory/BarcodeGeneratePage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
-| `sale` | SelectCustomerPage | `src/pages/employee/sale/SelectCustomerPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
+| `sale` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `sale/products` | BrowseProductsPage | `src/pages/employee/sale/BrowseProductsPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
 | `sale/products/:productId` | VariantSelectorPage | `src/pages/employee/sale/VariantSelectorPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
 | `sale/cart` | CartPage | `src/pages/employee/sale/CartPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
+| `sale/carts` | CartDraftsPage | `src/pages/employee/sale/CartDraftsPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
 | `sale/success` | SaleSuccessPage | `src/pages/employee/sale/SaleSuccessPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
-| `sales` | AdminSalesListPage | `src/pages/admin/sales/AdminSalesListPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage, voidSaleSafety |
+| `sales` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `sales/:saleId` | SaleDetailView | `src/components/sales/SaleDetailView` | actionCenter, crossScreenSync |
+| `invoices` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `invoices/new` | InvoiceFormPage | `src/pages/admin/invoices/InvoiceFormPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `invoices/settings` | InvoiceSettingsPage | `src/pages/admin/invoices/InvoiceSettingsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `invoices/:invoiceId` | InvoiceDetailPage | `src/pages/admin/invoices/InvoiceDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `invoices/:invoiceId/edit` | InvoiceFormPage | `src/pages/admin/invoices/InvoiceFormPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `invoices/:invoiceId/print` | InvoicePrintPage | `src/pages/admin/invoices/InvoicePrintPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `sales/:saleId/return` | AdminReturnSelectItemsPage | `src/pages/admin/returns/AdminReturnSelectItemsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `sales/:saleId/return/confirm` | AdminReturnConfirmPage | `src/pages/admin/returns/AdminReturnConfirmPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `sales/:saleId/return/success` | AdminReturnSuccessPage | `src/pages/admin/returns/AdminReturnSuccessPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `purchases` | AdminPurchasesPage | `src/pages/admin/purchases/AdminPurchasesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `purchases/party` | SelectSupplierPage | `src/pages/admin/purchases/SelectSupplierPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `purchases/new` | RecordPurchasePage | `src/pages/admin/purchases/RecordPurchasePage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `purchases/payments` | SupplierPaymentsPage | `src/pages/admin/purchases/SupplierPaymentsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `purchases/payments` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `purchases/payments/:paymentId` | SupplierPaymentDetailPage | `src/pages/admin/purchases/SupplierPaymentDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `purchases/:purchaseId` | PurchaseDetailPage | `src/pages/admin/purchases/PurchaseDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `payments` | MoneyStatementPage | `src/pages/admin/finance/MoneyStatementPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `payments` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `payments/supplier/:companyId` | RecordSupplierPaymentPage | `src/pages/admin/payments/RecordSupplierPaymentPage` | accessibility, adminMicrocopy, crossScreenSync, doubleTapSafety, imageSync, skeletonCoverage |
 | `payments/daily-cash` | CashPositionPage | `src/pages/admin/payments/CashPositionPage` | accessibility, adminMicrocopy, crossScreenSync, doubleTapSafety, imageSync, skeletonCoverage |
+| `payments/daily-cash/record` | RecordCashPage | `src/pages/admin/payments/RecordCashPage` | accessibility, adminMicrocopy, crossScreenSync, doubleTapSafety, imageSync, skeletonCoverage |
+| `payments/daily-cash/records/:id` | CashRecordDetailPage | `src/pages/admin/payments/CashRecordDetailPage` | accessibility, adminMicrocopy, crossScreenSync, doubleTapSafety, imageSync, skeletonCoverage |
 | `companies` | CompaniesListPage | `src/pages/admin/companies/CompaniesListPage` | accessibility, adminFullAccess, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `companies/new` | AddCompanyPage | `src/pages/admin/companies/AddCompanyPage` | accessibility, adminFullAccess, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `companies/:companyId` | CompanyDetailPage | `src/pages/admin/companies/CompanyDetailPage` | accessibility, adminFullAccess, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `purchases/payables` | PurchasesPayablesPage | `src/pages/admin/purchases/PurchasesPayablesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `employees` | EmployeesListPage | `src/pages/admin/employees/EmployeesListPage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
+| `purchases/payables` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `employees` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `employees/new` | AddEmployeePage | `src/pages/admin/employees/AddEmployeePage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
 | `employees/:employeeId` | EmployeeDetailPage | `src/pages/admin/employees/EmployeeDetailPage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
 | `employees/:employeeId/role` | EmployeeRolePage | `src/pages/admin/employees/EmployeeRolePage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
@@ -88,12 +109,13 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `employees/:employeeId/salary` | EmployeeSalaryPage | `src/pages/admin/employees/EmployeeSalaryPage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
 | `employees/:employeeId/performance` | EmployeePerformancePage | `src/pages/admin/employees/EmployeePerformancePage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
 | `employees/:employeeId/invitation` | EmployeeInvitationPage | `src/pages/admin/employees/EmployeeInvitationPage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
-| `reports` | AdminReportsPage | `src/pages/admin/reports/AdminReportsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reports` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `reports/directory` | AdminReportsHubPage | `src/pages/admin/reports/AdminReportsHubPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `reports/profit` | AdminProfitReportPage | `src/pages/admin/reports/AdminProfitReportPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings` | AdminSettingsPage | `src/pages/admin/settings/AdminSettingsPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/profile` | ProfileDetailsPage | `src/pages/admin/settings/ProfileDetailsPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/security` | SecuritySettingsPage | `src/pages/admin/settings/SecuritySettingsPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
+| `settings/permissions` | AppPermissionsPage | `src/pages/admin/settings/AppPermissionsPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/preferences` | PreferencesPage | `src/pages/admin/settings/PreferencesPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/hub/branches` | AdminBranchesSectionPage | `src/pages/admin/settings/AdminBranchesSectionPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/hub/people` | AdminPeopleHubPage | `src/pages/admin/people/AdminPeopleHubPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
@@ -101,22 +123,22 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `settings/hub/people/activity` | AdminEmployeeActivityPage | `src/pages/admin/people/AdminEmployeeActivityPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/people/activity/:employeeId` | AdminEmployeeActivityDetailPage | `src/pages/admin/people/AdminEmployeeActivityDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/people/co-owners` | CoOwnersPage | `src/pages/admin/people/CoOwnersPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `settings/hub/people/co-owners/new` | CoOwnerWizardPage | `src/pages/admin/people/CoOwnerWizardPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `settings/hub/people/co-owners/new` | CoOwnerInvitePage | `src/pages/admin/people/CoOwnerInvitePage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/people/co-owners/transfer` | OwnerOwnershipTransferPage | `src/pages/admin/people/OwnerOwnershipTransferPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/people/co-owners/:grantId` | CoOwnerDetailPage | `src/pages/admin/people/CoOwnerDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/people/co-owners/:grantId/edit` | CoOwnerWizardPage | `src/pages/admin/people/CoOwnerWizardPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/roles` | RolesAccessPage | `src/pages/admin/settings/RolesAccessPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/roles/new` | RoleEditorPage | `src/pages/admin/people/RoleEditorPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `settings/roles/:roleId/members` | RoleMembersPage | `src/pages/admin/settings/RoleMembersPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/roles/:roleId` | RoleEditorPage | `src/pages/admin/people/RoleEditorPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/sales` | AdminSalesSectionPage | `src/pages/admin/sales/AdminSalesSectionPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage, voidSaleSafety |
 | `settings/hub/inventory` | AdminInventorySectionPage | `src/pages/admin/inventory/AdminInventorySectionPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, marketplaceListing, productOpeningStock, skeletonCoverage |
 | `settings/hub/customers` | AdminCustomersSectionPage | `src/pages/admin/customers/AdminCustomersSectionPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/purchases` | AdminPurchasesSectionPage | `src/pages/admin/purchases/AdminPurchasesSectionPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `settings/hub/finance` | AdminFinanceSectionPage | `src/pages/admin/finance/AdminFinanceSectionPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `settings/hub/finance` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `settings/hub/finance/record` | RecordMoneyPage | `src/pages/admin/finance/RecordMoneyPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/hub/finance/money` | MoneyStatementPage | `src/pages/admin/finance/MoneyStatementPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `settings/hub/finance/reminders` | PaymentRemindersBookPage | `src/pages/admin/finance/PaymentRemindersBookPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
-| `settings/hub/:sectionId` | SectionHubPage | `src/pages/admin/settings/SectionHubPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
+| `settings/hub/:sectionId` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
 | `settings/overview/customers` | CustomerReceivablePage | `src/pages/admin/settings/CustomerReceivablePage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/overview/suppliers` | SupplierPayablePage | `src/pages/admin/settings/SupplierPayablePage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/overview/suppliers/pending` | SupplierCreditPage | `src/pages/admin/settings/SupplierCreditPage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
@@ -124,10 +146,19 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `settings/overview/suppliers/:companyId` | SupplierDetailRedirect | `src/pages/admin/companies/CompanyDetailPage` | accessibility, adminFullAccess, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings/business` | BusinessProfilePage | `src/pages/admin/settings/BusinessProfilePage` | accessibility, accessUx, adminFullAccess, adminMicrocopy, businessProfilePapers, crossScreenSync, imageSync, marketplaceListing, roleDeleteSafety, setupCompletion, skeletonCoverage, systemDrive |
 | `settings/branches/:branchId` | BranchDetailPage | `src/pages/admin/more/BranchDetailPage` | accessibility, adminMicrocopy, crossScreenSync, education, imageSync, marketplaceListing, skeletonCoverage |
-| `activity` | ActivityLogPage | `src/pages/employee/activity/ActivityLogPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `activity` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `activity/event/:eventId` | AdminActivityEventDetailPage | `src/pages/admin/people/AdminActivityEventDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `co-owner-approvals` | CoOwnerApprovalsPage | `src/pages/co-owner/CoOwnerApprovalsPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `ownership-transfer` | CoOwnerOwnershipTransferPage | `src/pages/co-owner/CoOwnerOwnershipTransferPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
-| `notifications` | AdminNotificationsPage | `src/pages/admin/notifications/AdminNotificationsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, notificationsBranchTabs, skeletonCoverage |
+| `notifications` | WebSwitch | `src/web/WebSwitch` | crossScreenSync |
+| `notifications/delivery` | NotificationDeliveryPage | `src/pages/admin/notifications/NotificationDeliveryPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, notificationsBranchTabs, skeletonCoverage |
+| `reminders` | RemindersPage | `src/pages/admin/reminders/RemindersPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/customer` | ReminderCustomerPage | `src/pages/admin/reminders/ReminderCustomerPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/payment` | ReminderPaymentPage | `src/pages/admin/reminders/ReminderPaymentPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/recurring` | SmartReminderRulesPage | `src/pages/admin/reminders/SmartReminderRulesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/recurring/new` | RemindersPage | `src/pages/admin/reminders/RemindersPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/recurring/:ruleId` | ReminderBuilderPage | `src/pages/admin/reminders/ReminderBuilderPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reminders/:kind` | ReminderCategoryPage | `src/pages/admin/reminders/ReminderCategoryPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `alerts/credit-overrides` | CreditOverridesPage | `src/pages/admin/alerts/CreditOverridesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `alerts/credit-overrides/:customerId` | CreditOverrideDetailPage | `src/pages/admin/alerts/CreditOverrideDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `alerts/reminders` | RemindersOverviewPage | `src/pages/admin/alerts/RemindersOverviewPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
@@ -141,15 +172,27 @@ this file exists so an impact map starts from a lookup instead of fresh reconnai
 | `dashboard` | CoOwnerDashboardPage | `src/pages/co-owner/CoOwnerDashboardPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `approvals` | CoOwnerApprovalsPage | `src/pages/co-owner/CoOwnerApprovalsPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `more` | CoOwnerMorePage | `src/pages/co-owner/CoOwnerMorePage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
+| `messages` | AdminMessagesPage | `src/pages/admin/messages/AdminMessagesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `messages/:farmerId` | FarmerThreadPage | `src/pages/admin/messages/FarmerThreadPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `settings` | CoOwnerSettingsPage | `src/pages/co-owner/CoOwnerSettingsPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `team` | CoOwnerTeamPage | `src/pages/co-owner/CoOwnerTeamPage` | accessibility, crossScreenSync, imageSync, skeletonCoverage |
 | `team/new` | AddEmployeePage | `src/pages/admin/employees/AddEmployeePage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
 | `team/:employeeId` | EmployeeDetailPage | `src/pages/admin/employees/EmployeeDetailPage` | accessibility, accessUx, adminMicrocopy, crossScreenSync, employeeStatusSafety, imageSync, roleDeleteSafety, skeletonCoverage |
+| `sale` | SelectCustomerPage | `src/pages/employee/sale/SelectCustomerPage` | accessibility, crossScreenSync, doubleTapSafety, employeeStatusSafety, imageSync, skeletonCoverage, splitPayment |
+| `sales` | AdminSalesListPage | `src/pages/admin/sales/AdminSalesListPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage, voidSaleSafety |
+| `products` | ProductsListPage | `src/pages/employee/products/ProductsListPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, productOpeningStock, skeletonCoverage |
+| `customers` | CustomersListPage | `src/pages/employee/customers/CustomersListPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `purchases` | AdminPurchasesPage | `src/pages/admin/purchases/AdminPurchasesPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `reports` | AdminReportsPage | `src/pages/admin/reports/AdminReportsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `finance` | MoneyStatementPage | `src/pages/admin/finance/MoneyStatementPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `activity` | ActivityLogPage | `src/pages/employee/activity/ActivityLogPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
+| `notifications` | AdminNotificationsPage | `src/pages/admin/notifications/AdminNotificationsPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, notificationsBranchTabs, skeletonCoverage |
 | `team/activity` | AdminEmployeeActivityPage | `src/pages/admin/people/AdminEmployeeActivityPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
 | `team/activity/:employeeId` | AdminEmployeeActivityDetailPage | `src/pages/admin/people/AdminEmployeeActivityDetailPage` | accessibility, adminMicrocopy, crossScreenSync, imageSync, skeletonCoverage |
+| `search` | SearchPage | `src/pages/employee/search/SearchPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `/employee` | EmployeeLayout | `src/components/layout/EmployeeLayout` | accessibility, actionCenter, crossScreenSync, education, overlayAboveNav |
 | `dashboard` | DashboardPage | `src/pages/employee/dashboard/DashboardPage` | accessibility, actionCenter, crossScreenSync, dashboardScope, dependencyContinuity, employeeStatusSafety, imageSync, setupCompletion, skeletonCoverage |
+| `visits` | MyVisitsPage | `src/pages/employee/visits/MyVisitsPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `sales` | SalesListPage | `src/pages/employee/sales/SalesListPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage, voidSaleSafety |
 | `sales/:saleId/return` | ReturnSelectItemsPage | `src/pages/employee/returns/ReturnSelectItemsPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |
 | `sales/:saleId/return/confirm` | ReturnConfirmPage | `src/pages/employee/returns/ReturnConfirmPage` | accessibility, crossScreenSync, employeeStatusSafety, imageSync, skeletonCoverage |

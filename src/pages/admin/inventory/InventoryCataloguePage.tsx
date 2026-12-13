@@ -90,7 +90,7 @@ export default function InventoryCataloguePage() {
             onClick={() => navigate(`${base}/inventory/categories/new`)}
             data-testid="catalogue-add-category"
             className="ds-pressable w-full h-12 rounded-full flex items-center justify-center gap-2 text-14 font-bold"
-            style={{ background: "#2c2c2a", color: "var(--brand)" }}
+            style={{ background: "var(--dark-plate)", color: "var(--brand)" }}
           >
             <Plus size={17} />
             {t("categories.add")}

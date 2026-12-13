@@ -199,15 +199,26 @@ test.describe('Role deletion — assigned role revokes its access', () => {
     const anonKey = process.env.QA_SUPABASE_ANON_KEY ?? '';
     expect(url && anonKey, 'the QA project URL and anon key must be available for the direct-RPC check').toBeTruthy();
 
-    const direct = await fetch(`${url}/rest/v1/rpc/delete_role`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${session!.token}`,
-      },
-      body: JSON.stringify({ payload: { roleId: ROLE_ID } }),
-    });
+    const deleteRole = () =>
+      fetch(`${url}/rest/v1/rpc/delete_role`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+          Authorization: `Bearer ${session!.token}`,
+        },
+        body: JSON.stringify({ payload: { roleId: ROLE_ID } }),
+      });
+
+    // THE FIRST CALL MAKES THIS A REPEAT IN BOTH ATTEMPTS. Playwright re-runs `beforeAll` for a
+    // retried test, and `beforeAll` re-creates ROLE_ID — so a lane that trusted the previous test's
+    // deletion read the re-seeded role as one "revived" by the repeat call (measured 2026-12-07,
+    // run 47717067957: retry got `deleted: true, revokedFrom: 2`). Deleting once here is harmless
+    // when test 22 already removed it (that call is refused), and makes the second call a genuine
+    // repeat when it did not.
+    await deleteRole();
+
+    const direct = await deleteRole();
     const body = await direct.text();
     expect(body, 'the repeated deletion must be refused as a missing role').toContain('ROLE_NOT_FOUND_OR_NOT_AUTHORIZED');
 

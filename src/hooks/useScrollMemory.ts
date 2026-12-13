@@ -28,6 +28,20 @@ function isScrollable(el: Element): el is HTMLElement {
   return (overflow === "auto" || overflow === "scroll") && el.scrollHeight > el.clientHeight + 4;
 }
 
+/**
+ * Only the page's own scroller counts — never the sidebar.
+ *
+ * The web shell has two scrolling boxes: the screen, and the sidebar's own navigation list. The
+ * first version of this hook learned whichever box fired the first scroll, so scrolling the menu
+ * made the menu the "remembered" panel — and the next navigation set THAT panel's `scrollTop` to
+ * zero to restore the new screen's position at the top. The menu jumped to its first row every
+ * time a row was pressed. The panel is named, not guessed: the screen carries `data-app-scroll`,
+ * and the legacy browser frame is `.app-frame`.
+ */
+function isContentScroller(el: EventTarget | null): el is HTMLElement {
+  return el instanceof HTMLElement && el.matches("[data-app-scroll], .app-frame");
+}
+
 /** The panel that actually scrolls on this screen, learned from scrolls and remembered. */
 function activeScroller(): HTMLElement | null {
   if (scroller && scroller.isConnected) return scroller;
@@ -62,7 +76,7 @@ export function useScrollMemory(): void {
     let frame = 0;
     const onScroll = (event: Event) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!isContentScroller(target)) return;
       if (!isScrollable(target)) return;
       scroller = target;
       if (frame) return;

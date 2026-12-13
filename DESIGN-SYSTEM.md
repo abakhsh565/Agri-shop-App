@@ -214,3 +214,11 @@ These are defaults for every screen; apply them without being asked.
 - **Supplier terminology** — the supplier's stock purchase list is **Purchases**, one record is a
   **purchase**, and money paid is a **payment**. Never label a supplier purchase as a “bill” or the
   list “Bills” next to “Payments”; reserve “bill” for sales invoices and utility/expense bills.
+- **Prefill what the record already knows** (owner, 2026-12-03). A field never starts empty when the
+  product, supplier or customer on screen already answers it: the buying price of the pack is the
+  saved cost, the delivery's supplier is the product's own supplier, “paid now” is the full amount,
+  the rate is the party's last rate. Show the saved value and keep it editable — the point of a
+  form is to confirm and correct, not to interrogate. Only ask a question the record genuinely has
+  no answer to, and never make the person re-pick something they already picked elsewhere. (A
+  read-only line, not a picker, when the value comes from the record and changing it would only
+  invite a mistake.)

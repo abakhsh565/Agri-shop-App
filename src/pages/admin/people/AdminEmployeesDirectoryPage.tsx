@@ -9,7 +9,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { hasPermission } from "@/lib/tenantContext";
-import { staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useShopStore } from "@/stores/shopStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -100,7 +100,8 @@ export default function AdminEmployeesDirectoryPage() {
 
   // The directory is the branch you are working in. The same person can be staff in two
   // branches, and each branch opens its own roster rather than the business's whole list.
-  const visible = staffInBranch(employees, activeBranchId).filter((employee) => {
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
+  const visible = staffInBranch(employees, activeBranchId, mainBranchId).filter((employee) => {
     // The signed-in account and the original owner are not employees in this directory.
     if (employee.id === currentUserId || employee.isOriginalOwner) return false;
     if (filter !== "all" && statusOf(employee) !== filter) return false;

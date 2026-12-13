@@ -97,10 +97,13 @@ export default function LoginPage() {
 
   return (
     <AuthLayout>
-      <div className="flex flex-col flex-1 justify-between">
-        <div className="flex flex-col gap-6 p-6">
+      {/* A web door reads from the top of its own column and keeps its action under the field,
+          at the end of the line — not pinned to the bottom of the window. The phone keeps the
+          bottom action, which is where a thumb reaches. */}
+      <div className="flex flex-col flex-1 justify-between lg:justify-center lg:gap-9">
+        <div className="flex flex-col gap-6 p-6 lg:gap-7 lg:p-0">
           <div className="flex flex-col gap-2">
-            <p className="text-28 font-bold text-foreground">
+            <p className="text-28 font-bold text-foreground lg:text-32">
               {t("auth.welcomeBack")}
             </p>
             <p className="text-sm text-caption">
@@ -146,10 +149,11 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4 p-6 lg:gap-5 lg:p-0">
           <Button
             fullWidth
             size="lg"
+            className="lg:w-auto lg:self-end lg:px-8"
             onClick={handleSignIn}
             loading={loading}
             disabled={!phone.trim()}

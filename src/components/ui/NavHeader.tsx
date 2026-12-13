@@ -23,9 +23,11 @@ interface NavHeaderProps {
    * same either way — this only changes the glyph and the name a screen reader announces.
    */
   backIcon?: "arrow" | "close";
+  /** A settings sub-screen reads its title from the leading edge, beside the back arrow. */
+  align?: "center" | "start";
 }
 
-export default function NavHeader({ title, backTo, historyBack, onBack, right, noBack, backIcon = "arrow" }: NavHeaderProps) {
+export default function NavHeader({ title, backTo, historyBack, onBack, right, noBack, backIcon = "arrow", align = "center" }: NavHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   function handleBack() {
@@ -47,7 +49,12 @@ export default function NavHeader({ title, backTo, historyBack, onBack, right, n
 
   return (
     <div
-      className="flex h-[48px] items-center px-5 relative shrink-0 w-full"
+      /* A phone bar is a centred title over the whole width, because the thumb cannot reach a
+         corner. A web page header is a left-aligned title with its own action at the far end: the
+         eye starts at the page's inline start, and the border under it says where the page body
+         begins. From 1024px the same component draws that header, so every legacy screen that
+         still uses it stops reading like a stretched phone. */
+      className="flex h-[48px] items-center px-5 relative shrink-0 w-full lg:h-14 lg:px-0 lg:border-b lg:border-border lg:mb-4"
       style={{ background: "var(--background)" }}
     >
       {!noBack && (
@@ -63,7 +70,7 @@ export default function NavHeader({ title, backTo, historyBack, onBack, right, n
           // this header) put it in front of a measurement. `justify-start` is the load-bearing
           // part: the arrow must stay pinned to the 16px inset rather than drifting to the centre
           // of a wider box, which is exactly what centring it would have done.
-          className="flex items-center justify-start w-11 h-11 text-sm font-medium absolute transition-opacity active:opacity-60"
+          className="flex items-center justify-start w-11 h-11 text-sm font-medium absolute transition-opacity active:opacity-60 lg:static lg:me-1"
           // Position is logical: the box's inline start is the leading edge in both directions.
           // The glyph is always the LTR arrow; the global `[dir="rtl"]` icon rule mirrors it
           // once in Urdu. Swapping the icon here as well double-flips it back to the wrong side.
@@ -73,12 +80,16 @@ export default function NavHeader({ title, backTo, historyBack, onBack, right, n
         </button>
       )}
       <p
-        className="text-15 font-bold w-full text-center"
+        className={`text-15 font-bold w-full lg:text-start lg:ps-0 lg:text-22 ${align === "center" ? "text-center" : "text-start ps-14"}`}
         style={{ color: "var(--text-primary)" }}
       >
         {title}
       </p>
-      {right && <div className="absolute" style={{ insetInlineEnd: 16 }}>{right}</div>}
+      {right && (
+        <div className="absolute lg:static lg:ms-auto" style={{ insetInlineEnd: 16 }}>
+          {right}
+        </div>
+      )}
     </div>
   );
 }

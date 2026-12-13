@@ -42,7 +42,10 @@ export function parseInviteLink(rawUrl: string): InviteLinkTarget | null {
     return null;
   }
 
-  const isCustomScheme = url.protocol === `${APP_SCHEME}:`;
+  // `hisabpay:` is still accepted: invitations already sent with the old scheme must keep
+  // working. New links use the app's own name (`agrishop:`), and both end on the same screen.
+  const isCustomScheme =
+    url.protocol === `${APP_SCHEME}:` || url.protocol === "agrishop:";
   if (isCustomScheme) {
     // `agrishop://login?…` — with a custom scheme the ROUTE lands in `hostname`, so
     // `new URL` reads "login" as a host and leaves the pathname empty.

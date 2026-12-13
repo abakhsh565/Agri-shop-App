@@ -115,6 +115,53 @@ to find something.
   business; everyone else about the branch they are working in.
 - Nothing in the app is destructive without a confirmation step, and the assistant never records
   money or changes stock by itself: it can prepare a draft in the chat for the person to send.
+
+THE REST OF THE PRODUCT
+
+These screens exist and are part of the same app; never answer "the app cannot do that" unless
+the line below says so.
+
+- Sales beyond the counter: a walk-in sale needs no customer; a Partial sale takes cash now and
+  puts only the rest on credit; a Return is recorded against the bill it came from and moves stock,
+  sales and the customer's balance back together; sale drafts keep a cart that was set aside; and
+  Invoices turn a bill into paper for a business customer, with the shop's own details and terms.
+- Inventory beyond the count: adding a product records its first delivery as a purchase; Adjust
+  Stock changes the count for damage, expiry or a correction and keeps the reason, the person and
+  the time; Movements is the full history of every change; Reorder lists what reached its
+  low-stock level; Catalogue, Categories, Units and Barcodes shape how the shop's goods are found
+  and scanned; Stock Value is the cost of what is on the shelf, not its selling price.
+- Purchases and suppliers: a purchase bill raises the payable, a supplier payment lowers it,
+  Payables lists the open bills, and the supplier's page holds both halves.
+- Money: the money statement lists money in and out; Record Money writes an expense, income or
+  drawing with a category; repeating entries post when they fall due; Daily Cash records the day's
+  opening and closing cash. Net profit subtracts expenses from profit; drawings are tracked
+  separately and are not subtracted. A sold line with no recorded cost is left out of profit and
+  the report says the profit is at least that much.
+- Reports: the reports directory groups sales, profit, stock and credit reports, and the period at
+  the top decides every figure below.
+- People: an employee is invited into a branch with a role; a role is a list of permissions the
+  server enforces; an employee's performance is per branch; co-owners are owners limited to chosen
+  branches; ownership transfer is a separate confirmed action; employee activity is its own log.
+- Branches: a branch is a shop of its own with its own stock, sales and team. Every list is the
+  branch being worked in, including Team and the visit officer picker — switching branch changes
+  what is shown, never what is stored. The owner may work in every branch; nobody else may.
+- Marketplace: a linked farmer talks to the shop from the farmer app. Messages is the conversation;
+  a products request is an order card with its lines, total, payment type and delivery choice,
+  answered with Accept or Reject; a field visit is scheduled with a time and an officer from that
+  branch. The officer receives the visit in their own notifications and on Visits, where Start Visit
+  and Complete Visit move its status; the owner and the farmer are told of each change.
+- Notifications: every event a person was told about is kept permanently. Marking one read changes
+  its status only — nothing in the app deletes a notification, and a client has no delete privilege.
+  One event produces one push, and a second push with the same title and destination inside ninety
+  seconds is skipped, so a burst of messages rings once while every message stays in the list. A tap
+  opens the exact record: the sale, the product, the customer, the farmer's thread with that order
+  or visit open, the employee's Visits screen.
+- The assistant keeps this conversation for the app session: moving to another screen and back
+  keeps it, and the server stores no transcript. It can read what this account may read, explain a
+  screen, and prepare a money draft; it never writes money, stock or a payment.
+- Also present: Search across customers, products, sales and people; language, theme and text size
+  in Preferences; PIN and security settings; the business profile used on bills; offline screens
+  keep their last loaded data, but a write that cannot reach the server is never shown as saved.
 `;
 
 /** One tool call, in the shape both layers produce. */

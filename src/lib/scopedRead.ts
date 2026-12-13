@@ -26,12 +26,15 @@ import {
  */
 export function useScopedRows<T>(
   read: () => Promise<T[]>,
+  /** Re-read when this changes — a product id, so one screen can serve every product. */
+  key?: string | null,
 ): { rows: T[]; ready: boolean; refresh: () => void } {
   const [rows, setRows] = useState<T[]>([]);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(read);
   latest.current = read;
+  const keyRef = useRef(key);
 
   // A screen that offers "refresh" must re-read the ledger it is showing, including one that
   // was issued through this hook. Bumping the attempt re-runs the same read without dropping
@@ -40,6 +43,13 @@ export function useScopedRows<T>(
 
   useEffect(() => {
     let active = true;
+    // A different subject (another product) must not show the previous subject's rows while
+    // its own read is in flight. A refresh of the same subject keeps them, by design.
+    if (keyRef.current !== key) {
+      keyRef.current = key;
+      setRows([]);
+      setReady(false);
+    }
     (async () => {
       if (!isDataContextCurrent(captureDataContext()) && !(await whenDataContextConfirmed())) {
         // No confirmed shop or branch to read under. Settle, so the screen says what it knows
@@ -67,7 +77,7 @@ export function useScopedRows<T>(
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, key]);
 
   return { rows, ready, refresh };
 }

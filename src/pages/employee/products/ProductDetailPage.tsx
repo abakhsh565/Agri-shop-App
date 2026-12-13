@@ -5,9 +5,11 @@ import NavHeader from "@/components/ui/NavHeader";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import Photo from "@/components/ui/Photo";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Button from "@/components/ui/Button";
 import ImageCrop from "@/components/ui/ImageCrop";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
+import Sheet from "@/components/ui/Sheet";
 import { CategoryChip } from "@/components/ui/Badge";
 import { unitWord } from "@/lib/inventoryView";
 import { useProductsStore } from "@/stores/productsStore";
@@ -16,9 +18,9 @@ import { useUIStore } from "@/stores/uiStore";
 import { formatCurrency, getStockStatusColor } from "@/lib/formatters";
 import { referenceCode } from "@/lib/referenceCode";
 import { useShellBase } from "@/lib/useShellBase";
-import { hasPermission } from "@/lib/tenantContext";
+import { hasPermission, isCurrentUserOwner } from "@/lib/tenantContext";
 import { rpcDeleteProduct, rpcDeleteProductBarcode, rpcPreviewProductBarcode, rpcSetProductBarcode } from "@/lib/db";
-import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell } from "lucide-react";
+import { Pencil, TrendingUp, Barcode, Trash2, Copy, Download, Package, Camera, Loader2, Bell, ShoppingBag, History } from "lucide-react";
 import { getRecommendationsForProduct, type CustomerCropRecord } from "@/lib/recommendationEngine";
 import { loadCustomerCropRows } from "@/lib/reminderEngine";
 import RecommendationReasonLine from "@/components/recommendations/RecommendationReason";
@@ -31,6 +33,8 @@ import { useT } from "@/lib/i18n";
 import { useCatalogueStore } from "@/stores/catalogueStore";
 import { categoryDisplayName } from "@/lib/catalogue";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
+import ProductFarmerRequests from "@/components/inventory/ProductFarmerRequests";
 
 // Pesticide and spray are one shelf (0162): a row still stored under the old name reads as
 // the same word a person would say, rather than as undefined.
@@ -63,7 +67,13 @@ export default function ProductDetailPage() {
   // employee side too, and an ungranted one must not be offered at all.
   const canEditProduct = hasPermission("products.edit");
   const canAdjustStock = hasPermission("inventory.adjust");
+  const canCreateSale = hasPermission("sales.create");
+  const canViewMovements = hasPermission("inventory.view");
   const canDeleteProduct = hasPermission("products.delete");
+  // Farmer requests carry a farmer's identity and an order total, and the server answers only
+  // the owner side. The card is offered on the same rule, so an employee never sees a list they
+  // cannot act on.
+  const canSeeFarmerRequests = isCurrentUserOwner();
   // The pack's unit word comes from `lib/inventoryView`, the same one the stock screens say a
   // quantity in — so a pack reads the same here as it does on the shelf it sits on.
   const products = useProductsStore((s) => s.products);
@@ -203,7 +213,9 @@ export default function ProductDetailPage() {
           : `${product.name} deleted`,
         "success"
       );
-      navigate(`${base}/products`);
+      // `replace`: the deleted product must not stay in the history, or Back lands on this
+      // screen again with no record to show.
+      navigate(`${base}/products`, { replace: true });
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Could not delete.", "error");
     } finally {
@@ -212,7 +224,11 @@ export default function ProductDetailPage() {
     }
   }
 
-  if (!product) return productsReady ? null : <SkeletonList rows={4} />;
+  if (!product) {
+    return productsReady
+      ? <MissingRecord title={t("sale.productDetails")} backTo={`${base}/products`} />
+      : <SkeletonList rows={4} />;
+  }
   const bg = initBgColor(product.name);
 
   // Compute stock status
@@ -240,42 +256,68 @@ export default function ProductDetailPage() {
             testId="product-actions"
             title={t("sale.productDetails")}
             label={t("common.more")}
-            actions={[
-              ...(canEditProduct
-                ? [{
-                    icon: Pencil,
-                    label: t("products.editProduct"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
-                    testId: "product-action-edit",
-                  }]
-                : []),
-              ...(canAdjustStock
-                ? [{
-                    icon: TrendingUp,
-                    label: t("products.adjustStock"),
-                    onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
-                    testId: "product-action-adjust",
-                  }]
-                : []),
-              ...(canEditProduct
-                ? [{
-                    icon: Barcode,
-                    label: t("products.generateBarcode"),
-                    disabled: barcodeMinting,
-                    onClick: () =>
-                      product.barcode
-                        ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
-                        : void handleGenerateBarcode(),
-                    testId: "product-barcode-generate",
-                  }]
-                : []),
+            groups={[
+              {
+                id: "sell",
+                actions: [
+                  ...(canCreateSale
+                    ? [{
+                        icon: ShoppingBag,
+                        label: t("products.newSale"),
+                        onClick: () => navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } }),
+                        testId: "product-action-new-sale",
+                      }]
+                    : []),
+                  ...(canAdjustStock
+                    ? [{
+                        icon: TrendingUp,
+                        label: t("products.adjustStock"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/adjust`),
+                        testId: "product-action-adjust",
+                      }]
+                    : []),
+                ],
+              },
+              {
+                id: "manage",
+                actions: [
+                  ...(canViewMovements
+                    ? [{
+                        icon: History,
+                        label: t("products.movementHistory"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/movements`),
+                        testId: "product-action-movements",
+                      }]
+                    : []),
+                  ...(canEditProduct
+                    ? [{
+                        icon: Pencil,
+                        label: t("products.editProduct"),
+                        onClick: () => navigate(`${base}/inventory/${product.id}/edit`),
+                        testId: "product-action-edit",
+                      }, {
+                        icon: Barcode,
+                        label: t("products.generateBarcode"),
+                        disabled: barcodeMinting,
+                        onClick: () =>
+                          product.barcode
+                            ? navigate(`${base}/inventory/barcodes?product=${product.id}`)
+                            : void handleGenerateBarcode(),
+                        testId: "product-barcode-generate",
+                      }]
+                    : []),
+                ],
+              },
               ...(canDeleteProduct
                 ? [{
-                    icon: Trash2,
-                    label: t("products.deleteProduct"),
-                    destructive: true,
-                    onClick: () => setToDelete(true),
-                    testId: "product-action-delete",
+                    id: "danger",
+                    actions: [{
+                      icon: Trash2,
+                      label: t("products.deleteProduct"),
+                      destructive: true,
+                      onClick: () => setToDelete(true),
+                      testId: "product-action-delete",
+                    }],
                   }]
                 : []),
             ]}
@@ -283,10 +325,15 @@ export default function ProductDetailPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
-        {/* ── HERO CARD: Image + Name + Category + Stock Badge ── */}
+      {/* One column, at every width (owner, 2026-12-12). The page used to put the pack's identity
+          in a side rail and its record beside it; a rail of labels and figures next to another
+          column made the reader zig-zag across the screen and left half the width empty. Every
+          block now runs the full width, top to bottom, in the order it is read: what it is, what
+          it costs and holds, the orders waiting on it, the sizes, then who wants it. */}
+      <div className="flex w-full flex-col gap-4 px-4 pt-4 pb-8 lg:px-0 lg:pt-0">
+        {/* ── HERO CARD: Image + Name + Category + Live + Stock ── */}
         <div
-          className="rounded-[var(--radius-card)] p-4 flex gap-3 items-center"
+          className="rounded-[var(--radius-card)] p-4 flex gap-3.5 items-center"
           style={{ background: "var(--tone-card)" }}
         >
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
@@ -294,10 +341,10 @@ export default function ProductDetailPage() {
             <Photo
               src={product.imageUrl}
               alt={product.name}
-              className="size-14 rounded-[var(--radius-tile)] object-cover"
+              className="size-16 rounded-[var(--radius-tile)] object-cover"
               fallback={
                 <div
-                  className="size-14 rounded-[var(--radius-tile)] flex items-center justify-center text-xl font-bold"
+                  className="size-16 rounded-[var(--radius-tile)] flex items-center justify-center text-lg font-bold"
                   style={{ background: bg + "22", color: bg }}
                 >
                   {product.name.charAt(0)}
@@ -306,20 +353,24 @@ export default function ProductDetailPage() {
             />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-base font-bold truncate" style={{ color: "var(--text-primary)" }}>{product.name}</p>
-            {/* The supplier alone. The category already has its own chip on the line below,
-                so naming it here too read as the same fact stated twice on one card. */}
-            <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>
-              {product.company}
-            </p>
-            {/* The record's own name, on the record's own page — never on a card in a list, where
-                it competes with the facts the row exists to show. A pack's SKU belongs to the
-                pack, and the barcode below is the product's own printed identity, so this line is
-                the reference code and nothing else. */}
-            <p className="text-10 tabular-nums" style={{ color: "var(--text-tertiary)" }}>
-              {referenceCode("product", product.id)}
-            </p>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <p className="text-lg font-bold leading-tight truncate" style={{ color: "var(--text-primary)" }}>{product.name}</p>
+            {/* Supplier and the pack's own reference on one baseline: both answer "which pack
+                is this?" and stacking them spent a line to say one thing. */}
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-12" style={{ color: "var(--text-secondary)" }}>
+                {product.company}
+              </span>
+              <span className="shrink-0" style={{ color: "var(--text-tertiary)" }} aria-hidden>
+                ·
+              </span>
+              <span
+                className="shrink-0 text-11 tabular-nums"
+                style={{ color: "var(--text-tertiary)" }}
+              >
+                {referenceCode("product", product.id)}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2 flex-wrap">
               {/* The shop's own shelf when the product is filed on one (0259); the fixed kind
                   still answers for a row that predates it. */}
               <CategoryChip
@@ -329,9 +380,20 @@ export default function ProductDetailPage() {
                     : t(CATEGORY_LABEL_KEY[product.category] as any)
                 }
               />
+              {/* The same `marketplaceListed` switch the list reads, as plain green text: the
+                  category and the channel state belong on one line, not in two blocks. */}
+              {product.marketplaceListed && (
+                <span
+                  className="text-10 font-semibold whitespace-nowrap"
+                  style={{ color: "var(--brand-dark)" }}
+                  data-testid="product-live-context"
+                >
+                  {t("products.liveOnFarmerApp")}
+                </span>
+              )}
               <span
-                className="text-10 font-bold px-2 py-0.5 rounded-full"
-                style={{ color: stockColor, background: stockColor + "22" }}
+                className="ms-auto text-10 font-semibold whitespace-nowrap"
+                style={{ color: stockColor }}
               >
                 {stockStatusLabel(stockStatus, t)}
               </span>
@@ -339,34 +401,68 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* ── QUICK INFO: Price + Stock + Variants in a clean row ── */}
+        {/* ── QUICK INFO: price, stock and pack count, one fact under the next ──
+            Three figures in a row read as a table without headers once the window narrows; as
+            stacked rows, each label sits directly above the number it explains. */}
         <div
-          className="rounded-[var(--radius-card)] p-4 grid grid-cols-3 gap-3"
+          className="rounded-[var(--radius-card)] p-4 flex flex-col"
           style={{ border: "1px solid var(--divider)" }}
         >
-          <div className="text-center">
+          <div className="flex items-center justify-between gap-3 py-1.5">
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>{t("products.price")}</p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {prices.length > 1
                 ? `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`
                 : formatCurrency(minPrice)}
             </p>
           </div>
-          <div className="text-center" style={{ borderLeft: "1px solid var(--divider)", borderRight: "1px solid var(--divider)" }}>
+          <div
+            className="flex items-center justify-between gap-3 py-1.5"
+            style={{ borderTop: "1px solid var(--divider)" }}
+          >
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
               {t("products.stock")}
             </p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {t("common.itemsCount", { count: String(totalStock) })}
             </p>
           </div>
-          <div className="text-center">
+          <div
+            className="flex items-center justify-between gap-3 py-1.5"
+            style={{ borderTop: "1px solid var(--divider)" }}
+          >
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>{t("products.variantsLabel")}</p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {product.variants.length}
             </p>
           </div>
         </div>
+
+        {/* ── FARMER APP REQUESTS: the orders waiting on THIS pack ── */}
+        <div className="min-w-0">
+          <ProductFarmerRequests
+            productId={product.id}
+            productName={product.name}
+            enabled={canSeeFarmerRequests}
+          />
+        </div>
+
+        {/* The product is already chosen, so a sale started here opens its pack counters
+            directly. Starting a walk-in draft first means the item cannot land in another
+            customer's half-finished sale (the cart keeps several). */}
+        {canCreateSale && (
+          <Button
+            fullWidth
+            className="w-full"
+            onClick={() =>
+              navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } })
+            }
+            testId="product-new-sale"
+          >
+            <ShoppingBag size={16} className="me-2" />
+            {t("products.newSale")}
+          </Button>
+        )}
 
         {/* ── BARCODE (inside product card if exists) ── */}
         {product.barcode && (
@@ -438,7 +534,7 @@ export default function ProductDetailPage() {
             shopkeeper reads before anything else about it — the price it sells at and how much
             of it is on the shelf. The quantity is coloured by its own state, so "0 bottles"
             cannot be read as healthy, and the row opens the pack where a quantity is adjusted. */}
-        <div>
+        <div className="min-w-0">
           {/* "Pack sizes", not "Variants": the tile above already counts the variants, and two
               headings with the same word on one screen read as two different lists. */}
           {/* The same muted group label the customers card below uses, not a second heading
@@ -470,7 +566,7 @@ export default function ProductDetailPage() {
                         </span>
                         <span
                           className="text-10 font-bold px-2 py-0.5 rounded-full"
-                          style={{ color: vColor, background: vColor + "22" }}
+                          style={{ color: vColor, background: "var(--surface-2)" }}
                         >
                           {stockStatusLabel(vStatus, t)}
                         </span>
@@ -492,24 +588,15 @@ export default function ProductDetailPage() {
         </div>
 
         {/* ── CUSTOMERS LIKELY TO WANT THIS ── */}
-        <ProductCustomerRecommendations productId={product.id} />
+        <div className="min-w-0">
+          <ProductCustomerRecommendations productId={product.id} />
+        </div>
 
       </div>
 
-      {/* Edit Product Bottom Sheet */}
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setEditing(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div
-            className="relative w-full max-w-md rounded-t-[24px] p-6 pb-8 animate-slide-up"
-            style={{ background: "var(--tone-sheet)", border: "1px solid var(--divider)", borderBottom: "none" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Handle bar */}
-            <div className="flex justify-center mb-4">
-              <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-            </div>
-            <p className="text-base font-bold text-center mb-5" style={{ color: "var(--text-primary)" }}>{t("products.editProduct")}</p>
+      {/* Edit Product — the shared sheet, so every form keeps the same anatomy. */}
+      <Sheet open={editing} title={t("products.editProduct")} onClose={() => setEditing(false)} draggable>
+          <div className="px-6 pb-8 flex flex-col">
             {/* Image in popup */}
             <div className="flex flex-col items-center mb-5">
               <div className="relative">
@@ -555,8 +642,7 @@ export default function ProductDetailPage() {
               >{saving ? t("common.saving") : t("common.save")}</button>
             </div>
           </div>
-        </div>
-      )}
+      </Sheet>
 
       <ConfirmDialog
         open={toDelete}

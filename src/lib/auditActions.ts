@@ -40,6 +40,21 @@ export const AUDIT_ACTION_KEYS: Record<string, string> = {
   branch_selected: "audit.branchSelected",
 };
 
+export type AuditCategory = "money" | "stock" | "team" | "settings";
+
+/**
+ * The filter a recorded action belongs to. The categories are the four kinds of change an owner
+ * checks on this screen; an unknown action stays visible under `settings` rather than vanishing.
+ */
+export function auditCategory(action: string): AuditCategory {
+  if (/sale|payment|return|refund|void|purchase|finance|expense|income|drawing|salary|invoice/i.test(action)) {
+    return "money";
+  }
+  if (/stock|product|inventory|batch/i.test(action)) return "stock";
+  if (/employee|role|membership|co_owner|access/i.test(action)) return "team";
+  return "settings";
+}
+
 /** Actions with a business consequence — the only ones an employee history lists. */
 const BUSINESS_ACTIONS = new Set(
   Object.keys(AUDIT_ACTION_KEYS).filter((action) => action !== "branch_selected"),

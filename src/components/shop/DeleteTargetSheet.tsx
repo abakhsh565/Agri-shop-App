@@ -165,16 +165,31 @@ export default function DeleteTargetSheet({
   const isAccount = subject.kind === "account";
   const P = isAccount ? "account.delete" : "branches.delete";
 
-  const [step, setStep] = useState<Step>(1);
+  /**
+   * The whole flow, as one state.
+   *
+   * `step`, `busy`, `sending`, `error` and `done` were five independent variables for one
+   * four-step machine, so the sheet could describe step 4 without a result, step 2 with a
+   * verification error left over from step 3, or both "sending a code" and "verifying one".
+   * Here each phase carries only the flags that can exist in it, and a transition necessarily
+   * drops the previous phase's error, spinner and result.
+   */
+  type DeletePhase =
+    | { step: 1 }
+    | { step: 2; sending: boolean; error: string | null }
+    | { step: 3; sending: boolean; verifying: boolean; error: string | null }
+    | { step: 4; result: { name: string; fallbackName: string } };
+  const [phase, setPhase] = useState<DeletePhase>({ step: 1 });
   const [understood, setUnderstood] = useState(false);
   const [reason, setReason] = useState<(typeof REASONS)[number] | null>(null);
   const [feedback, setFeedback] = useState("");
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [done, setDone] = useState<{ name: string; fallbackName: string } | null>(null);
+  const step = phase.step;
+  const busy = phase.step === 3 && phase.verifying;
+  const sending = (phase.step === 2 || phase.step === 3) && phase.sending;
+  const error = "error" in phase ? phase.error : null;
+  const done = phase.step === 4 ? phase.result : null;
   /**
    * One attempt at a time, in refs rather than state: state is still `false` for the second
    * tap of a double tap inside the same task, and this is the one screen in the app where a
@@ -198,31 +213,32 @@ export default function DeleteTargetSheet({
   async function goToCode() {
     if (sendingRef.current) return;
     sendingRef.current = true;
-    setError(null);
-    setSending(true);
+    setPhase({ step: 2, sending: true, error: null });
     const result = await sendOTP(phone);
     sendingRef.current = false;
-    setSending(false);
     if (!result.success) {
-      setError(t(`${P}.sendFailed`));
+      setPhase({ step: 2, sending: false, error: t(`${P}.sendFailed`) });
       return;
     }
-    setStep(3);
+    setPhase({ step: 3, sending: false, verifying: false, error: null });
     setCooldown(30);
   }
 
   async function resend() {
     if (sendingRef.current || cooldown > 0) return;
     sendingRef.current = true;
-    setError(null);
-    setSending(true);
+    setPhase((current) =>
+      current.step === 3 ? { ...current, sending: true, error: null } : current,
+    );
     const result = await sendOTP(phone);
     sendingRef.current = false;
-    setSending(false);
     if (!result.success) {
-      setError(t(`${P}.sendFailed`));
+      setPhase((current) =>
+        current.step === 3 ? { ...current, sending: false, error: t(`${P}.sendFailed`) } : current,
+      );
       return;
     }
+    setPhase((current) => (current.step === 3 ? { ...current, sending: false } : current));
     setCooldown(30);
     addToast(t(`${P}.sent`), "success");
   }
@@ -235,14 +251,17 @@ export default function DeleteTargetSheet({
   async function confirmDelete() {
     if (busyRef.current) return;
     busyRef.current = true;
-    setError(null);
-    setBusy(true);
+    setPhase({ step: 3, sending: false, verifying: true, error: null });
 
     const codeOk = await verifyConfirmOTP(phone, code);
     if (!codeOk) {
       busyRef.current = false;
-      setBusy(false);
-      setError(t("branches.delete.wrongCode"));
+      setPhase({
+        step: 3,
+        sending: false,
+        verifying: false,
+        error: t("branches.delete.wrongCode"),
+      });
       return;
     }
 
@@ -262,15 +281,21 @@ export default function DeleteTargetSheet({
     const archiveReason = [reason ? t(reason) : "", feedback.trim()].filter(Boolean).join(" — ");
     const result = await archiveBranch(subject.id, archiveReason);
     busyRef.current = false;
-    setBusy(false);
 
     if (!result.ok || !result.archived) {
-      setError(refusalText(result.code));
+      setPhase({
+        step: 3,
+        sending: false,
+        verifying: false,
+        error: refusalText(result.code),
+      });
       return;
     }
 
-    setDone({ name: result.archived.name, fallbackName: result.archived.fallbackName });
-    setStep(4);
+    setPhase({
+      step: 4,
+      result: { name: result.archived.name, fallbackName: result.archived.fallbackName },
+    });
   }
 
   /**
@@ -432,7 +457,7 @@ export default function DeleteTargetSheet({
               variant="danger"
               className="mt-4"
               disabled={!understood}
-              onClick={() => setStep(2)}
+              onClick={() => setPhase({ step: 2, sending: false, error: null })}
               testId="delete-continue"
             >
               {t(`${P}.continue`)}
@@ -513,7 +538,7 @@ export default function DeleteTargetSheet({
             </Button>
             <button
               type="button"
-              onClick={() => { setError(null); setStep(1); }}
+              onClick={() => setPhase({ step: 1 })}
               data-testid="delete-back-2"
               className="mt-2 w-full h-10 text-12 ds-pressable"
               style={{ color: "var(--text-secondary)" }}
@@ -537,7 +562,16 @@ export default function DeleteTargetSheet({
               {t("branches.delete.codeLabel")}
             </p>
             <div className="mt-2">
-              <OTPInput value={code} onChange={(v) => { setCode(v); setError(null); }} error={!!error} />
+              <OTPInput
+                value={code}
+                onChange={(v) => {
+                  setCode(v);
+                  setPhase((current) =>
+                    current.step === 3 ? { ...current, error: null } : current,
+                  );
+                }}
+                error={!!error}
+              />
             </div>
 
             {error && (
@@ -574,7 +608,10 @@ export default function DeleteTargetSheet({
             </button>
             <button
               type="button"
-              onClick={() => { setError(null); setCode(""); setStep(2); }}
+              onClick={() => {
+                setCode("");
+                setPhase({ step: 2, sending: false, error: null });
+              }}
               data-testid="delete-back-3"
               className="w-full h-9 text-12 ds-pressable"
               style={{ color: "var(--text-secondary)" }}

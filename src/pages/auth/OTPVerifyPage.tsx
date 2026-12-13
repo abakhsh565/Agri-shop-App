@@ -202,7 +202,7 @@ export default function OTPVerifyPage() {
           ~40% less height than the screen. Everything on this screen is sized by the type scale
           and the space tokens: nothing needs to scroll at phone sizes. */}
       <div
-        className="ds-auth-screen flex flex-col justify-start px-6 flex-1 min-h-0"
+        className="ds-auth-screen flex flex-col justify-start px-6 flex-1 min-h-0 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 20px)", paddingBlock: "var(--auth-pad, 16px)" }}
       >
         <div className="flex flex-col gap-2 text-center">
@@ -230,10 +230,10 @@ export default function OTPVerifyPage() {
           error={!!error}
         />
 
-        {error && <p className="text-sm text-[#ef4444] text-center">{error}</p>}
+        {error && <p className="text-sm text-[var(--error)] text-center">{error}</p>}
 
         {expired && (
-          <p className="text-sm text-[#ef4444] text-center">{t("auth.codeExpired")}</p>
+          <p className="text-sm text-[var(--error)] text-center">{t("auth.codeExpired")}</p>
         )}
 
         {loading && (

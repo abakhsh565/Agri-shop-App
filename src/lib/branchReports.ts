@@ -120,6 +120,276 @@ export function useBranchPeriodReport(from: string, to: string, refreshKey?: str
   return { rows, failed, retry };
 }
 
+/**
+ * The sales line behind the laptop dashboard, one bucket at a time.
+ *
+ * `get_sales_series` (0387) reads the same window and the same readable branches as the period
+ * report, so the chart and the totals above it cannot describe two different businesses. A single
+ * day comes back by the hour and a longer window by the day; `slot` is a Pakistan wall-clock
+ * timestamp with no offset, printed as `YYYY-MM-DDTHH:mm:ss`.
+ */
+export interface SalesSeriesPoint {
+  slot: string;
+  gross: number;
+  bills: number;
+  credit: number;
+}
+
+export function useSalesSeries(from: string, to: string, refreshKey?: string): {
+  rows: SalesSeriesPoint[] | null;
+  failed: boolean;
+} {
+  const [rows, setRows] = useState<SalesSeriesPoint[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setRows(null);
+    setFailed(false);
+    void supabase
+      .rpc("get_sales_series", { p_from: from, p_to: to })
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          setFailed(true);
+          return;
+        }
+        setRows(
+          ((data as Array<{ slot: string; gross: number | string; bills: number | string; credit: number | string }> | null) ?? []).map(
+            (row) => ({
+              slot: row.slot,
+              gross: Number(row.gross ?? 0),
+              bills: Number(row.bills ?? 0),
+              credit: Number(row.credit ?? 0),
+            }),
+          ),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [from, to, refreshKey]);
+
+  return { rows, failed };
+}
+
+/** The records the setup checklist is ticked by, counted for the working branch (0393). */
+export interface SetupProgress {
+  products: number;
+  customers: number;
+  team: number;
+  sales: number;
+  creditLimits: number;
+  branches: number;
+}
+
+export function useSetupProgress(refreshKey?: string): {
+  progress: SetupProgress | null;
+  failed: boolean;
+} {
+  const [progress, setProgress] = useState<SetupProgress | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    void supabase.rpc("get_setup_progress").then(({ data, error }) => {
+      if (!live) return;
+      if (error) {
+        setFailed(true);
+        return;
+      }
+      const row = (data ?? {}) as Record<string, number | string>;
+      setProgress({
+        products: Number(row.products ?? 0),
+        customers: Number(row.customers ?? 0),
+        team: Number(row.team ?? 0),
+        sales: Number(row.sales ?? 0),
+        creditLimits: Number(row.creditLimits ?? 0),
+        branches: Number(row.branches ?? 0),
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [refreshKey]);
+
+  return { progress, failed };
+}
+
+/**
+ * One bill, as the transactions screen reads it (0388).
+ *
+ * The row carries the branch it was billed in, because the screen shows the whole business and a
+ * reader must be able to see which shop a line belongs to. `customerName` is the name the bill
+ * was written with; it is a snapshot, so a renamed customer cannot silently rewrite history.
+ */
+export interface TransactionRow {
+  saleId: string;
+  saleNumber: string;
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  employeeId: string | null;
+  employeeName: string;
+  branchId: string;
+  branchName: string;
+  createdAt: string;
+  total: number;
+  paid: number;
+  due: number;
+  method: string;
+  isVoided: boolean;
+}
+
+interface RawTransactionRow {
+  sale_id: string;
+  sale_number: string;
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone: string | null;
+  employee_id: string | null;
+  employee_name: string;
+  branch_id: string;
+  branch_name: string;
+  created_at: string;
+  total: number | string;
+  paid: number | string;
+  due: number | string;
+  method: string;
+  is_voided: boolean;
+}
+
+/**
+ * The bills of one window, for every branch the account may read.
+ *
+ * This is a database read on purpose: the session's sales store is scoped by row-level security
+ * to the branch it is standing in, so a list built on it could show 0 bills under a dashboard
+ * total that summed the whole business. `rows` is null until the answer lands, so "still reading"
+ * and "nothing sold" cannot be drawn as the same thing.
+ */
+export function useTransactions(from: string, to: string, refreshKey?: string): {
+  rows: TransactionRow[] | null;
+  failed: boolean;
+} {
+  const [rows, setRows] = useState<TransactionRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setRows(null);
+    setFailed(false);
+    void supabase
+      .rpc("get_transactions", { p_from: from, p_to: to })
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          setFailed(true);
+          return;
+        }
+        setRows(
+          ((data as RawTransactionRow[] | null) ?? []).map((row) => ({
+            saleId: row.sale_id,
+            saleNumber: row.sale_number,
+            customerId: row.customer_id,
+            customerName: row.customer_name,
+            customerPhone: row.customer_phone,
+            employeeId: row.employee_id,
+            employeeName: row.employee_name,
+            branchId: row.branch_id,
+            branchName: row.branch_name,
+            createdAt: row.created_at,
+            total: Number(row.total ?? 0),
+            paid: Number(row.paid ?? 0),
+            due: Number(row.due ?? 0),
+            method: row.method,
+            isVoided: Boolean(row.is_voided),
+          })),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [from, to, refreshKey]);
+
+  return { rows, failed };
+}
+
+/** One row of the report's rankings, read across every branch the caller may see. */
+export interface RankedProduct {
+  name: string;
+  qty: number;
+  value: number;
+  store: string;
+}
+
+export interface RankedCustomer {
+  name: string;
+  bills: number;
+  value: number;
+}
+
+interface RawRankings {
+  products?: { name: string; qty: number | string; value: number | string; store?: string }[];
+  customers?: { name: string; bills: number | string; value: number | string }[];
+}
+
+/**
+ * The report's two rankings, for the same window and the same rule as its totals.
+ *
+ * Before this, the lists were grouped from the session's own sales feed — one branch — under
+ * four figures read across the business. `null` means "not read yet", `failed` means the read
+ * did not happen; neither is an empty list.
+ */
+export function useBusinessRankings(from: string, to: string): {
+  products: RankedProduct[] | null;
+  customers: RankedCustomer[] | null;
+  failed: boolean;
+} {
+  const [products, setProducts] = useState<RankedProduct[] | null>(null);
+  const [customers, setCustomers] = useState<RankedCustomer[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setProducts(null);
+    setCustomers(null);
+    setFailed(false);
+    void supabase
+      // Every argument is sent: a function added after the API's schema cache was built is
+      // resolved by its full signature, and an omitted argument reads as a missing function.
+      .rpc("get_business_rankings", { p_from: from, p_to: to, p_limit: 8 })
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          setFailed(true);
+          return;
+        }
+        const answer = (data ?? {}) as RawRankings;
+        setProducts(
+          (answer.products ?? []).map((row) => ({
+            name: row.name,
+            qty: Number(row.qty ?? 0),
+            value: Number(row.value ?? 0),
+            store: row.store ?? "",
+          })),
+        );
+        setCustomers(
+          (answer.customers ?? []).map((row) => ({
+            name: row.name,
+            bills: Number(row.bills ?? 0),
+            value: Number(row.value ?? 0),
+          })),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [from, to]);
+
+  return { products, customers, failed };
+}
+
 /** The cash answer for the same window. Nulls are permissions, not empty tills. */
 export function useBranchCash(from: string, to: string): {
   rows: BranchCash[] | null;

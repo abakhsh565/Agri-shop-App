@@ -131,6 +131,19 @@ describe('Re-entry protection', () => {
     expect(missing, 'a confirmed action lost its re-entry protection').toEqual([]);
   });
 
+  it('Add Product checks the ref before clearing the save state', () => {
+    // Clearing the state at the top of the submit is how a second tap used to put the spinner
+    // back to idle while the first request was still running. The guard must come first.
+    const src = read(path.join(process.cwd(), 'src/pages/admin/inventory/AddProductPage.tsx'));
+    const submit = src.slice(src.indexOf('async function handleSave()'));
+    const guard = submit.indexOf('if (savingRef.current) return;');
+    const idle = submit.indexOf('setSave({ phase: "idle" })');
+
+    expect(guard, 'the ref guard must stay in the submit').toBeGreaterThan(-1);
+    expect(idle, 'the submit must still clear an old error').toBeGreaterThan(-1);
+    expect(guard, 'a second tap must not clear the state before the guard').toBeLessThan(idle);
+  });
+
   it('submits that claim an idempotency key keep sending it', () => {
     const missing = KEY_CLAIMING.filter((file) => {
       const abs = path.join(process.cwd(), file);

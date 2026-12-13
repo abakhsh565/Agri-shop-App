@@ -20,7 +20,7 @@ import BranchSwitchChip from "@/components/shop/BranchSwitchChip";
 import DateRangeSheet from "@/components/ui/DateRangeSheet";
 import ListRow from "@/components/ui/ListRow";
 import Sheet from "@/components/ui/Sheet";
-import { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import RollingNumber from "@/components/ui/RollingNumber";
 import SalesActivitySheet, { type SalesActivityKind } from "@/components/sales/SalesActivitySheet";
@@ -1015,78 +1015,109 @@ export default function AdminSalesSectionPage() {
         onClose={() => setOpenSheet(null)}
       />
 
-      {/* ── Report options, behind the dots in the header ─────────────────────────── */}
-      <Sheet
+      {/* ── Report options, behind the dots in the header. The app's one action-sheet
+          grammar: grouped cards, no heading repeating the screen behind it. ─────────── */}
+      <SectionActionsSheet
         open={optionsOpen}
-        title={t("sales.reportOptions")}
         onClose={() => setOptionsOpen(false)}
-        closeButton={false}
-      >
-        <div className="pt-1 pb-2">
-          <ListRow
-            testId="report-option-range"
-            icon={CalendarRange}
-            title={t("sales.changeDateRange")}
-            description={t("sales.changeDateRangeHint")}
-            trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
-            onClick={() => {
-              setOptionsOpen(false);
-              setRangeOpen(true);
-            }}
-          />
-          <ListRow
-            testId="report-option-export"
-            icon={Download}
-            title={t("sales.exportReport")}
-            description={t("sales.exportReportHint")}
-            trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
-            onClick={() => {
-              setOptionsOpen(false);
-              setExportOpen(true);
-            }}
-          />
-          <ListRow
-            testId="report-option-share"
-            icon={Share}
-            title={t("sales.shareReport")}
-            description={t("sales.shareReportHint")}
-            trailing={<ChevronRight size={14} style={{ color: "var(--text-secondary)" }} className="shrink-0" />}
-            onClick={() => void shareReport()}
-          />
-          <ListRow
-            testId="report-option-refresh"
-            icon={RotateCw}
-            title={t("sales.refreshReport")}
-            description={t("sales.refreshReportHint")}
-            onClick={() => void refreshReport()}
-          />
-        </div>
-      </Sheet>
+        title={t("sales.reportOptions")}
+        groups={[
+          {
+            id: "report",
+            title: "",
+            actions: [
+              {
+                id: "range",
+                icon: CalendarRange,
+                title: t("sales.changeDateRange"),
+                description: t("sales.changeDateRangeHint"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  setRangeOpen(true);
+                },
+              },
+              {
+                id: "export",
+                icon: Download,
+                title: t("sales.exportReport"),
+                description: t("sales.exportReportHint"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  setExportOpen(true);
+                },
+              },
+              {
+                id: "share",
+                icon: Share,
+                title: t("sales.shareReport"),
+                description: t("sales.shareReportHint"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  void shareReport();
+                },
+              },
+              {
+                id: "refresh",
+                icon: RotateCw,
+                title: t("sales.refreshReport"),
+                description: t("sales.refreshReportHint"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  void refreshReport();
+                },
+              },
+            ],
+          },
+          {
+            id: "go",
+            title: "",
+            actions: [
+              {
+                id: "new-sale",
+                icon: ReceiptText,
+                title: t("sale.newSale"),
+                description: t("sales.newSaleHint"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  navigate(`${base}/sale`);
+                },
+              },
+              {
+                id: "history",
+                icon: Store,
+                title: t("history.sales"),
+                onClick: () => {
+                  setOptionsOpen(false);
+                  navigate(`${base}/history/sales`);
+                },
+              },
+            ],
+          },
+        ]}
+      />
 
       {/* ── Export: two formats the app can really produce ────────────────────────── */}
-      <Sheet
+      <SectionActionsSheet
         open={exportOpen}
-        title={t("sales.exportReport")}
         onClose={() => setExportOpen(false)}
-        closeButton={false}
-      >
-        <div className="pt-1 pb-2">
-          <ListRow
-            testId="export-report-csv"
-            icon={FileSpreadsheet}
-            title={t("sales.exportExcel")}
-            description={t("sales.exportExcelHint")}
-            onClick={downloadCsv}
-          />
-          <ListRow
-            testId="export-report-pdf"
-            icon={FileText}
-            title={t("sales.exportPdf")}
-            description={t("sales.exportPdfHint")}
-            onClick={exportPdf}
-          />
-        </div>
-      </Sheet>
+        title={t("sales.exportReport")}
+        actions={[
+          {
+            id: "csv",
+            icon: FileSpreadsheet,
+            title: t("sales.exportExcel"),
+            description: t("sales.exportExcelHint"),
+            onClick: downloadCsv,
+          },
+          {
+            id: "pdf",
+            icon: FileText,
+            title: t("sales.exportPdf"),
+            description: t("sales.exportPdfHint"),
+            onClick: exportPdf,
+          },
+        ]}
+      />
 
       {/* ── One bucket of the line: its exact figures, not the axis's shape ────────── */}
       <Sheet

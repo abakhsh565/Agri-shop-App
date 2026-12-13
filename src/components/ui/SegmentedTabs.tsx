@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSwipeNavigation, type SwipeDirection } from "@/hooks/useSwipeNavigation";
+import { registerSwipeStepper, type SwipeStepper } from "@/lib/swipeTabs";
 
 export interface SegmentedTab<K extends string = string> {
   key: K;
@@ -72,6 +74,32 @@ export default function SegmentedTabs<K extends string>({
   // left edge would suggest a change that did not happen.
   const [settled, setSettled] = useState(false);
 
+  /**
+   * Swipe moves the control too. The same gesture that changes a section on the tab bar changes
+   * the selected tab here, so a reader never has to aim at a 40px pill after getting used to
+   * swiping everywhere else. A swipe over this screen's body reaches the same stepper through
+   * `registerSwipeStepper`, because the screen's content belongs to the shell, not to this bar.
+   */
+  const step = useCallback<SwipeStepper>(
+    (direction) => {
+      const index = items.findIndex((item) => item.key === value);
+      if (index < 0) return false;
+      const target = items[index + (direction === "next" ? 1 : -1)];
+      if (!target) return false;
+      onChange(target.key);
+      return true;
+    },
+    [items, value, onChange],
+  );
+
+  // Registered once: the stepper reads the current tab through a ref, so a re-render never
+  // reorders the registry or briefly leaves the screen without one.
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => registerSwipeStepper((direction) => stepRef.current(direction), trackRef.current), []);
+
+  const swipe = useSwipeNavigation({ onSwipe: (direction) => void step(direction) });
+
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -98,6 +126,7 @@ export default function SegmentedTabs<K extends string>({
         data-testid={testId}
         className={`relative flex items-stretch ${className}`}
         style={{ borderBottom: "1px solid var(--hairline)" }}
+        {...swipe}
       >
         {pill && (
           <span
@@ -154,6 +183,7 @@ export default function SegmentedTabs<K extends string>({
       data-testid={testId}
       className={`relative flex items-center gap-1 rounded-full ${className}`}
       style={{ background: "var(--tone-sunken)", height: 48, padding: 4 }}
+      {...swipe}
     >
       {pill && (
         <span

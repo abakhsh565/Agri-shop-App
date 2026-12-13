@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import { SkeletonList } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { formatCurrencyExact, formatDate } from "@/lib/formatters";
 import { displayDate } from "@/components/ui/DateField";
 import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
@@ -98,19 +98,21 @@ export default function InvoiceDetailPage() {
   const tone = STATUS_TONE[invoice.status] ?? STATUS_TONE.unpaid;
   const reminder = [
     `${t("invoice.reminderGreeting")} ${invoice.customer_name},`,
-    `${invoice.invoice_number} · ${formatCurrency(invoice.total)}`,
+    `${invoice.invoice_number} · ${formatCurrencyExact(invoice.total)}`,
     due > 0
-      ? `${t("invoice.balanceDue")}: ${formatCurrency(due)}${invoice.due_date ? ` · ${t("invoice.dueWas")} ${displayDate(invoice.due_date)}` : ""}`
+      ? `${t("invoice.balanceDue")}: ${formatCurrencyExact(due)}${invoice.due_date ? ` · ${t("invoice.dueWas")} ${displayDate(invoice.due_date)}` : ""}`
       : t("invoice.alreadyCleared"),
   ].join("\n");
 
   return (
-    <div className="flex flex-col bg-background w-full min-h-full pb-8">
+    /* One column, at every width (owner, 2026-12-12): the customer and the status, then the
+       lines, then the totals, then the actions, in the order a bill is read. */
+    <div className="flex flex-col bg-background w-full min-h-full pb-8 lg:px-0">
       <StatusBar />
       <NavHeader title={invoice.invoice_number} />
 
       {/* The bill's own identity, then what the customer is. */}
-      <div className="px-4 pt-1">
+      <div className="px-4 pt-1 lg:px-0">
         <ListCard>
           <ListRow
             tile={
@@ -136,7 +138,7 @@ export default function InvoiceDetailPage() {
         </ListCard>
       </div>
 
-      <div className="px-4 pt-3 flex flex-col gap-1">
+      <div className="px-4 pt-3 flex flex-col gap-1 lg:px-0">
         <p className="text-12" style={{ color: "var(--text-secondary)" }}>
           {t(invoiceTypeKey(invoice.invoice_type ?? "sale"))}
         </p>
@@ -152,7 +154,7 @@ export default function InvoiceDetailPage() {
       </div>
 
       {/* Lines */}
-      <div className="px-4 pt-4">
+      <div className="px-4 pt-4 lg:px-0">
         <p className="ds-section-label mb-2" style={{ color: "var(--text-secondary)" }}>{t("invoice.items")}</p>
         <div className="rounded-[var(--radius-card)] p-3 flex flex-col gap-3" style={{ background: "var(--surface-2)" }}>
           {(invoice.items ?? []).map((item, i) => (
@@ -160,12 +162,12 @@ export default function InvoiceDetailPage() {
               <div className="min-w-0">
                 <p className="text-13 font-medium truncate" style={{ color: "var(--text-primary)" }}>{item.description}</p>
                 <p className="text-11 tabular-nums" style={{ color: "var(--text-secondary)" }}>
-                  {item.qty} × {formatCurrency(item.unit_price)}
-                  {item.discount > 0 ? ` · -${formatCurrency(item.discount)}` : ""}
+                  {item.qty} × {formatCurrencyExact(item.unit_price)}
+                  {item.discount > 0 ? ` · -${formatCurrencyExact(item.discount)}` : ""}
                 </p>
               </div>
               <p className="text-13 tabular-nums shrink-0" style={{ color: "var(--text-primary)" }}>
-                {formatCurrency(item.line_total)}
+                {formatCurrencyExact(item.line_total)}
               </p>
             </div>
           ))}
@@ -174,26 +176,26 @@ export default function InvoiceDetailPage() {
           )}
 
           <div className="flex flex-col gap-1.5 pt-3" style={{ borderTop: "1px solid var(--divider)" }}>
-            <Row label={t("invoice.subtotal")} value={formatCurrency(invoice.subtotal)} muted />
+            <Row label={t("invoice.subtotal")} value={formatCurrencyExact(invoice.subtotal)} muted />
             {invoice.discount_amount > 0 && (
-              <Row label={t("invoice.discount")} value={`-${formatCurrency(invoice.discount_amount)}`} muted />
+              <Row label={t("invoice.discount")} value={`-${formatCurrencyExact(invoice.discount_amount)}`} muted />
             )}
-            {invoice.tax_amount > 0 && <Row label={t("invoice.tax")} value={formatCurrency(invoice.tax_amount)} muted />}
-            <Row label={t("invoice.total")} value={formatCurrency(invoice.total)} strong />
-            <Row label={t("invoice.amountPaid")} value={formatCurrency(invoice.amount_paid)} muted />
-            {due > 0 && <Row label={t("invoice.balanceDue")} value={formatCurrency(due)} tone="var(--warning)" strong />}
+            {invoice.tax_amount > 0 && <Row label={t("invoice.tax")} value={formatCurrencyExact(invoice.tax_amount)} muted />}
+            <Row label={t("invoice.total")} value={formatCurrencyExact(invoice.total)} strong />
+            <Row label={t("invoice.amountPaid")} value={formatCurrencyExact(invoice.amount_paid)} muted />
+            {due > 0 && <Row label={t("invoice.balanceDue")} value={formatCurrencyExact(due)} tone="var(--warning)" strong />}
           </div>
         </div>
       </div>
 
       {invoice.notes && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 lg:col-start-2 lg:px-0">
           <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("invoice.notes")}</p>
           <p className="text-13" style={{ color: "var(--text-primary)" }}>{invoice.notes}</p>
         </div>
       )}
       {invoice.terms && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 lg:col-start-2 lg:px-0">
           <p className="ds-section-label mb-1" style={{ color: "var(--text-secondary)" }}>{t("invoice.terms")}</p>
           <p className="text-12" style={{ color: "var(--text-secondary)" }}>{invoice.terms}</p>
         </div>
@@ -201,7 +203,7 @@ export default function InvoiceDetailPage() {
 
       {/* The reminder: one sentence to the customer, with the number in it. */}
       {due > 0 && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 lg:col-start-2 lg:px-0">
           <div className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={{ background: "var(--surface-2)" }}>
             <div className="flex items-start gap-2">
               <MessageCircle size={16} className="mt-0.5" style={{ color: "var(--brand-dark)" }} />
@@ -232,31 +234,33 @@ export default function InvoiceDetailPage() {
         </div>
       )}
 
-      <div className="px-4 pt-5 flex flex-col gap-2">
+      {/* On a laptop the bill's actions are a toolbar under the document, side by side and as
+          wide as their labels, not five full-width pills stacked down the page. */}
+      <div className="px-4 pt-5 flex flex-col gap-2 lg:gap-2 lg:px-0 lg:pt-0">
         {due > 0 ? (
-          <Button variant="cta" size="lg" fullWidth loading={busy} onClick={() => settle(invoice.total)}>
+          <Button variant="cta" size="lg" fullWidth className="lg:w-auto lg:px-6" loading={busy} onClick={() => settle(invoice.total)}>
             <span className="flex items-center justify-center gap-2">
               <Check size={16} /> {t("invoice.markFullyPaid")}
             </span>
           </Button>
         ) : (
-          <Button variant="outline" size="lg" fullWidth loading={busy} onClick={() => settle(0)}>
+          <Button variant="outline" size="lg" fullWidth className="lg:w-auto lg:px-6" loading={busy} onClick={() => settle(0)}>
             {t("invoice.markUnpaid")}
           </Button>
         )}
-        <div className="flex gap-2">
-          <Button variant="outline" size="md" fullWidth onClick={() => navigate(`${base}/invoices/${invoice.id}/print`)}>
+        <div className="flex gap-2 lg:order-first">
+          <Button variant="outline" size="md" fullWidth className="lg:w-auto" onClick={() => navigate(`${base}/invoices/${invoice.id}/print`)}>
             <span className="flex items-center justify-center gap-2">
               <Printer size={15} /> {t("invoice.preview")}
             </span>
           </Button>
-          <Button variant="outline" size="md" fullWidth onClick={() => navigate(`${base}/invoices/${invoice.id}/edit`)}>
+          <Button variant="outline" size="md" fullWidth className="lg:w-auto" onClick={() => navigate(`${base}/invoices/${invoice.id}/edit`)}>
             <span className="flex items-center justify-center gap-2">
               <Pencil size={15} /> {t("invoice.edit")}
             </span>
           </Button>
         </div>
-        <p className="text-11 text-center" style={{ color: "var(--text-tertiary)" }}>
+        <p className="text-11 text-center lg:hidden" style={{ color: "var(--text-tertiary)" }}>
           {t("invoice.issuedBy")}
         </p>
       </div>

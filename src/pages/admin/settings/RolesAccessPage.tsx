@@ -178,7 +178,7 @@ export default function RolesAccessPage() {
         <Button
           fullWidth
           size="lg"
-          variant="cta"
+          variant="primary"
           className="mt-2.5"
           onClick={() => navigate(`${base}/settings/roles/new`)}
           testId="role-create"
@@ -217,11 +217,11 @@ export default function RolesAccessPage() {
                   key={role.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`${base}/settings/roles/${role.id}`)}
+                  onClick={() => navigate(`${base}/settings/roles/${role.id}/members`)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      navigate(`${base}/settings/roles/${role.id}`);
+                      navigate(`${base}/settings/roles/${role.id}/members`);
                     }
                   }}
                   data-testid={`role-row-${role.id}`}
@@ -241,9 +241,7 @@ export default function RolesAccessPage() {
                         <strong className="text-14 font-bold">{role.name}</strong>
                         <span
                           className="text-9 font-bold px-1.5 py-0.5 rounded-full"
-                          style={role.isSystem
-                            ? { background: "var(--tone-sunken)", color: "var(--text-secondary)" }
-                            : { background: "var(--brand-light)", color: "var(--brand-dark)" }}
+                          style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
                         >
                           {role.isSystem ? t("roles.builtIn") : t("roles.custom")}
                         </span>
@@ -262,12 +260,21 @@ export default function RolesAccessPage() {
                       </p>
                     </div>
 
-                    <span className="flex items-center gap-1 shrink-0 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        navigate(`${base}/settings/roles/${role.id}`);
+                      }}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      data-testid={`role-modify-${role.id}`}
+                      className="flex items-center gap-1 shrink-0 mt-1.5 ds-pressable"
+                    >
                       <span className="text-11 font-semibold" style={{ color: "var(--text-primary)" }}>
                         {t("roles.modify")}
                       </span>
                       <ChevronRight size={15} style={{ color: "var(--text-secondary)" }} />
-                    </span>
+                    </button>
                   </div>
 
                   <div

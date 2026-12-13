@@ -23,11 +23,13 @@ import { useShopStore } from "@/stores/shopStore";
 import { hasPermission } from "@/lib/tenantContext";
 import { resolveEmployeeWorkspace } from "@/lib/employeeWorkspace";
 import ShopSwitcherSheet from "@/components/shop/ShopSwitcherSheet";
+import AssistantDrawer from "@/components/assistant/AssistantDrawer";
 import ShopAccessNotice, { useNoActiveShop } from "@/components/shop/ShopAccessNotice";
 import { isTopLevel } from "@/lib/navDepth";
 import { clearNav } from "@/lib/navContext";
 import BackButtonHandler from "@/components/ui/BackButtonHandler";
-import AssistantFab from "@/components/layout/AssistantFab";
+import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { stepActiveTabs } from "@/lib/swipeTabs";
 
 interface EmployeeTab {
   key: string;
@@ -206,6 +208,24 @@ export default function EmployeeLayout() {
   const isAssistant = location.pathname === "/employee/assistant";
   const showTabBar = isTopLevel(location.pathname) && !isAssistant;
 
+  /**
+   * A sideways swipe walks the bar this account actually has — the same tabs the pill draws,
+   * in the same order, so a role with three destinations never swipes into a screen it cannot
+   * open. A segmented or period control on the screen keeps the gesture for itself first.
+   */
+  const swipeSections = tabs.filter((tab) => tab.path !== "__scan__").map((tab) => tab.path);
+  const swipe = useSwipeNavigation({
+    enabled: showTabBar,
+    onSwipe: (direction) => {
+      if (stepActiveTabs(direction)) return;
+      const index = swipeSections.indexOf(active);
+      const target = index >= 0 ? swipeSections[index + (direction === "next" ? 1 : -1)] : undefined;
+      if (!target) return;
+      clearNav();
+      navigate(target);
+    },
+  });
+
   // Scan button handler
   const resolveByCode = useProductsStore((s) => s.resolveByCode);
   const { addToast: empAddToast } = useUIStore();
@@ -294,6 +314,8 @@ export default function EmployeeLayout() {
       <BackButtonHandler />
       <ToastContainer />
       <ShopSwitcherSheet />
+      {/* The same assistant panel as the owner shell: one button, above every sheet. */}
+      <AssistantDrawer />
 
       {/* ── Offline banner ── */}
       {!isOnline && (
@@ -402,6 +424,7 @@ export default function EmployeeLayout() {
         data-app-scroll
         className={`flex flex-col flex-1 min-h-0 ${isAssistant ? "overflow-hidden" : "overflow-y-auto"}`}
         style={{ paddingBottom: showTabBar ? "var(--tabbar-height)" : "0px" }}
+        {...swipe}
       >
         <Suspense fallback={<div className="flex items-center justify-center flex-1" style={{ color: "var(--text-secondary)" }}><div className="w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" /></div>}>
           {/* Screens cross-fade on navigation. Keyed on the path so the animation
@@ -427,7 +450,6 @@ export default function EmployeeLayout() {
       {/* The assistant, off the bar and within thumb reach of home. It answers on the employee's
           own session — from what this account can already open — so it is safe to put in front
           of everyone; it is simply not a place you go to look. See AssistantFab. */}
-      {location.pathname === "/employee/dashboard" && <AssistantFab path="/employee/assistant" />}
 
       {/* ── Bottom tab bar — only on top-level navigation screens ── */}
       {showTabBar && (

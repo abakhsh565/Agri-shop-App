@@ -1925,12 +1925,13 @@
       "components": [
         "src/components/ui/PaymentReminderCard.tsx",
         "src/components/ui/PaymentReminderSheet.tsx",
-        "src/pages/admin/reminders/RemindersHubPage.tsx",
+        "src/pages/admin/reminders/RemindersPage.tsx",
         "src/pages/admin/reminders/ReminderCategoryPage.tsx"
       ],
       "state": [],
       "libs": [
         "src/lib/paymentReminders.ts",
+        "src/lib/reminderDesk.ts",
         "src/lib/repeatSchedule.ts"
       ],
       "tables": [

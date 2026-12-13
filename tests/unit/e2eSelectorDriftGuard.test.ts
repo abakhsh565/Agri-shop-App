@@ -43,7 +43,7 @@ const ALLOWED_TESTID_PREFIXES = [
   "setup-step-",
   "product-pack-",
   "guide-faq-",
-  "guide-watch-",
+  "guide-area-video-",
   "business-field-",
   "account-delete",
 ];

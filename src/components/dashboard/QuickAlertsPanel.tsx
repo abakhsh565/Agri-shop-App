@@ -29,12 +29,13 @@ const TONE: Record<
   critical: {
     icon: "var(--error)",
     action: "var(--error)",
-    iconBg: "rgba(239, 68, 68, 0.13)",
+    // Solid status plates, from the theme: no rgba wash that goes muddy over a light card.
+    iconBg: "var(--error-soft)",
   },
   warning: {
     icon: "var(--warning)",
     action: "var(--warning)",
-    iconBg: "rgba(245, 158, 11, 0.15)",
+    iconBg: "var(--warning-soft)",
   },
   neutral: {
     icon: "var(--text-secondary)",
@@ -97,7 +98,9 @@ function AlertCard({
       data-testid={testId}
       className={CARD_CLASS + (preview ? " relative z-10" : "")}
       style={{
-        background: "var(--surface-2)",
+        // Slightly lighter than the sunken tone it used: the alert is a row on a white card,
+        // not a pressed control, and on dark the same step stays above the card.
+        background: "var(--alert-card)",
         border: "1px solid var(--divider)",
         boxShadow: preview ? "0 8px 22px rgba(0, 0, 0, 0.18)" : "none",
       }}
@@ -320,7 +323,7 @@ export default function QuickAlertsPanel({
                   onClick={onViewAll}
                   tabIndex={open ? 0 : -1}
                   className="mt-1 flex min-h-[44px] w-full items-center justify-start gap-1 ps-1 text-12 font-semibold"
-                  style={{ color: "var(--brand)" }}
+                  style={{ color: "var(--brand-dark)" }}
                 >
                   {viewAllLabel}
                   <ChevronRight size={12} aria-hidden />

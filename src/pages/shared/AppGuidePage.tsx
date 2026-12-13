@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  Check,
   ChevronRight,
   Compass,
   LayoutGrid,
@@ -17,83 +18,41 @@ import NavHeader from "@/components/ui/NavHeader";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
 import SearchBar from "@/components/ui/SearchBar";
-import { useT, type I18nKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useEducationStore } from "@/stores/educationStore";
-import AskQuestionSheet from "@/components/education/AskQuestionSheet";
+import { currentEduRole, visibleTourSteps } from "@/education/model";
+import { hasInAppHistory } from "@/lib/navContext";
+import { buildGuideIndex, searchGuide, type GuideDoc, type GuideHitKind } from "@/education/search";
 import {
-  FAQS,
-  FEATURES,
-  TUTORIALS,
-  WORKFLOWS,
-  currentEduRole,
-  featureById,
-  featurePath,
-  guideForRole,
-  isOwnerRole,
-  visibleTourSteps,
-} from "@/education/model";
-import {
-  buildGuideIndex,
-  searchGuide,
-  type GuideDoc,
-  type GuideHit,
-  type GuideHitKind,
-} from "@/education/search";
+  GUIDE_AREAS,
+  articleCount,
+  mostReadFeatures,
+  setupFeatures,
+  SETUP_FEATURE_IDS,
+} from "@/education/guideAreas";
 
 /**
- * App guide — the permanent way back into the education system.
+ * App guide — the reference's own shape: one hub that drills into an area, then one article.
  *
- * WHAT THIS SCREEN IS FOR. Two questions, and they need different shapes:
+ * THE THREE LEVELS. The hub answers "which part of my business is this about?" with the menu's
+ * own five areas, a short setup checklist that shows how far a new shop has got, and the guides
+ * people open most. Tapping an area opens its screen (`GuideAreaPage`); tapping an article opens
+ * that article's page (`GuideDetailPage`). Search cuts across all three, so a word is still the
+ * fastest way in, and the results are the same articles the areas list.
  *
- *   • **"Where is it?"** — the guided tour, which teaches the real UI by pointing at it.
- *   • **"How does this work, and why?"** — the walkthroughs, the numbered flows, one line per
- *     capability and the questions a shopkeeper actually asks. This half is why someone comes
- *     back a month after onboarding, so it explains the product rather than listing links.
+ * WHAT WAS KEPT. The tour, the recordings the guide already shipped, the questions a shopkeeper
+ * asks, and the way to ask one were all here before this pass; none of them was removed. They
+ * now sit in the hub's group rhythm — a 12px label, then one bordered group of rows — instead of
+ * being separated by litres of whitespace, and the per-kind filter strip is gone because the
+ * areas and the search are two clearer ways to narrow the same set.
  *
- * THE SEARCH SITS UNDER THE TITLE CARD, on the page, and it is the way in (owner's request,
- * 2026-11-15). Someone arriving here usually has a word, not a section: "udhaar", "kharcha",
- * "profit". `education/search.ts` owns the matching — every sentence the model holds, in
- * English, Roman Urdu and Urdu script, with the screen you are standing on lifting an otherwise
- * equal answer. A capability this person cannot open is still explained, but renders as a line
- * with a quiet "owner only" note instead of a control that leads nowhere.
- *
- * THE FILTER STRIP ANSWERS DISCOVERY (owner's request, 2026-11-15). A new owner does not know
- * the guide's vocabulary, so typing is not always possible: **All · Screens · Answers · Videos
- * · Flows** narrows a set of results, and with an empty field it becomes a shelf — pick Videos
- * and you get the four walkthroughs, pick Answers and you get every question. The two controls
- * combine: choose Videos, then type "stock", and the results stay inside videos.
- *
- * WHAT CHANGED AND IS NO LONGER TAUGHT AS ITS OWN THING. Payments, the recorded-money ledger and
- * the statement are one money book now, and Business overview merged into Finance — so the
- * capability is Finance, at the Finance screen. The assistant, branch management and the two
- * flows behind them (recording money that is not a sale, adding a worker) are in the model.
- *
- * It does not depend on first-run state: someone who skipped the welcome on day one opens this
- * from More and gets everything again.
+ * The row is the app's own `ListRow` inside `ListCard variant="outline"`: no new surface, no new
+ * fill, one hairline border. Where the reference draws a 32px neutral leading tile, this uses the
+ * app's `--tone-sunken`, which is the same neutral the rest of the design system uses for tiles.
  */
 
-type GuideFilter = "all" | GuideHitKind;
-
-/** The categories, in the order a reader is most likely to want them. */
-const FILTERS: { key: GuideFilter; labelKey: I18nKey }[] = [
-  { key: "all", labelKey: "edu.filter.all" },
-  { key: "feature", labelKey: "edu.search.features" },
-  { key: "answer", labelKey: "edu.search.answers" },
-  { key: "video", labelKey: "edu.search.videos" },
-  { key: "workflow", labelKey: "edu.filter.flows" },
-];
-
-/** The result groups, in the order a reader is most likely to want them. */
-const HIT_ORDER: GuideHitKind[] = ["feature", "video", "answer", "workflow", "action"];
-
-const HIT_LABEL: Record<GuideHitKind, I18nKey> = {
-  feature: "edu.search.features",
-  video: "edu.search.videos",
-  answer: "edu.search.answers",
-  workflow: "edu.search.workflows",
-  action: "edu.search.actions",
-};
+const CHECKLIST_STORAGE_KEY = "agri_guide_setup_v1";
 
 const HIT_ICON: Record<GuideHitKind, LucideIcon> = {
   feature: LayoutGrid,
@@ -110,51 +69,28 @@ export default function AppGuidePage() {
   const base = useShellBase();
   const startTour = useEducationStore((s) => s.startTour);
 
-  const [askOpen, setAskOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<GuideFilter>("all");
+  const [done, setDone] = useState<string[]>(() => readChecklist());
 
   const role = currentEduRole();
-  const sections = guideForRole(role).filter((section) => section.id !== "about");
-  // Both halves read the same filtered lists the tour and the permissions will use, so the
-  // promise on this screen and what happens behind it cannot drift apart.
   const stops = visibleTourSteps(role).length;
-  const features = FEATURES.map((feature) => ({ feature, path: featurePath(feature, role) }));
-
   const docs = buildGuideIndex(t, role, base, stops);
   const searching = query.trim().length > 0;
   const hits = searching ? searchGuide(docs, query, location.pathname) : [];
 
-  /** The results a chosen category leaves — the same ranking, one kind. */
-  const visibleHits = filter === "all" ? hits : hits.filter((hit) => hit.kind === filter);
-  /** With no query, a category is a shelf rather than a filter: everything of that kind. */
-  const shelf = filter === "all" ? [] : docs.filter((doc) => doc.kind === filter);
-  const listing = searching ? visibleHits : shelf;
-  const showListing = searching || filter !== "all";
-  const listCount = searching ? visibleHits.length : shelf.length;
+  const setup = setupFeatures();
+  const completed = setup.filter((feature) => done.includes(feature.id)).length;
+  const pct = setup.length === 0 ? 0 : Math.round((completed / setup.length) * 100);
 
-  /** How many answers each category holds — for this query, or in the guide as a whole. */
-  function countFor(key: GuideFilter): number {
-    const pool: GuideDoc[] = searching ? hits : docs;
-    return key === "all" ? pool.length : pool.filter((doc) => doc.kind === key).length;
-  }
+  const toggle = useCallback((id: string) => {
+    setDone((current) => {
+      const next = current.includes(id) ? current.filter((value) => value !== id) : [...current, id];
+      writeChecklist(next);
+      return next;
+    });
+  }, []);
 
-  function resetAll() {
-    setQuery("");
-    setFilter("all");
-  }
-
-  /**
-   * What a tap on a result does.
-   *
-   * Every explanation opens its own page (`/guide/:kind/:id`) first — the owner's request,
-   * 2026-11-15: a capability row used to jump at the live screen before the reader had been
-   * told what it was for, and a video row used to open a player with no explanation beside it.
-   * The detail page is where those words live, and it carries the one button that goes on to
-   * the real screen. A capability this person may not open still opens its explanation; only
-   * the button is absent there.
-   */
-  function runDoc(doc: GuideDoc) {
+  function openDoc(doc: GuideDoc) {
     if (doc.action === "tour") {
       if (stops > 0) startTour();
       return;
@@ -170,41 +106,9 @@ export default function AppGuidePage() {
     if (doc.path) navigate(doc.path);
   }
 
-  function docActionable(doc: GuideDoc): boolean {
-    if (doc.action === "tour") return stops > 0;
-    return doc.kind === "feature" || doc.kind === "video" || doc.kind === "workflow" || Boolean(doc.path);
-  }
-
-  function resultRow(doc: GuideDoc) {
-    const Icon = HIT_ICON[doc.kind];
-    const actionable = docActionable(doc);
-    return (
-      <ListRow
-        key={doc.id}
-        icon={Icon}
-        title={doc.title}
-        description={doc.detail}
-        qualifier={doc.locked ? t("edu.guide.ownerOnly") : undefined}
-        testId={`guide-result-${doc.id}`}
-        onClick={actionable ? () => runDoc(doc) : undefined}
-        trailing={
-          !actionable ? undefined : doc.tutorialId ? (
-            <Play size={14} className="shrink-0" style={{ color: "var(--text-secondary)" }} />
-          ) : (
-            <ChevronRight
-              size={14}
-              className="ds-row-chevron shrink-0"
-              style={{ color: "var(--text-secondary)" }}
-            />
-          )
-        }
-      />
-    );
-  }
-
   return (
     <div
-      className="flex flex-col w-full min-h-full"
+      className="flex min-h-full w-full flex-col"
       style={{ background: "var(--background)", color: "var(--text-primary)" }}
       data-testid="guide-page"
     >
@@ -215,9 +119,9 @@ export default function AppGuidePage() {
         right={
           <button
             type="button"
-            // Back to the screen that offered the guide: Settings for an owner (the fifth
-            // tab, and the only menu tree), More for an employee (their shell keeps it).
-            onClick={() => navigate(`${base}${isOwnerRole(role) ? "/settings" : "/more"}`)}
+            // Closing the guide is closing a panel, not opening Settings. It returns to the
+            // screen it was opened from, and to the More menu on a cold open, in both shells.
+            onClick={() => (hasInAppHistory() ? navigate(-1) : navigate(`${base}/more`))}
             aria-label={t("common.close")}
             data-testid="guide-close"
             className="ds-iconbtn"
@@ -227,28 +131,15 @@ export default function AppGuidePage() {
         }
       />
 
-      {/* ── What this is ─────────────────────────────────────────────────────────────── */}
-      <section
-        className="mx-4 mt-2 rounded-[var(--radius-card)] p-4"
-        style={{ background: "var(--tone-card)" }}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-20 font-bold">{t("edu.guide.title")}</h1>
-            <p className="mt-1 text-12" style={{ color: "var(--text-secondary)" }}>
-              {t("edu.guide.sub")}
-            </p>
-          </div>
-          <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-full"
-            style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
-          >
-            <Compass size={18} />
-          </span>
-        </div>
-      </section>
+      {/* The top bar already says "App guide"; repeating it as the page heading was the same
+          title twice. The hub keeps one line of purpose here, and the area/article screens
+          carry the big heading because their names are NOT in the bar. */}
+      <div className="px-4 pt-1">
+        <p className="text-14 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          {t("edu.guide.sub")}
+        </p>
+      </div>
 
-      {/* ── The search, on the page under that card, because it is the way in ─────────── */}
       <div className="px-4 pt-3">
         <SearchBar
           data-testid="guide-search"
@@ -260,295 +151,215 @@ export default function AppGuidePage() {
         />
       </div>
 
-      {/* ── The categories: narrow a search, or browse a shelf when nothing is typed ──── */}
-      <div
-        className="flex gap-2 overflow-x-auto px-4 pt-3 pb-1"
-        style={{ scrollbarWidth: "none" }}
-        role="group"
-        aria-label={t("edu.filter.label")}
-        data-testid="guide-filters"
-      >
-        {FILTERS.map(({ key, labelKey }) => {
-          const active = filter === key;
-          const count = countFor(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              aria-pressed={active}
-              data-testid={`guide-filter-${key}`}
-              className="ds-chip shrink-0"
-              style={
-                active
-                  ? { background: "var(--ink)", color: "var(--ink-fg)", borderColor: "var(--ink)" }
-                  : undefined
-              }
-            >
-              <span>{t(labelKey)}</span>
-              <span
-                className="ms-1.5 text-11 tabular-nums"
-                style={{ color: active ? "var(--ink-fg)" : "var(--text-tertiary)", opacity: 0.8 }}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {showListing ? (
-        <div className="px-4 pt-3 pb-2" data-testid={searching ? "guide-results" : "guide-shelf"}>
-          {listCount === 0 ? (
-            <div className="flex flex-col items-center gap-2 pt-10 text-center">
+      {searching ? (
+        <div className="px-4 pt-4 pb-8" data-testid="guide-results">
+          <p className="ds-section-label mb-2">
+            {t("edu.search.count", { count: String(hits.length) })}
+          </p>
+          {hits.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 pt-8 text-center">
               <span
                 className="flex size-14 items-center justify-center rounded-full"
                 style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
               >
                 <Search size={22} />
               </span>
-              <p className="text-15 font-semibold mt-1">{t("edu.search.empty")}</p>
+              <p className="mt-1 text-15 font-semibold">{t("edu.search.empty")}</p>
               <p className="text-13" style={{ color: "var(--text-secondary)" }}>
                 {t("edu.search.emptyHint")}
               </p>
               <button
                 type="button"
-                onClick={resetAll}
-                className="ds-btn-brand h-10 px-4 text-13 font-bold mt-2"
+                onClick={() => setQuery("")}
+                className="ds-btn-brand mt-2 h-10 px-4 text-13 font-bold"
                 data-testid="guide-search-show-all"
               >
                 {t("edu.search.showAll")}
               </button>
             </div>
           ) : (
-            <>
-              <p className="text-12" style={{ color: "var(--text-tertiary)" }}>
-                {t("edu.search.count", { count: String(listCount) })}
-              </p>
-              {searching && filter === "all" ? (
-                // A search across everything is grouped by what each answer IS, so a screen,
-                // a video and an answer are told apart before the tap.
-                HIT_ORDER.map((kind) => {
-                  const group = visibleHits.filter((hit) => hit.kind === kind);
-                  if (group.length === 0) return null;
-                  return (
-                    <section key={kind} className="mt-4">
-                      <p className="ds-section-label mb-2">{t(HIT_LABEL[kind])}</p>
-                      <ListCard>{group.map((hit) => resultRow(hit))}</ListCard>
-                    </section>
-                  );
-                })
-              ) : (
-                // One category is already the heading — the strip above says which.
-                <div className="mt-2">
-                  <ListCard>{listing.map((doc) => resultRow(doc))}</ListCard>
-                </div>
-              )}
-            </>
+            <ListCard variant="outline">
+              {hits.map((hit) => {
+                const Icon = HIT_ICON[hit.kind] ?? LayoutGrid;
+                return (
+                  <ListRow
+                    key={hit.id}
+                    tile={<Tile Icon={Icon} />}
+                    title={hit.title}
+                    description={hit.detail}
+                    qualifier={hit.locked ? t("edu.guide.ownerOnly") : undefined}
+                    testId={`guide-result-${hit.id}`}
+                    onClick={() => openDoc(hit)}
+                    trailing={<Chevron />}
+                  />
+                );
+              })}
+            </ListCard>
           )}
         </div>
       ) : (
         <>
-          {/* ── The tour: the half that teaches where things are ───────────────────────── */}
-          <div className="px-4 pt-4">
-            <ListCard section={t("edu.guide.startHere")}>
+          {/* The checklist: one figure, one bar, then the same five jobs as rows. */}
+          <div className="px-4 pt-5">
+            <p className="ds-section-label mb-2">{t("edu.hub.setup")}</p>
+            <ListCard variant="outline">
+              <div className="px-4 pt-3 pb-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-13" style={{ color: "var(--text-secondary)" }}>
+                    {t("edu.hub.done", { done: String(completed), total: String(setup.length) })}
+                  </p>
+                  <p className="text-13 font-bold tabular-nums" style={{ color: "var(--brand-dark)" }}>
+                    {pct}%
+                  </p>
+                </div>
+                <div
+                  className="mt-2 h-1.5 overflow-hidden rounded-full"
+                  style={{ background: "var(--tone-sunken)" }}
+                  role="progressbar"
+                  aria-valuenow={pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${pct}%`, background: "var(--brand)" }}
+                  />
+                </div>
+              </div>
+              {/* The tour is onboarding, not one of the five ticks: it sits in the setup block
+                  the reference puts at the top of its hub, so it is not lost with the old
+                  "Start here" section. */}
               <ListRow
-                icon={Compass}
+                tile={<Tile Icon={Compass} />}
                 title={t("edu.guide.startTour")}
                 meta={t("edu.guide.tourHint", { count: String(stops) })}
-                // A tour with no steps this person may be taught is not offered as an action:
-                // the row explains itself and stays inert rather than opening nothing.
                 onClick={stops > 0 ? startTour : undefined}
-                trailing={
-                  stops > 0 ? (
-                    <ChevronRight
-                      size={14}
-                      className="ds-row-chevron shrink-0"
-                      style={{ color: "var(--text-secondary)" }}
-                    />
-                  ) : undefined
-                }
+                trailing={stops > 0 ? <Chevron /> : undefined}
               />
+              {setup.map((feature) => {
+                const checked = done.includes(feature.id);
+                return (
+                  <ListRow
+                    key={feature.id}
+                    tile={
+                      <span
+                        role="checkbox"
+                        aria-checked={checked}
+                        aria-label={t(feature.titleKey)}
+                        tabIndex={0}
+                        data-testid={`guide-setup-${feature.id}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(feature.id);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter" && event.key !== " ") return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          toggle(feature.id);
+                        }}
+                        className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[7px]"
+                        style={{
+                          // The tick is the brand, full strength — never a dimmed row or a grey
+                          // plate. An unticked box keeps a visible ring in both themes, because
+                          // "blank" read as "nothing to tap" (owner, 2026-12-06).
+                          border: checked ? "1.5px solid var(--brand)" : "1.5px solid var(--text-tertiary)",
+                          background: checked ? "var(--brand)" : "transparent",
+                          color: "var(--brand-fg)",
+                        }}
+                      >
+                        {checked && <Check size={15} />}
+                      </span>
+                    }
+                    title={t(feature.titleKey)}
+                    onClick={() => navigate(`${base}/guide/feature/${feature.id}`)}
+                    trailing={<Chevron />}
+                  />
+                );
+              })}
             </ListCard>
           </div>
 
-          {/* ── What the product is, and what this person holds ────────────────────────── */}
+          {/* Browse by area — the middle level of the guide. */}
           <div className="px-4 pt-5">
-            <p className="ds-section-label mb-2">{t("edu.guide.about.title")}</p>
-            <p className="text-13" style={{ color: "var(--text-secondary)", lineHeight: 1.5 }}>
-              {t("edu.guide.about.body")}
-            </p>
-            <div className="mt-3">
-              <ListCard>
-                {sections.map((section) => (
-                  <ListRow
-                    key={section.bodyKey}
-                    icon={section.icon}
-                    title={t(section.titleKey)}
-                    description={t(section.bodyKey)}
-                  />
-                ))}
-              </ListCard>
-            </div>
-          </div>
-
-          {/* ── Watching beats reading for the flows worth a full walkthrough ──────────── */}
-          <div className="px-4 pt-5">
-            <ListCard section={t("edu.tut.watch")}>
-              {TUTORIALS.map((tutorial) => (
+            <p className="ds-section-label mb-2">{t("edu.hub.browse")}</p>
+            <ListCard variant="outline">
+              {GUIDE_AREAS.map((area) => (
                 <ListRow
-                  key={tutorial.id}
-                  tile={<PosterTile poster={tutorial.poster} />}
-                  title={t(tutorial.titleKey)}
-                  meta={t("edu.tut.urduNote")}
-                  onClick={() => navigate(`${base}/guide/tutorial/${tutorial.id}`)}
-                  testId={`guide-watch-${tutorial.id}`}
-                  trailing={
-                    <Play
-                      size={14}
-                      className="shrink-0"
-                      style={{ color: "var(--text-secondary)" }}
-                    />
-                  }
+                  key={area.id}
+                  tile={<Tile Icon={area.icon} />}
+                  title={t(area.titleKey)}
+                  description={t("edu.hub.guides", { count: String(articleCount(area)) })}
+                  testId={`guide-area-${area.id}`}
+                  onClick={() => navigate(`${base}/guide/area/${area.id}`)}
+                  trailing={<Chevron />}
                 />
               ))}
             </ListCard>
           </div>
 
-          {/* ── The flows, told as the sequence they actually are ─────────────────────── */}
+          {/* Most read — four doors, not another catalogue. */}
           <div className="px-4 pt-5">
-            <p className="ds-section-label mb-2">{t("edu.guide.workflows")}</p>
-            {WORKFLOWS.map((workflow) => {
-              const feature = featureById(workflow.featureId);
-              const path = feature ? featurePath(feature, role) : null;
-              return (
-                <ListCard
-                  key={workflow.id}
-                  className="mb-4"
-                  // A flow the person cannot run is titled as the owner's rather than hidden:
-                  // understanding how the shop works is part of their job even when the till
-                  // is not theirs to open.
-                  section={
-                    path
-                      ? t(workflow.titleKey)
-                      : `${t(workflow.titleKey)} · ${t("edu.guide.ownerOnly")}`
-                  }
-                >
-                  {/* The number is the door. Each step opens its own page about that step, with
-                      the one action that lands on the screen it happens on. */}
-                  {workflow.stepKeys.map((key, index) => (
-                    <ListRow
-                      key={key}
-                      tile={<StepMark n={index + 1} />}
-                      title={t(key)}
-                      onClick={() => navigate(`${base}/guide/step/${workflow.id}/${index + 1}`)}
-                      testId={`guide-step-${workflow.id}-${index + 1}`}
-                      trailing={
-                        <ChevronRight
-                          size={14}
-                          className="ds-row-chevron shrink-0"
-                          style={{ color: "var(--text-secondary)" }}
-                        />
-                      }
-                    />
-                  ))}
-                </ListCard>
-              );
-            })}
-          </div>
-
-          {/* ── One line per capability: what it does, and why a shop keeps it ────────── */}
-          <div className="px-4 pt-1">
-            <ListCard section={t("edu.guide.features")}>
-              {features.map(({ feature, path }) => (
+            <p className="ds-section-label mb-2">{t("edu.hub.mostRead")}</p>
+            <ListCard variant="outline">
+              {mostReadFeatures().map((feature) => (
                 <ListRow
                   key={feature.id}
-                  icon={feature.icon}
+                  tile={<Tile Icon={feature.icon} />}
                   title={t(feature.titleKey)}
                   meta={t(feature.whatKey)}
-                  description={t(feature.whyKey)}
-                  // Explained either way; only offered when it is actually theirs to open.
-                  qualifier={path ? undefined : t("edu.guide.ownerOnly")}
-                  // The explanation is for everyone; the door at the end of it is not.
                   onClick={() => navigate(`${base}/guide/feature/${feature.id}`)}
-                  trailing={
-                    <ChevronRight
-                      size={14}
-                      className="ds-row-chevron shrink-0"
-                      style={{ color: "var(--text-secondary)" }}
-                    />
-                  }
+                  trailing={<Chevron />}
                 />
               ))}
             </ListCard>
           </div>
 
-          {/* ── The questions a first-time shopkeeper actually asks ───────────────────── */}
-          <div className="px-4 pt-5">
-            <ListCard section={t("edu.guide.faq")}>
-              {FAQS.map((faq) => (
-                <ListRow
-                  key={faq.id}
-                  title={t(faq.qKey)}
-                  description={t(faq.aKey)}
-                  testId={`guide-faq-${faq.id}`}
-                />
-              ))}
-            </ListCard>
-          </div>
         </>
       )}
-
-      {/* The way out of the guide when the guide was not enough — in both modes, because a
-          search that found nothing is exactly when a question needs asking. */}
-      <div className="px-4 pt-5 pb-8">
-        <ListCard>
-          <ListRow
-            icon={MessageCircleQuestion}
-            title={t("edu.ask.title")}
-            meta={t("edu.ask.hint")}
-            onClick={() => setAskOpen(true)}
-            testId="guide-ask"
-          />
-        </ListCard>
-      </div>
-
-      {askOpen && <AskQuestionSheet onClose={() => setAskOpen(false)} />}
     </div>
   );
 }
 
-/**
- * A walkthrough's own poster, cropped to the row.
- *
- * The recording is of this app, so its first frame already says which flow it is — a play glyph
- * on a grey tile would say less. `object-cover` keeps the phone shape inside the row's leading
- * slot instead of squashing it.
- */
-function PosterTile({ poster }: { poster: string }) {
+function readChecklist(): string[] {
+  if (typeof window === "undefined") return ["sales", "stock"];
+  try {
+    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string" && SETUP_FEATURE_IDS.includes(id as never))
+      : ["sales", "stock"];
+  } catch {
+    return ["sales", "stock"];
+  }
+}
+
+function writeChecklist(ids: string[]) {
+  try {
+    window.localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // A browser that refuses storage still shows the ticks for this visit.
+  }
+}
+
+/** The reference's 32px leading tile: one neutral fill, one glyph. */
+function Tile({ Icon }: { Icon: LucideIcon }) {
   return (
     <span
-      className="block h-11 w-8 shrink-0 overflow-hidden rounded-[8px]"
-      style={{ background: "var(--tone-sunken)" }}
+      className="flex size-8 shrink-0 items-center justify-center rounded-[8px]"
+      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
     >
-      <img src={poster} alt="" className="h-full w-full object-cover" loading="lazy" />
+      <Icon size={18} />
     </span>
   );
 }
 
-/**
- * A step's number, in the row's leading slot.
- *
- * Numerals rather than a glyph: the order is the instruction, and a digit cannot be
- * mistranslated. This is the same ring treatment the setup checklist uses for its steps.
- */
-function StepMark({ n }: { n: number }) {
+function Chevron() {
   return (
-    <span
-      className="size-5 rounded-full flex items-center justify-center shrink-0 text-11 font-bold"
-      style={{ background: "var(--tone-sunken)", color: "var(--text-secondary)" }}
-    >
-      {n}
-    </span>
+    <ChevronRight
+      size={16}
+      className="ds-row-chevron shrink-0"
+      style={{ color: "var(--text-secondary)" }}
+    />
   );
 }

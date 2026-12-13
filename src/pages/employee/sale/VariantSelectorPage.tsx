@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import Photo from "@/components/ui/Photo";
@@ -8,10 +8,12 @@ import QuantityCounter from "@/components/ui/QuantityCounter";
 import { useCartStore } from "@/stores/cartStore";
 import { useProductsStore } from "@/stores/productsStore";
 import { formatCurrency } from "@/lib/formatters";
+import { expiryLabel, isExpired } from "@/lib/expiry";
 import { useUIStore } from "@/stores/uiStore";
 import { useShellBase } from "@/lib/useShellBase";
 import { useT } from "@/lib/i18n";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
 import type { ProductVariant } from "@/types";
 
 /**
@@ -41,7 +43,11 @@ export default function VariantSelectorPage() {
   const navigate = useNavigate();
   const base = useShellBase();
   const addItem = useCartStore((s) => s.addItem);
+  const startSale = useCartStore((s) => s.startSale);
   const cartItems = useCartStore((s) => s.items);
+  const location = useLocation();
+  const startedRef = useRef(false);
+  const isNewSale = (location.state as { newSale?: boolean } | null)?.newSale === true;
   const { addToast } = useUIStore();
 
   const products = useProductsStore((s) => s.products);
@@ -51,17 +57,33 @@ export default function VariantSelectorPage() {
   /** Every pack's number, keyed by variant id. Zero means "not in this sale". */
   const [staged, setStaged] = useState<Record<string, number>>(() => {
     const seed: Record<string, number> = {};
+    // A sale started from the product page is a new draft, so the counters start at zero even
+    // if another draft on this phone already holds the same pack.
+    if (isNewSale) return seed;
     for (const item of cartItems) {
       if (item.productId === productId) seed[item.variantId] = item.qty;
     }
     return seed;
   });
 
+  /**
+   * "New sale" on a product opens this screen with the product already chosen, so the draft is
+   * started here — a walk-in, because no customer has been picked. Without this the packs would
+   * be added to whichever draft happened to be on screen, which could be another customer's sale.
+   * It runs once per mount; returning from the cart does not start a second draft.
+   */
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    const state = location.state as { newSale?: boolean } | null;
+    if (state?.newSale) startSale(null);
+  }, [location.state, startSale]);
+
   const stagedVariants = useMemo(
     () =>
       (product?.variants ?? [])
         .map((v) => ({ variant: v, qty: staged[v.id] ?? 0 }))
-        .filter((row) => row.qty > 0),
+        .filter((row) => row.qty > 0 && !isExpired(row.variant.expiryDate)),
     [product?.variants, staged],
   );
 
@@ -71,9 +93,15 @@ export default function VariantSelectorPage() {
     0,
   );
 
-  if (!product) return productsReady ? null : <SkeletonList rows={4} />;
+  if (!product) {
+    return productsReady
+      ? <MissingRecord title={t("sale.productDetails")} backTo={`${base}/products`} />
+      : <SkeletonList rows={4} />;
+  }
 
   function setQty(variant: ProductVariant, qty: number) {
+    // An expired pack has no sellable quantity, whatever the counter sends.
+    if (isExpired(variant.expiryDate)) return;
     setStaged((prev) => ({ ...prev, [variant.id]: qty }));
   }
 
@@ -140,7 +168,9 @@ export default function VariantSelectorPage() {
           {product.variants.map((v) => {
             const units = availableUnits(v);
             const oos = units === 0;
-            const qty = staged[v.id] ?? 0;
+            const expired = isExpired(v.expiryDate);
+            const unusable = oos || expired;
+            const qty = unusable ? 0 : staged[v.id] ?? 0;
             const chosen = qty > 0;
             return (
               <div
@@ -149,7 +179,7 @@ export default function VariantSelectorPage() {
                 style={{
                   background: "var(--surface)",
                   border: `1px solid ${chosen ? "var(--brand)" : "var(--divider)"}`,
-                  opacity: oos ? 0.45 : 1,
+                  opacity: unusable ? 0.45 : 1,
                 }}
               >
                 <div className="flex-1 min-w-0">
@@ -158,7 +188,11 @@ export default function VariantSelectorPage() {
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                     {formatCurrency(v.sellingPrice)} ·{" "}
-                    {oos ? t("products.outOfStock") : `${units} ${t("common.units")}`}
+                    {expired
+                      ? `${t("sale.expiredOn")} ${expiryLabel(v.expiryDate) ?? ""}`
+                      : oos
+                        ? t("products.outOfStock")
+                        : `${units} ${t("common.units")}`}
                   </p>
                   {product.baseUnit !== "piece" && (
                     <p className="text-11 mt-0.5" style={{ color: "var(--text-tertiary)" }}>
@@ -172,9 +206,9 @@ export default function VariantSelectorPage() {
                   <QuantityCounter
                     size="sm"
                     min={0}
-                    qty={oos ? 0 : qty}
+                    qty={qty}
                     onChange={(next) => setQty(v, next)}
-                    max={units || undefined}
+                    max={unusable ? 0 : units || undefined}
                     step={v.qtyStep}
                   />
                 </div>

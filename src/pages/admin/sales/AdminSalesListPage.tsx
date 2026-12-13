@@ -15,15 +15,19 @@ import { useCurrentTime } from "@/lib/useCurrentTime";
 import type { Sale } from "@/types";
 import {
   ArrowRight,
+  BarChart3,
   Calendar,
   CalendarRange,
   Check,
   ChevronDown,
   ClipboardList,
   Download,
+  ExternalLink,
+  History,
   Plus,
   Share,
   SlidersHorizontal,
+  Undo2,
   X,
 } from "lucide-react";
 import { csvFileName, exportCsv, exportText, toCsv } from "@/lib/exportData";
@@ -31,7 +35,8 @@ import { useUIStore } from "@/stores/uiStore";
 import NavHeader from "@/components/ui/NavHeader";
 import Sheet from "@/components/ui/Sheet";
 import DateField from "@/components/ui/DateField";
-import { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import SectionActionsSheet, { SectionActionsButton } from "@/components/ui/SectionActionsSheet";
+import OverflowMenu from "@/components/ui/OverflowMenu";
 import SearchBar from "@/components/ui/SearchBar";
 import ListCard from "@/components/ui/ListCard";
 import ListRow from "@/components/ui/ListRow";
@@ -287,6 +292,24 @@ export default function AdminSalesListPage() {
       `${t("hub.sales.salesReturns")}: ${formatCurrency(returnsAmount)}`;
     try {
       const outcome = await exportText(text, t("admin.sales"));
+      addToast(outcome === "shared" ? t("sales.reportShared") : t("sales.reportCopied"), "success");
+    } catch {
+      addToast(t("sales.shareFailed"), "error");
+    }
+  }
+
+  /** One receipt in the customer's words: the figures the record shows, nothing recomputed. */
+  async function shareSale(sale: Sale) {
+    const text = [
+      `${t("sales.saleNumber")}: ${sale.saleNumber}`,
+      `${t("common.customer")}: ${nameOf(sale)}`,
+      `${t("receipt.date")}: ${formatSmartDateTime(sale.createdAt, now, t)}`,
+      `${t("common.total")}: ${formatCurrency(sale.totalAmount)}`,
+      `${t("common.paid")}: ${formatCurrency(sale.amountPaid)}`,
+      `${t("common.outstanding")}: ${formatCurrency(Math.max(0, sale.totalAmount - sale.amountPaid))}`,
+    ].join("\n");
+    try {
+      const outcome = await exportText(text, nameOf(sale));
       addToast(outcome === "shared" ? t("sales.reportShared") : t("sales.reportCopied"), "success");
     } catch {
       addToast(t("sales.shareFailed"), "error");
@@ -659,53 +682,104 @@ export default function AdminSalesListPage() {
         </div>
       </Sheet>
 
-      {/* The overflow. It used to repeat the type filter that is already a visible pill row, which
-          is the one thing a menu must never do. What is left is what the screen cannot do in a
-          tap: start a sale, move the period, and take the data out — the spreadsheet is the list
-          as shown, and sharing is the same figures as a sentence. */}
-      <Sheet
+      {/* The overflow. It never repeats the type filter that is already a visible pill row;
+          what is left is what the screen cannot do in a tap. Grouped cards, no heading — the
+          app's one action-sheet grammar. */}
+      <SectionActionsSheet
         open={actionsOpen}
-        title={t("sales.actions")}
         onClose={() => setActionsOpen(false)}
-        closeButton={false}
-      >
-        <div className="px-4 pt-1">
-          <ListRow
-            testId="sales-action-new"
-            icon={Plus}
-            title={t("hub.sales.new")}
-            description={t("hub.sales.newHint")}
-            onClick={() => {
-              setActionsOpen(false);
-              navigate(`${base}/sale`);
-            }}
-          />
-          <ListRow
-            testId="sales-action-date"
-            icon={CalendarRange}
-            title={t("sales.dateRange")}
-            description={t("sales.dateRangeHint")}
-            onClick={() => {
-              setActionsOpen(false);
-              openDateSheet();
-            }}
-          />
-          <ListRow
-            testId="sales-action-export"
-            icon={Download}
-            title={t("data.export")}
-            description={t("data.exportHint")}
-            onClick={() => { void exportSales(); }}
-          />
-          <ListRow
-            testId="sales-action-share"
-            icon={Share}
-            title={t("sales.shareReport")}
-            description={t("sales.shareReportHint")}
-            onClick={() => { void shareSummary(); }}
-          />
-        </div>
-      </Sheet>
+        title={t("sales.actions")}
+        groups={[
+          {
+            id: "sell",
+            title: "",
+            actions: [
+              {
+                id: "new-sale",
+                icon: Plus,
+                title: t("hub.sales.new"),
+                description: t("hub.sales.newHint"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  navigate(`${base}/sale`);
+                },
+              },
+              {
+                id: "new-invoice",
+                icon: ClipboardList,
+                title: t("invoice.new"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  navigate(`${base}/invoices/new`);
+                },
+              },
+            ],
+          },
+          {
+            id: "window",
+            title: "",
+            actions: [
+              {
+                id: "date",
+                icon: CalendarRange,
+                title: t("sales.dateRange"),
+                description: t("sales.dateRangeHint"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  openDateSheet();
+                },
+              },
+              {
+                id: "export",
+                icon: Download,
+                title: t("data.export"),
+                description: t("data.exportHint"),
+                onClick: () => { void exportSales(); },
+              },
+              {
+                id: "share",
+                icon: Share,
+                title: t("sales.shareReport"),
+                description: t("sales.shareReportHint"),
+                onClick: () => { void shareSummary(); },
+              },
+            ],
+          },
+          {
+            id: "more",
+            title: "",
+            actions: [
+              {
+                id: "report",
+                icon: BarChart3,
+                title: t("hub.sales.reportTitle"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  navigate(`${base}/settings/hub/sales`);
+                },
+              },
+              {
+                id: "returns",
+                icon: Undo2,
+                title: t("hub.sales.returns"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  navigate(`${base}/history/returns`);
+                },
+              },
+              {
+                id: "history",
+                icon: History,
+                title: t("hub.sales.viewAllSales"),
+                onClick: () => {
+                  setActionsOpen(false);
+                  navigate(`${base}/history/sales`);
+                },
+              },
+            ],
+          },
+        ]}
+      />
 
 
       {/* Sales list with date sections */}
@@ -738,9 +812,19 @@ export default function AdminSalesListPage() {
                   const cImg = getCustomerImg(sale.customerId);
                   const cBg = initBgColor(nameOf(sale));
                   return (
-                  <ListRow
+                  <div
                     key={sale.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => navigate(`${base}/sales/${sale.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        navigate(`${base}/sales/${sale.id}`);
+                      }
+                    }}
+                  >
+                  <ListRow
                     tile={
                       <Photo
                         src={cImg}
@@ -754,19 +838,54 @@ export default function AdminSalesListPage() {
                       />
                     }
                     trailing={
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
-                          <RollingNumber text={formatCurrency(sale.totalAmount)} />
-                        </span>
-                        {sale.paymentType !== "full" ? (
-                          <span className="text-10 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444" }}>
-                            {t("common.creditTag")}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
+                            <RollingNumber text={formatCurrency(sale.totalAmount)} />
                           </span>
-                        ) : (
-                          <span className="text-10 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(132,204,22,0.15)", color: "var(--brand-dark)" }}>
-                            {t("common.paidTag")}
-                          </span>
-                        )}
+                          {sale.paymentType !== "full" ? (
+                            <span className="text-10 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444" }}>
+                              {t("common.creditTag")}
+                            </span>
+                          ) : (
+                            <span className="text-10 font-semibold px-1.5 py-0.5 rounded-full" style={{ background: "rgba(132,204,22,0.15)", color: "var(--brand-dark)" }}>
+                              {t("common.paidTag")}
+                            </span>
+                          )}
+                        </div>
+                        <div onClick={(event) => event.stopPropagation()}>
+                          <OverflowMenu
+                            testId={`sale-actions-${sale.id}`}
+                            label={t("data.moreActions")}
+                            title={nameOf(sale)}
+                            actions={[
+                              {
+                                icon: ExternalLink,
+                                label: t("sales.openSale"),
+                                onClick: () => navigate(`${base}/sales/${sale.id}`),
+                              },
+                              {
+                                icon: Undo2,
+                                label: t("sales.returnItems"),
+                                onClick: () => navigate(`${base}/sales/${sale.id}/return`),
+                              },
+                              ...(sale.paymentType !== "full" && sale.customerId
+                                ? [
+                                    {
+                                      icon: ClipboardList,
+                                      label: t("customers.recordPayment"),
+                                      onClick: () => navigate(`${base}/customers/${sale.customerId}/record-payment`),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                icon: Share,
+                                label: t("sales.shareReceipt"),
+                                onClick: () => void shareSale(sale),
+                              },
+                            ]}
+                          />
+                        </div>
                       </div>
                     }
                   >
@@ -776,6 +895,7 @@ export default function AdminSalesListPage() {
                       <p className="text-11 font-medium mt-0.5" style={{ color: "var(--text-secondary)" }}>{t("saleDetail.soldBy")}: {sale.employeeName}</p>
                     </div>
                   </ListRow>
+                  </div>
                   );
                 })}
               </ListCard>

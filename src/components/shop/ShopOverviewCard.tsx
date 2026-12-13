@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "@/lib/i18n";
 import { useShopStore } from "@/stores/shopStore";
+import { mainBranchIdOf, staffInBranch } from "@/stores/employeesStore";
 import { useEmployeesStore } from "@/stores/employeesStore";
 import { useAuthStore } from "@/stores/authStore";
 import { hasPermission } from "@/lib/tenantContext";
@@ -25,7 +26,8 @@ function trimUnit(value: number) {
 function formatAmount(n: number) {
   const amount = Math.round(n);
   const abs = Math.abs(amount);
-  if (abs >= 1_000_000) return `${trimUnit(amount / 1_000_000)}M`;
+  if (abs >= 999_500_000) return `${trimUnit(amount / 1_000_000_000)}B`;
+  if (abs >= 999_500) return `${trimUnit(amount / 1_000_000)}M`;
   if (abs >= 1_000) return `${trimUnit(amount / 1_000)}K`;
   return String(amount);
 }
@@ -110,7 +112,14 @@ export default function ShopOverviewCard() {
     if (!state.ready && !state.loading) void state.load();
   }, [employeesReady, employeesLoading, activeShopId]);
 
-  const team = employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner);
+  // The card names one branch, so its team figure is that branch's team. Counting the whole
+  // business here made Branch A's card show Branch B's staff (owner's report, 2026-12-04).
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
+  const team = staffInBranch(
+    employees.filter((employee) => employee.id !== currentUserId && !employee.isOriginalOwner),
+    activeBranchId,
+    mainBranchId,
+  );
   const employeeCount = employeesReady ? team.length : activeBranch?.employeeCount ?? null;
 
   const inventoryValue = branchesLoaded ? activeBranch?.inventoryValue ?? null : null;

@@ -509,6 +509,12 @@ export interface Product {
   id: string;
   name: string;
   company: string;
+  /**
+   * The supplier this product is filed under, when it has one. Read by the stock screens so a
+   * delivery does not ask for a supplier the catalogue already answers; `company` is the same
+   * relationship as a name, and is the fallback for a cached payload that predates this field.
+   */
+  companyId?: string;
   category: ProductCategory;
   /** The shelf this product is filed on, when it has been filed since 0259. */
   categoryId?: string;
@@ -607,6 +613,12 @@ export interface Sale {
   paymentType: PaymentType;
   paymentMethod: PaymentMethod;
   isVoided: boolean;
+  /**
+   * A bill written on this device while it was offline. It exists here and in the send queue, but
+   * no database row holds it yet — so it is shown with that mark, is never cached as a bill, and
+   * is not counted as one by any screen that reads the ledger.
+   */
+  syncPending?: boolean;
   voidedAt?: string;
   voidedBy?: string;
   voidReason?: string;

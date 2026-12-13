@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowRight, Layers, Package, Receipt, TrendingUp, TriangleAlert, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/i18n";
 import { coOwnerErrorCode } from "@/lib/experience";
 import ListCard from "@/components/ui/ListCard";
@@ -27,7 +28,7 @@ interface Dashboard {
 
 function money(value: number | undefined): string {
   if (value === undefined || value === null || Number.isNaN(Number(value))) return "—";
-  return `Rs. ${new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 }).format(Number(value))}`;
+  return formatCurrency(Number(value));
 }
 
 function Tile({ children }: { children: ReactNode }) {

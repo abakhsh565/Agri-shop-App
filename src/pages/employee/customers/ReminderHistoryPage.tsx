@@ -14,6 +14,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useShellBase } from "@/lib/useShellBase";
 import { Bell, ChevronRight, Clock, AlertTriangle, Plus } from "lucide-react";
 import { SkeletonList } from "@/components/ui/Skeleton";
+import MissingRecord from "@/components/ui/MissingRecord";
 import { useT } from "@/lib/i18n";
 import { pkToday } from "@/lib/pkDate";
 import { sortReminders, usePaymentReminderBook, setPaymentReminderStatus } from "@/lib/paymentReminders";
@@ -116,7 +117,11 @@ export default function ReminderHistoryPage() {
     }
   }
 
-  if (!customer) return customersReady ? null : <SkeletonList rows={4} />;
+  if (!customer) {
+    return customersReady
+      ? <MissingRecord title={t("customerProfile.reminderHistory")} backTo={`${base}/customers`} />
+      : <SkeletonList rows={4} />;
+  }
 
   return (
     <div

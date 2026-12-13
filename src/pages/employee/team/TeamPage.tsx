@@ -4,7 +4,7 @@ import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
 import { useT } from "@/lib/i18n";
 import { hasPermission } from "@/lib/tenantContext";
-import { staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
+import { mainBranchIdOf, staffInBranch, useEmployeesStore } from "@/stores/employeesStore";
 import { useSalesStore } from "@/stores/salesStore";
 import { useShopStore } from "@/stores/shopStore";
 import { formatCurrency } from "@/lib/formatters";
@@ -30,9 +30,11 @@ export default function EmployeeTeamPage() {
 
   // This is the branch's own team. Someone placed in other branches is not staff here, and
   // showing the whole roster made every branch look like the main one.
+  const mainBranchId = useShopStore((s) => mainBranchIdOf(s.branches));
   const team = staffInBranch(
     employees.filter((employee) => employee.membershipRole !== "owner"),
     activeBranchId,
+    mainBranchId,
   );
   const month = pkToday().slice(0, 7);
   const byEmployee = new Map<string, number>();
