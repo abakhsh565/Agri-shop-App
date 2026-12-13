@@ -119,6 +119,45 @@ export function ledgerFiles(migrationsDir = path.resolve(process.cwd(), 'supabas
  * Returned as data rather than as a verdict so the same scan can be replayed against a mutated
  * copy — that is how the guard proves it is not vacuous.
  */
+/**
+ * The argument list inside the parentheses at `open`, as PostgreSQL would compare it.
+ *
+ * WHY IT IS NEEDED. A name can hold several overloads, and `DROP FUNCTION public.x(uuid, text,
+ * text)` retires only that one — 0394 removes the branchless three-argument
+ * `send_farmer_message` while 0390's four-argument version, with defaults, keeps serving the app.
+ * A fold that keys on the name alone reads that DROP as "the function is gone" and fails a call
+ * that is in fact fine.
+ *
+ * Each argument is reduced to its type: `p_farmer_id uuid` and `uuid` are the same signature to
+ * PostgreSQL, and `p_via text DEFAULT 'app'` is still `text`.
+ */
+function argumentTypes(sql, open) {
+  let depth = 0;
+  let end = open;
+  for (let i = open; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  const inner = sql.slice(open + 1, end);
+  if (!inner.trim()) return '';
+  return inner
+    .split(',')
+    .map((argument) => {
+      // Drop the default, then keep the last word: the type (a mode word like OUT/IN stays in front).
+      const withoutDefault = argument.split(/\bDEFAULT\b/i)[0].trim();
+      const words = withoutDefault.split(/\s+/).filter(Boolean);
+      return (words.at(-1) ?? '').toLowerCase();
+    })
+    .join(',');
+}
+
 export function scanLedger(files) {
   const definitions = [];
   const privileges = [];
@@ -135,13 +174,20 @@ export function scanLedger(files) {
         order,
         line: lineAt(sql, m.index),
         ...splitQualified(m[2]),
+        signature: argumentTypes(sql, m.index + m[0].length - 1),
         orReplace: Boolean(m[1]),
       });
     }
 
     const drop = new RegExp(`DROP\\s+FUNCTION\\s+(?:IF\\s+EXISTS\\s+)?${QUALIFIED}\\s*\\(`, 'gi');
     for (const m of sql.matchAll(drop)) {
-      drops.push({ file: path.basename(file), order, line: lineAt(sql, m.index), ...splitQualified(m[1]) });
+      drops.push({
+        file: path.basename(file),
+        order,
+        line: lineAt(sql, m.index),
+        ...splitQualified(m[1]),
+        signature: argumentTypes(sql, m.index + m[0].length - 1),
+      });
     }
 
     const privilege = new RegExp(
@@ -228,10 +274,18 @@ export function effectiveContract(scan) {
       // CREATE OR REPLACE on a function that still exists keeps whatever grants it already had.
       if (current.dropped) Object.assign(current, ACL);
       current.dropped = false;
+      current.signatures = new Set(current.signatures ?? []);
+      current.signatures.add(item.signature ?? '');
       current.declaredAt = `${item.file}:${item.line}`;
     } else if (item.entry === 'drop') {
-      current.dropped = true;
-      current.evidence = `${item.file}:${item.line} drops it and nothing redefines it`;
+      // Only the overload named in the parentheses is retired. A DROP with no argument list — the
+      // shape that would mean "every overload" — clears the set instead.
+      const signatures = new Set(current.signatures ?? []);
+      if (item.signature === undefined) signatures.clear();
+      else signatures.delete(item.signature);
+      current.signatures = signatures;
+      current.dropped = signatures.size === 0;
+      if (current.dropped) current.evidence = `${item.file}:${item.line} drops it and nothing redefines it`;
     } else if (
       item.roles.includes('authenticated') ||
       item.roles.includes('anon') ||

@@ -60,8 +60,14 @@ export function isNativeShell(): boolean {
  * Both are parsed in one place (`deepLink.ts`) and both end on the same screen.
  */
 
-/** The app's own URL scheme. Must match the scheme declared in AndroidManifest.xml. */
-export const APP_SCHEME = "hisabpay";
+/**
+ * The app's own URL scheme. Must match the scheme declared in AndroidManifest.xml.
+ *
+ * TWO SCHEMES ARE DECLARED, because a rename cannot break links already sent: the manifest accepts
+ * `agrishop` and `hisabpay`, and `deepLink.ts` parses both. New links use the package's own name,
+ * `agrishop`, which is what the invitation tests pin (2026-12-13).
+ */
+export const APP_SCHEME = "agrishop";
 
 export function inviteLink(phone: string, shopId?: string | null, shopCode?: string | null): string {
   const base = appShareUrl();

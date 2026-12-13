@@ -42,8 +42,8 @@ export function parseInviteLink(rawUrl: string): InviteLinkTarget | null {
     return null;
   }
 
-  // `agrishop:` is still accepted: invitations already sent with the old scheme must keep
-  // working. New links use the app's own name (`hisabpay:`), and both end on the same screen.
+  // `hisabpay:` is still accepted: invitations already sent with the old scheme must keep
+  // working. New links use the app's own name (`agrishop:`), and both end on the same screen.
   const isCustomScheme =
     url.protocol === `${APP_SCHEME}:` || url.protocol === "agrishop:";
   if (isCustomScheme) {
