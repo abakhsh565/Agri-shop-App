@@ -24,7 +24,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Store,
   Truck,
   UserPlus,
@@ -52,7 +51,8 @@ export const WEB_NAV_GROUPS: WebNavGroup[] = [
     titleKey: "workspace.nav.home",
     items: [
       { to: "/admin/dashboard", labelKey: "workspace.item.dashboard", icon: LayoutDashboard },
-      { to: "/admin/assistant", labelKey: "workspace.item.assistant", icon: Sparkles },
+      // The assistant is not a destination: it is the panel button on every screen, so a sidebar
+      // row to a second chat was one assistant too many.
       { to: "/admin/more", labelKey: "workspace.item.allModules", icon: LayoutGrid },
     ],
   },
@@ -89,11 +89,7 @@ export const WEB_NAV_GROUPS: WebNavGroup[] = [
         labelKey: "workspace.item.creditRequests",
         icon: ShieldCheck,
       },
-      {
-        to: "/admin/customers/payments",
-        labelKey: "workspace.item.customerPayments",
-        icon: CreditCard,
-      },
+      
       { to: "/admin/customers/reminders", labelKey: "workspace.item.reminders", icon: Bell },
     ],
   },
@@ -112,11 +108,7 @@ export const WEB_NAV_GROUPS: WebNavGroup[] = [
       { to: "/admin/purchases/new", labelKey: "workspace.item.recordPurchase", icon: Truck },
       { to: "/admin/history/purchases", labelKey: "workspace.item.purchases", icon: Receipt },
       { to: "/admin/purchases/payables", labelKey: "workspace.item.payables", icon: ClipboardList },
-      {
-        to: "/admin/purchases/payments",
-        labelKey: "workspace.item.supplierPayments",
-        icon: CreditCard,
-      },
+
     ],
   },
   {
@@ -136,16 +128,32 @@ export const WEB_NAV_GROUPS: WebNavGroup[] = [
     ],
   },
   {
-    id: "finance",
-    titleKey: "workspace.nav.finance",
+    /**
+     * Transactions: money that moved.
+     *
+     * Kept apart from Sales the way an ERP keeps a bill apart from a payment (ERPNext: Sales
+     * Invoice vs Payment Entry). A sale is a bill; a payment is money arriving or leaving, and
+     * the same bill can have several. Two modules, two questions — "what did I sell?" and "where
+     * did the money go?" — so a row cannot be read as both.
+     */
+    id: "transactions",
+    titleKey: "workspace.nav.transactions",
     items: [
       { to: "/admin/payments", labelKey: "workspace.item.moneyStatement", icon: Wallet },
       { to: "/admin/payments/daily-cash", labelKey: "shopAction.dailyCash", icon: Banknote },
+      { to: "/admin/customers/payments", labelKey: "workspace.item.customerPayments", icon: CreditCard },
+      { to: "/admin/purchases/payments", labelKey: "workspace.item.supplierPayments", icon: CreditCard },
       {
         to: "/admin/settings/hub/finance/record",
         labelKey: "workspace.item.recordMoney",
         icon: Wallet,
       },
+    ],
+  },
+  {
+    id: "finance",
+    titleKey: "workspace.nav.finance",
+    items: [
       { to: "/admin/settings/hub/finance", labelKey: "workspace.item.financeHub", icon: BarChart3 },
       {
         to: "/admin/settings/overview/customers",
@@ -200,7 +208,7 @@ export const WEB_NAV_GROUPS: WebNavGroup[] = [
 ];
 
 /** Groups an employee may not open: the owner's money, people, reports and configuration. */
-const OWNER_GROUP_IDS = new Set(["finance", "people", "reports", "business"]);
+const OWNER_GROUP_IDS = new Set(["transactions", "finance", "people", "reports", "business"]);
 
 export function webNavGroups(isOwner: boolean): WebNavGroup[] {
   return isOwner

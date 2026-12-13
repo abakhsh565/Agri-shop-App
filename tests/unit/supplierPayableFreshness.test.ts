@@ -40,8 +40,14 @@ interface Screen {
   file: string;
   /** The call that changes the payable. */
   write: string;
-  /** Where the screen goes afterwards — the refresh must land before this. */
-  then: string;
+  /**
+   * Where the screen goes afterwards — the refresh must land before this.
+   *
+   * Optional since the web supplier desk: its payment form stays on the same screen (the balance
+   * moves in the table behind it), so there is no navigation for the refresh to precede. The
+   * rule that matters — read the suppliers after the write — is checked either way.
+   */
+  then?: string;
 }
 
 /**
@@ -66,6 +72,17 @@ const SCREENS: Screen[] = [
     write: 'rpcCreatePurchase(',
     then: 'navigate(`${base}/purchases`',
   },
+  // The laptop buy desk (W4): the entry form writes a delivery with several lines...
+  {
+    file: 'src/web/screens/WebPurchaseEntryScreen.tsx',
+    write: 'rpcCreatePurchase(',
+    then: 'navigate("/admin/history/purchases"',
+  },
+  // ...and the supplier desk pays against the balance without leaving the screen.
+  {
+    file: 'src/web/screens/WebSuppliersScreen.tsx',
+    write: 'rpcRecordSupplierPayment(',
+  },
 ];
 
 const source = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -82,13 +99,14 @@ function refreshProblems(code: string, screen: Screen): string[] {
   const problems: string[] = [];
   const write = code.indexOf(screen.write);
   const refresh = code.indexOf(REFRESH);
-  const then = code.indexOf(screen.then);
+  // A screen with no `then` stays where it is; only the write and the refresh are checked.
+  const then = screen.then ? code.indexOf(screen.then) : -1;
 
   if (write === -1) {
     problems.push(`${screen.file} no longer calls ${screen.write}, so this guard cannot find the write`);
     return problems;
   }
-  if (then === -1) problems.push(`${screen.file} no longer navigates on success, so there is no point the refresh must precede`);
+  if (screen.then && then === -1) problems.push(`${screen.file} no longer navigates on success, so there is no point the refresh must precede`);
 
   if (refresh === -1) {
     problems.push(
@@ -101,7 +119,7 @@ function refreshProblems(code: string, screen: Screen): string[] {
       `${screen.file} refreshes the suppliers BEFORE the write, so the store holds the payable from before the change`,
     );
   }
-  if (then !== -1 && refresh > then) {
+  if (screen.then && then !== -1 && refresh > then) {
     problems.push(
       `${screen.file} refreshes the suppliers only after it has already navigated away, so the screen it lands on reads the stale store`,
     );

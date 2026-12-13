@@ -54,7 +54,8 @@ const WebActivityScreen = React.lazy(() => import("@/web/screens/WebActivityScre
 const WebNotificationsScreen = React.lazy(() => import("@/web/screens/WebNotificationsScreen"));
 const WebSearchScreen = React.lazy(() => import("@/web/screens/WebSearchScreen"));
 const WebPurchasesScreen = React.lazy(() => import("@/web/screens/WebPurchasesScreen"));
-const WebPayablesScreen = React.lazy(() => import("@/web/screens/WebPayablesScreen"));
+const WebPayablesScreen = React.lazy(() => import("@/web/screens/WebSuppliersScreen"));
+const WebPurchaseEntryScreen = React.lazy(() => import("@/web/screens/WebPurchaseEntryScreen"));
 const WebSupplierPaymentsScreen = React.lazy(() => import("@/web/screens/WebSupplierPaymentsScreen"));
 const WebReportsScreen = React.lazy(() => import("@/web/screens/WebReportsScreen"));
 const WebSectionHubScreen = React.lazy(() => import("@/web/screens/WebSectionHubScreen"));
@@ -109,7 +110,7 @@ import RolesAccessPage from "@/pages/admin/settings/RolesAccessPage";
 import RoleMembersPage from "@/pages/admin/settings/RoleMembersPage";
 import AdminNotificationsPage from "@/pages/admin/notifications/AdminNotificationsPage";
 import NotificationDeliveryPage from "@/pages/admin/notifications/NotificationDeliveryPage";
-import RemindersHubPage from "@/pages/admin/reminders/RemindersHubPage";
+import RemindersPage from "@/pages/admin/reminders/RemindersPage";
 import ReminderCategoryPage from "@/pages/admin/reminders/ReminderCategoryPage";
 import ReminderCustomerPage from "@/pages/admin/reminders/ReminderCustomerPage";
 import ReminderPaymentPage from "@/pages/admin/reminders/ReminderPaymentPage";
@@ -432,7 +433,7 @@ export const router = createBrowserRouter([
           { path: "purchases",  element: <Navigate to="/admin/history/purchases" replace /> },
           // The supplier a delivery came from is a screen of its own, not a sheet over the form.
           { path: "purchases/party", element: <SelectSupplierPage /> },
-          { path: "purchases/new", element: <RecordPurchasePage /> },
+          { path: "purchases/new", element: <WebSwitch web={<WebPurchaseEntryScreen />} phone={<RecordPurchasePage />} /> },
           { path: "purchases/payments", element: <WebSwitch web={<WebSupplierPaymentsScreen />} phone={<SupplierPaymentsPage />} /> },
           { path: "purchases/payments/:paymentId", element: <SupplierPaymentDetailPage /> },
           { path: "purchases/:purchaseId", element: <PurchaseDetailPage /> },
@@ -584,7 +585,7 @@ export const router = createBrowserRouter([
           // redirects so an old bookmark does not 404; no action opens either of them.
           { path: "settings/overview/customers/pending", element: <Navigate to="/admin/settings/overview/customers" replace /> },
           { path: "settings/overview/customers/overdue", element: <Navigate to="/admin/settings/overview/customers" replace /> },
-          { path: "settings/overview/suppliers", element: <SupplierPayablePage /> },
+          { path: "settings/overview/suppliers", element: <WebSwitch web={<WebPayablesScreen />} phone={<SupplierPayablePage />} /> },
           { path: "settings/overview/suppliers/pending", element: <SupplierCreditPage mode="pending" /> },
           { path: "settings/overview/suppliers/overdue", element: <SupplierCreditPage mode="overdue" /> },
           // The payable book's supplier page and the directory's supplier page were the same
@@ -629,7 +630,7 @@ export const router = createBrowserRouter([
           { path: "notifications/delivery", element: <NotificationDeliveryPage /> },
           // Every reminder kind, one door, then one page per kind: its open work, its history and
           // the existing screens that do the deeper job.
-          { path: "reminders", element: <RemindersHubPage /> },
+          { path: "reminders", element: <RemindersPage /> },
           // The owner's four entry points (2026-11-29). Static paths win over `:kind`, so the
           // older diary book stays reachable at `reminders/all` and `reminders/credit`.
           { path: "reminders/customer", element: <ReminderCustomerPage /> },
@@ -644,7 +645,9 @@ export const router = createBrowserRouter([
           { path: "reminders/recurring/rules", element: <Navigate to="/admin/reminders/recurring" replace /> },
           // Making or editing one reminder: three short questions on their own page, not six
           // fields in a bottom sheet.
-          { path: "reminders/recurring/new", element: <ReminderBuilderPage /> },
+          // One create path: the old "new rule" address opens the reminders page, whose Watch tab
+          // asks the same three questions instead of a second form.
+          { path: "reminders/recurring/new", element: <RemindersPage /> },
           { path: "reminders/recurring/:ruleId", element: <ReminderBuilderPage /> },
           { path: "reminders/:kind", element: <ReminderCategoryPage /> },
         ] },

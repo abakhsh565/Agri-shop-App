@@ -15,7 +15,7 @@ const PRELOADS: Record<string, () => Promise<unknown>> = {
   "/admin/more": () => import("@/web/screens/WebAllModules"),
 
   "/admin/alerts/reminders": () => import("@/pages/admin/alerts/RemindersOverviewPage"),
-  "/admin/reminders": () => import("@/pages/admin/reminders/RemindersHubPage"),
+  "/admin/reminders": () => import("@/pages/admin/reminders/RemindersPage"),
   "/admin/notifications": () => import("@/web/screens/WebNotificationsScreen"),
   "/admin/activity": () => import("@/web/screens/WebActivityScreen"),
 
@@ -35,9 +35,11 @@ const PRELOADS: Record<string, () => Promise<unknown>> = {
   "/admin/messages": () => import("@/web/screens/WebMessagesScreen"),
   "/admin/companies": () => import("@/pages/admin/companies/CompaniesListPage"),
 
-  "/admin/purchases/new": () => import("@/pages/admin/purchases/RecordPurchasePage"),
+  // The laptop entry form and the supplier desk are the web branch of their addresses; the phone
+  // pages are only mounted below 1024px, so preloading the phone chunk would warm the wrong file.
+  "/admin/purchases/new": () => import("@/web/screens/WebPurchaseEntryScreen"),
   "/admin/history/purchases": () => import("@/web/screens/WebPurchasesScreen"),
-  "/admin/purchases/payables": () => import("@/web/screens/WebPayablesScreen"),
+  "/admin/purchases/payables": () => import("@/web/screens/WebSuppliersScreen"),
   "/admin/purchases/payments": () => import("@/web/screens/WebSupplierPaymentsScreen"),
 
   "/admin/products": () => import("@/web/screens/WebStockScreen"),
@@ -56,7 +58,7 @@ const PRELOADS: Record<string, () => Promise<unknown>> = {
   "/admin/settings/hub/finance/record": () => import("@/pages/admin/finance/RecordMoneyPage"),
   "/admin/settings/hub/finance": () => import("@/web/screens/WebFinanceScreen"),
   "/admin/settings/overview/customers": () => import("@/pages/admin/settings/CustomerReceivablePage"),
-  "/admin/settings/overview/suppliers": () => import("@/pages/admin/settings/SupplierPayablePage"),
+  "/admin/settings/overview/suppliers": () => import("@/web/screens/WebSuppliersScreen"),
   "/admin/reports/profit": () => import("@/pages/admin/reports/AdminProfitReportPage"),
 
   "/admin/employees": () => import("@/web/screens/WebEmployeesScreen"),

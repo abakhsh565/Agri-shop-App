@@ -152,6 +152,118 @@ export function WebTable({ head, children }: { head: string[]; children: ReactNo
   );
 }
 
+/**
+ * A desktop table with a head that behaves.
+ *
+ * `WebTable` draws a frame; this one also carries the three things a working list needs and a
+ * picture of a table cannot: a sortable head, a selection column, and rows for loading, empty and
+ * failed states that keep the column widths instead of replacing the table with a message.
+ * Rows stay the caller's own `<tr>`s, so a screen keeps its cells and actions.
+ */
+export type WebColumn = {
+  key: string;
+  label: string;
+  align?: "start" | "end";
+  sortable?: boolean;
+  /** Fixed width in the header, so a checkbox or an icon cell does not stretch. */
+  width?: string;
+};
+
+export function WebDataTable({
+  columns,
+  sort,
+  onSort,
+  selectable,
+  allSelected,
+  onSelectAll,
+  state,
+  children,
+}: {
+  columns: WebColumn[];
+  sort?: { key: string; dir: "asc" | "desc" } | null;
+  onSort?: (key: string) => void;
+  selectable?: boolean;
+  allSelected?: boolean;
+  onSelectAll?: (next: boolean) => void;
+  state?: { loading?: boolean; error?: string | null };
+  children: ReactNode;
+}) {
+  return (
+    <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="w-full overflow-x-auto">
+        <table className="w-full min-w-full border-collapse text-start">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="border-b border-border">
+              {selectable && (
+                <th scope="col" className="w-10 px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={!!allSelected}
+                    onChange={(event) => onSelectAll?.(event.target.checked)}
+                    aria-label="select all"
+                    className="size-3.5 accent-[var(--brand)]"
+                  />
+                </th>
+              )}
+              {columns.map((column) => {
+                const active = sort?.key === column.key;
+                return (
+                  <th
+                    key={column.key}
+                    scope="col"
+                    aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined}
+                    style={column.width ? { width: column.width } : undefined}
+                    className={`px-4 py-2.5 text-10 font-semibold uppercase tracking-wide text-muted-foreground ${
+                      column.align === "end" ? "text-end" : "text-start"
+                    }`}
+                  >
+                    {column.sortable && onSort ? (
+                      <button
+                        type="button"
+                        onClick={() => onSort(column.key)}
+                        className="inline-flex items-center gap-1 uppercase tracking-wide transition-colors hover:text-foreground"
+                      >
+                        {column.label}
+                        <span aria-hidden className="text-10 opacity-60">
+                          {active ? (sort?.dir === "asc" ? "▲" : "▼") : "↕"}
+                        </span>
+                      </button>
+                    ) : (
+                      column.label
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {state?.loading ? (
+              Array.from({ length: 5 }).map((_, index) => (
+                <tr key={`skeleton-${index}`} className="border-b border-border last:border-b-0">
+                  {selectable && <td className="px-3 py-3" />}
+                  {columns.map((column) => (
+                    <td key={column.key} className="px-4 py-3">
+                      <span className="block h-3 w-full max-w-[160px] animate-pulse rounded bg-muted" />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : state?.error ? (
+              <tr>
+                <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-4 py-10 text-center text-12 text-[var(--error)]">
+                  {state.error}
+                </td>
+              </tr>
+            ) : (
+              children
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function WebEmpty({ children }: { children: ReactNode }) {
   return <p className="px-4 py-10 text-center text-12 text-muted-foreground">{children}</p>;
 }
