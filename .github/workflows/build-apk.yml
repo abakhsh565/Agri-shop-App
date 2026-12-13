@@ -291,6 +291,13 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      # `android/` was regenerated above, so this is Capacitor's manifest, not the one in the
+      # repository (that folder is gitignored). The contacts plugin declares no permission of its
+      # own, so without this step the APK cannot read the address book and the contact button does
+      # nothing. Proven on the installed staging build: no READ_CONTACTS in `dumpsys package`.
+      - name: Declare permissions the plugins do not
+        run: node scripts/android/ensure-permissions.cjs
+
       # The notification shade is part of the brand. `android/` was just regenerated, so the
       # drawable, the accent colour and Firebase's two manifest defaults would be Capacitor's
       # (a plain bell) unless they are copied from the tracked `resources/push/` sources here.
