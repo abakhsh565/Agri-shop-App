@@ -100,6 +100,8 @@ export default function AdminReturnConfirmPage() {
 
       const result = {
         refundAmount: rpcResult.totalRefund,
+        appliedToDue: rpcResult.appliedToDue,
+        refundedCash: rpcResult.refundedCash,
         returnNumber: rpcResult.returnNumber,
         resolution,
         reason: reason.trim(),

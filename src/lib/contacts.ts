@@ -1,11 +1,15 @@
 /**
- * The phone's contact picker, on every platform that has one.
+ * The phone's contact picker, in the installed app only.
  *
- * WHY TWO PATHS. Android Chrome/WebView exposes the Contact Picker API, but the installed app's
- * WebView is not Chrome: in the APK `navigator.contacts` does not exist, so the button rendered
- * nothing and a phone number could only be typed. The native build therefore goes through
- * `@capacitor-community/contacts`, which opens Android's own contact picker and asks for
- * READ_CONTACTS at the moment of use. iOS uses the same plugin and its system picker.
+ * THE ADDRESS BOOK BELONGS TO THE PHONE. The installed app reaches it through
+ * `@capacitor-community/contacts`, which asks for READ_CONTACTS at the moment of use and opens
+ * Android's own picker or lists the book inside our screen. iOS uses the same plugin and its
+ * system picker.
+ *
+ * THE BROWSER PATH IS GONE (owner, 2026-12-13). The web app no longer draws a contact control at
+ * all (`isMobileApp`), so the browser's Contact Picker API (`navigator.contacts`) could never be
+ * reached from the product. Keeping a second, untested code path only made it look as if the
+ * browser could read an address book; it cannot, and it never did on Android's WebView.
  *
  * GRANTED IS REMEMBERED BY THE OS, NOT BY THIS FILE. Every call checks the OS first and only asks
  * when it has never been answered, so a returning user never sees a dialog twice. When the answer
@@ -39,14 +43,6 @@ export interface ContactEntry extends PickedContact {
   id: string;
 }
 
-interface RawContact {
-  name?: string[];
-  tel?: string[];
-}
-
-interface ContactsManager {
-  select(properties: string[], options?: { multiple?: boolean }): Promise<RawContact[]>;
-}
 
 /** The key that remembers the OS dialog was already shown, so a denial can be called permanent. */
 const ASKED_KEY = "hisabpay.permissions.asked.contacts";
@@ -65,12 +61,6 @@ function markAsked() {
   } catch {
     // Private mode: the OS dialog is still the source of truth.
   }
-}
-
-function webManager(): ContactsManager | null {
-  if (typeof navigator === "undefined") return null;
-  const candidate = (navigator as Navigator & { contacts?: ContactsManager }).contacts;
-  return candidate && typeof candidate.select === "function" ? candidate : null;
 }
 
 /**
@@ -102,13 +92,27 @@ async function nativeContacts() {
 }
 
 /**
+ * Is this the installed app (Android/iOS), as opposed to a browser or the desktop web app?
+ *
+ * The address book belongs to the phone. The web app shows no contact control at all (owner,
+ * 2026-12-13): a desktop has no address book to read, and a button that only ever opens a manual
+ * form is noise beside a number field.
+ */
+export function isMobileApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Can this device show a contact picker at all?
  *
  * Deliberately synchronous and capability-based: the caller decides whether to draw the control,
  * and a control that can only fail is worse than none. The permission is asked later, on click.
  */
 export function canPickContact(): boolean {
-  if (webManager()) return true;
   // The shell must actually contain the plugin, not merely be native: an OTA bundle can run on
   // an APK built before contacts existed, and a button that can only fail is worse than none.
   return nativeContactsAvailable();
@@ -127,9 +131,8 @@ export async function contactAccess(): Promise<ContactAccess> {
       return "prompt";
     }
   }
-  // The browser's Contact Picker API has no permission query: the browser asks when `select` is
-  // called and remembers the answer itself, so from here the state is only "can try".
-  return webManager() ? "prompt" : "unsupported";
+  // No plugin in this shell (an old APK): the app cannot read the book however it is asked.
+  return "unsupported";
 }
 
 /** Ask the OS, unless it has already answered. Returns the answer after the request. */
@@ -151,8 +154,7 @@ export async function requestContactAccess(): Promise<ContactAccess> {
 /**
  * Can this shell list the address book inside our own screen?
  *
- * Only the installed app can: the browser's Contact Picker API opens the system chooser but does
- * not expose the list. On the web the same button falls back to that system chooser.
+ * Only the installed app can. There is no web fallback: outside the app the control is not drawn.
  */
 export function canListContacts(): boolean {
   return nativeContactsAvailable();
@@ -207,7 +209,8 @@ export async function listContacts(): Promise<ContactEntry[]> {
  *
  * A refused or unavailable permission throws a `ContactPickError` instead, because "nothing
  * happened" is exactly the experience this was built to remove: the screen says why, and where to
- * change it when only Settings can.
+ * change it when only Settings can. There is no browser fallback: outside the installed app the
+ * call answers `unsupported` and the caller's screen is never drawn.
  */
 export async function pickContact(): Promise<PickedContact | null> {
   const contacts = await nativeContacts();
@@ -237,22 +240,6 @@ export async function pickContact(): Promise<PickedContact | null> {
     }
   }
 
-  const manager = webManager();
-  if (!manager) throw new ContactPickError("unsupported");
-  try {
-    const rows = await manager.select(["name", "tel"], { multiple: false });
-    const first = rows[0];
-    if (!first) return null;
-    const name = (first.name ?? []).find((value) => value.trim())?.trim() ?? "";
-    const phone = (first.tel ?? []).find((value) => value.trim())?.trim() ?? "";
-    if (!name && !phone) return null;
-    return { name, phone };
-  } catch (error) {
-    const message = String((error as { message?: string })?.message ?? error ?? "").toLowerCase();
-    if (message.includes("notallowed") || message.includes("denied") || message.includes("permission")) {
-      throw new ContactPickError("blocked");
-    }
-    // A dismissed picker is not an error.
-    return null;
-  }
+  // Not the installed app, or an APK built before the plugin: nothing can open a picker.
+  throw new ContactPickError("unsupported");
 }

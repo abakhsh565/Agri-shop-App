@@ -46,12 +46,20 @@ export default function PersonProfileScreen({
     >
       <StatusBar />
       <NavHeader title={t("person.title")} backTo={backTo} historyBack={historyBack} right={right} />
-      <div className="flex flex-col gap-4 pt-3 pb-8">
-        <div className="flex flex-col gap-3.5 px-4">
+      {/*
+        One column, at every width (owner, 2026-12-12): who the person is and how to reach them,
+        then their record, top to bottom. The side rail put two columns of facts beside each other
+        and made the page read across as well as down.
+      */}
+      <div className="flex w-full flex-col gap-4 pt-3 pb-8 lg:px-0 lg:pt-4">
+        <div className="flex flex-col gap-3.5 px-4 lg:gap-4 lg:px-0">
           <PersonHero {...hero} />
           {quick && quick.length > 0 && <PersonQuickGrid actions={quick} />}
         </div>
-        {children}
+        {/* Every section of the record stays in the right column, in its own order: without this
+            wrapper each section became its own grid item and the second one landed back under
+            the identity card. */}
+        <div className="flex flex-col gap-4 lg:min-w-0">{children}</div>
       </div>
     </div>
   );

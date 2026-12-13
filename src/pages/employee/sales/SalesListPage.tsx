@@ -349,7 +349,11 @@ export default function SalesListPage() {
                         <span className="text-14 font-bold" style={{ color: "var(--text-primary)" }}>
                           {formatCurrency(sale.totalAmount)}
                         </span>
-                        {sale.paymentType !== "full" ? (
+                        {sale.syncPending ? (
+                          <span className="text-10 font-semibold px-2 py-0.5 rounded-full" style={{ background: "rgba(234,179,8,0.16)", color: "#a16207" }}>
+                            {t("sales.notSent")}
+                          </span>
+                        ) : sale.paymentType !== "full" ? (
                           <span className="text-10 font-semibold px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444" }}>
                             {t("common.creditTag")}
                           </span>

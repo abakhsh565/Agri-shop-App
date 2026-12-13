@@ -415,6 +415,11 @@ test.describe('Employee job & access — simple for the owner, exact underneath'
     await page.getByPlaceholder('e.g. Bilal Ahmed').fill(NEW_NAME);
     await page.getByPlaceholder('03001234567').fill(NEW_PHONE_LOCAL);
     await page.getByRole('button', { name: 'Next' }).click();
+    // Same rule as the first half of this lane: the role cards render only after rolesStore.load()
+    // resolves, so wait for the card instead of clicking into a bare 10s timeout. This path was the
+    // one left without the wait, and it timed out on the smoke lane at 2026-12-07 while the earlier
+    // path passed — the roles had simply not loaded yet.
+    await expect(page.getByRole('button', { name: /Sales Manager/ }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: /Sales Manager/ }).first().click();
     // The role click sets the step's answer a render later; pressing Next in the same tick left the
     // wizard on the role step, and the lane then waited for a "Send invitation" button that only

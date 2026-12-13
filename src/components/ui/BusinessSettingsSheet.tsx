@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { useDelayedDismiss } from "@/hooks/usePresence";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
@@ -36,6 +37,8 @@ export default function BusinessSettingsSheet({ onClose, onSave }: Props) {
   /** In-flight crop names, keyed by the name they started with. Only used while typing. */
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const { closing, dismiss } = useDelayedDismiss(onClose, SHEET_MS);
+  // Laptop: a centred dialog instead of a full-width strip at the bottom of the window.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const selectedNames = settings.crops.map(c => c.name);
 
   // Lock background scroll
@@ -147,26 +150,26 @@ export default function BusinessSettingsSheet({ onClose, onSave }: Props) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end ds-backdrop ${
+      className={`fixed inset-0 z-50 flex ds-backdrop ${
+        isDesktop ? "items-center justify-center p-6" : "items-end"
+      } ${
         closing ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
       }`}
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full max-w-[480px] mx-auto rounded-t-[24px] flex flex-col ${
+        className={`w-full mx-auto flex flex-col ${
+          isDesktop ? "max-w-[560px] rounded-[24px]" : "max-w-[480px] rounded-t-[24px]"
+        } ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
-        style={{ background: "var(--tone-sheet)", maxHeight: "85vh" }}
+        style={{ background: "var(--tone-sheet)", maxHeight: isDesktop ? "min(86vh, 760px)" : "85vh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Handle */}
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-        </div>
 
         {/* Header */}
         <div className="px-5 pb-4 flex items-center justify-between">
-          <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>{t("common.businessSettings")}</p>
+          <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }}>{t("common.businessSettings")}</p>
           <button
             onClick={dismiss}
             className="size-8 rounded-full flex items-center justify-center ds-pressable"

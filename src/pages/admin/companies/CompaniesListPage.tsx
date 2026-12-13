@@ -45,20 +45,35 @@ export default function CompaniesListPage() {
 
   return (
     <div
-      className="flex flex-col w-full min-h-full"
+      className="flex flex-col w-full min-h-full lg:mx-auto lg:max-w-[1040px]"
       style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
     >
       <StatusBar />
       <NavHeader title={t("admin.companies")} />
 
       {/* Search */}
-      <div className="px-4 pb-3">
-        <SearchBar
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onClear={() => setSearch("")}
-          placeholder={t("common.search")}
-        />
+      <div className="px-4 pb-3 lg:flex lg:items-center lg:gap-2">
+        <div className="lg:min-w-0 lg:flex-1">
+          <SearchBar
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            placeholder={t("common.search")}
+          />
+        </div>
+        {/* The phone's floating button, as a normal header action: a floating pill in the middle
+            of a laptop window belongs to a phone, not to a list page. */}
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => navigate(`${base}/companies/new`)}
+            data-testid="companies-add"
+            className="hidden lg:inline-flex shrink-0 items-center gap-2 h-11 rounded-[var(--radius-field)] px-4 text-13 font-semibold"
+            style={{ background: "var(--brand)", color: "var(--brand-fg)" }}
+          >
+            <Plus size={16} /> {t("admin.addCompany")}
+          </button>
+        )}
       </div>
 
       {!ready && <SkeletonList rows={4} tile />}
@@ -71,7 +86,7 @@ export default function CompaniesListPage() {
         </div>
       )}
 
-      <div className="flex flex-col mx-4 gap-2 pb-24">
+      <div className="flex flex-col mx-4 gap-2 pb-24 lg:mx-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:pb-8">
         {filtered.map((company) => {
           const color = hashColor(company.name);
           const pCount = productCount(company.name);
@@ -81,7 +96,7 @@ export default function CompaniesListPage() {
             <button
               key={company.id}
               onClick={() => navigate(`${base}/companies/${company.id}`)}
-              className="flex items-center gap-3 rounded-[var(--radius-card)] p-4 text-start transition-opacity active:opacity-70"
+              className="flex items-center gap-3 rounded-[var(--radius-card)] p-4 text-start transition-opacity active:opacity-70 lg:border lg:border-border lg:hover:bg-muted"
               style={{ background: "var(--tone-card)" }}
             >
               {/* Logo circle */}
@@ -126,7 +141,7 @@ export default function CompaniesListPage() {
 
       {/* Floating Add Company */}
       {canCreate && <div
-        className="fixed start-0 end-0 max-w-[480px] mx-auto pointer-events-none z-40"
+        className="fixed start-0 end-0 max-w-[480px] mx-auto pointer-events-none z-40 lg:hidden"
         style={{ bottom: "calc(var(--tabbar-height) + 16px)" }}
       >
         <div className={`flex px-4 ${isUrdu ? "justify-start" : "justify-end"}`}>

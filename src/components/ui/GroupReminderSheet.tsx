@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useDelayedDismiss } from "@/hooks/usePresence";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** Matches --dur-3, the sheet duration token. */
 const SHEET_MS = 280;
@@ -65,6 +66,8 @@ interface Props {
 
 export default function GroupReminderSheet({ groupName: initGroupName, config: initConfig, selectedCustomerIds: initSelected, onSave, onClose }: Props) {
   const t = useT();
+  // Laptop: a dialog, not a full-width strip across the bottom of the window.
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [step, setStep] = useState<"customers" | "config">("customers");
   const [groupName, setGroupName] = useState(initGroupName || "");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(initSelected || []));
@@ -104,24 +107,25 @@ export default function GroupReminderSheet({ groupName: initGroupName, config: i
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end ds-backdrop ${
+      className={`fixed inset-0 z-50 flex ds-backdrop ${
+        isDesktop ? "items-center justify-center p-6" : "items-end"
+      } ${
         closing ? "ds-anim-backdrop-out ds-anim-leaving" : "ds-anim-backdrop-in"
       }`}
       onClick={closing ? undefined : dismiss}
     >
       <div
-        className={`w-full rounded-t-[24px] flex flex-col ${
+        className={`w-full flex flex-col ${
+          isDesktop ? "max-w-[620px] rounded-[24px]" : "rounded-t-[24px]"
+        } ${
           closing ? "ds-anim-sheet-out" : "ds-anim-sheet-in"
         }`}
-        style={{ background: "var(--tone-sheet)", maxHeight: "92vh" }}
+        style={{ background: "var(--tone-sheet)", maxHeight: isDesktop ? "min(86vh, 760px)" : "92vh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full" style={{ background: "var(--divider)" }} />
-        </div>
 
         <div className="px-5 pb-3 flex items-center justify-center">
-          <p className="text-16 font-semibold" style={{ color: "var(--text-primary)" }}>
+          <p className="text-14 font-semibold" style={{ color: "var(--text-primary)" }}>
             {t("inline.create_group_reminder")}
           </p>
         </div>

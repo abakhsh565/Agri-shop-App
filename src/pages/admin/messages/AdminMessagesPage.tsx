@@ -502,7 +502,7 @@ export default function AdminMessagesPage() {
           ) : shopCode ? (
             <>
               <QrCode
-                value={`agrishop://join?code=${shopCode.code}`}
+                value={`hisabpay://join?code=${shopCode.code}`}
                 size={200}
                 label={t("messages.shopCodeTitle")}
               />

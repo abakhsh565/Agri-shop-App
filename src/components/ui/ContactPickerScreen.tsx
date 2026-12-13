@@ -23,7 +23,7 @@ import { useThemeStore } from "@/stores/themeStore";
 type ScreenState =
   | { phase: "loading" }
   | { phase: "ready"; rows: ContactEntry[] }
-  | { phase: "unavailable"; reason: "blocked" | "unsupported" | "failed" };
+  | { phase: "unavailable"; reason: "blocked" | "failed" };
 
 /** A permission dialog the reader never answered must not leave the screen shimmering forever. */
 const LOAD_TIMEOUT_MS = 12000;
@@ -37,9 +37,9 @@ const LOAD_TIMEOUT_MS = 12000;
  * book holds. A single-value field takes the tapped row and returns; a multiple-value field keeps
  * the chosen rows and saves them together.
  *
- * The browser has no API to enumerate the address book (its Contact Picker API only opens the
- * system chooser), so that shell lands on the same screen with an honest explanation and a manual
- * name/number form. The installed app is the path that lists contacts.
+ * This screen is only ever drawn by the installed app: the web build shows no contact control at
+ * all. If the address book cannot be read (a refused permission, or a shell built before the
+ * plugin), the screen explains that once and offers the same manual name/number form.
  */
 export default function ContactPickerScreen({
   open,
@@ -90,10 +90,7 @@ export default function ContactPickerScreen({
       .catch((error) => {
         if (!alive) return;
         const code = error instanceof ContactPickError ? error.code : "failed";
-        setState({
-          phase: "unavailable",
-          reason: code === "blocked" ? "blocked" : code === "unsupported" ? "unsupported" : "failed",
-        });
+        setState({ phase: "unavailable", reason: code === "blocked" ? "blocked" : "failed" });
       })
       .finally(() => {
         if (timer) clearTimeout(timer);
@@ -266,7 +263,7 @@ function ManualFallback({
   onUse,
   onRetry,
 }: {
-  reason: "blocked" | "unsupported" | "failed";
+  reason: "blocked" | "failed";
   name: string;
   phone: string;
   error: string;
@@ -293,11 +290,9 @@ function ManualFallback({
         </p>
       </div>
 
-      {reason !== "unsupported" && (
-        <Button fullWidth onClick={onRetry} testId="contact-picker-retry">
-          {t("contact.tryAgain")}
-        </Button>
-      )}
+      <Button fullWidth onClick={onRetry} testId="contact-picker-retry">
+        {t("contact.tryAgain")}
+      </Button>
 
       <div className="ds-card p-4 flex flex-col gap-3">
         <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>

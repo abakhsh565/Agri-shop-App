@@ -8,6 +8,7 @@ import NavHeader from "@/components/ui/NavHeader";
 import MissingRecord from "@/components/ui/MissingRecord";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import ImageUpload from "@/components/ui/ImageUpload";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useCustomersStore } from "@/stores/customersStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -99,6 +100,8 @@ export default function CustomerProfilePage({
   }, [base, navigate]);
   const farmerHalf = conn.farmer;
   const [tab, setTab] = useState<"overview" | "khata" | "activity">("overview");
+  /** On a laptop the picture is the same full-width upload row Add Product uses. */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     async function loadBiz() {
@@ -193,9 +196,13 @@ export default function CustomerProfilePage({
     if (!customerId) return;
     async function loadData() {
       try {
-        const crops = await loadCustomerCrops(customerId!);
+        // Crops and reminder configs are independent reads for the same customer; they go out
+        // together instead of one after the other. Same two answers, one wait.
+        const [crops, configs] = await Promise.all([
+          loadCustomerCrops(customerId!),
+          loadReminderConfigs(customerId!),
+        ]);
         setCustomerCrops(crops);
-        const configs = await loadReminderConfigs(customerId!);
         setReminderConfigs(configs);
       } catch {}
     }
@@ -497,7 +504,7 @@ export default function CustomerProfilePage({
 
   return (
     <div
-      className="flex flex-col w-full min-h-full"
+      className="flex flex-col w-full min-h-full lg:mx-auto lg:max-w-[960px]"
       style={{ background: "var(--background)", direction: isUrdu ? "rtl" : "ltr" }}
     >
       <PersonProfileScreen
@@ -996,11 +1003,19 @@ export default function CustomerProfilePage({
       )}
 
       {/* Edit Customer — the same sheet anatomy as every other form in the app. */}
-      <Sheet open={editing} title={t("common.editCustomer")} onClose={() => setEditing(false)}>
+      <Sheet open={editing} title={t("common.editCustomer")} onClose={() => setEditing(false)} draggable>
         <div className="px-5 pb-6 flex flex-col gap-4">
             {/* Image on top */}
-            <div className="flex justify-center">
-              <ImageUpload bucket="customer-images" value={editImageUrl} onChange={setEditImageUrl} shape="circle" label={t("common.profilePhoto")} />
+            <div className={isLaptop ? "" : "flex justify-center"}>
+              <ImageUpload
+                bucket="customer-images"
+                value={editImageUrl}
+                onChange={setEditImageUrl}
+                shape="circle"
+                variant={isLaptop ? "block" : "tile"}
+                label={t("common.profilePhoto")}
+                title={t("common.profilePhoto")}
+              />
             </div>
 
             <div className="flex flex-col gap-3">

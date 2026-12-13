@@ -10,6 +10,7 @@ import {
   Clock,
   AlertCircle,
   ImagePlus,
+  Paperclip,
   X,
   MapPin,
   Phone,
@@ -78,7 +79,7 @@ type Entry =
 
 type AskRef = { kind: "credit" | "visit"; id: string };
 
-export default function FarmerThreadPage() {
+export default function FarmerThreadPage({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT();
   const base = useShellBase();
   const { farmerId = "" } = useParams();
@@ -205,7 +206,10 @@ export default function FarmerThreadPage() {
 
   // The chat owns the visible viewport: the header and the composer stay put while the transcript
   // scrolls, and the whole shell follows the keyboard instead of the document scrolling under it.
-  useChatViewport();
+  // A thread drawn inside the laptop's three-column Messages screen inherits that screen's
+  // height instead of claiming the whole viewport, and must not reset the window scroll the
+  // shell owns. The phone keeps the hook exactly as before.
+  useChatViewport("--chat-viewport-height", !embedded);
 
   const current = thread && thread.farmer.id === farmerId ? thread : null;
 
@@ -591,9 +595,9 @@ export default function FarmerThreadPage() {
     return (
       <div
         className="flex w-full flex-col overflow-hidden"
-        style={{ height: "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
+        style={{ height: embedded ? "100%" : "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
       >
-        <StatusBar />
+        {!embedded && <StatusBar />}
         <div className="h-14" />
         <div className="px-3 flex flex-col gap-2">
           <Skeleton className="h-10 w-2/3" />
@@ -608,9 +612,9 @@ export default function FarmerThreadPage() {
     return (
       <div
         className="flex w-full flex-col overflow-hidden"
-        style={{ height: "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
+        style={{ height: embedded ? "100%" : "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
       >
-        <StatusBar />
+        {!embedded && <StatusBar />}
         <EmptyState
           icon={Wallet}
           title={t("messages.threadMissing")}
@@ -647,22 +651,27 @@ export default function FarmerThreadPage() {
   return (
     <div
       className="flex w-full flex-col overflow-hidden"
-      style={{ height: "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
+      style={{ height: embedded ? "100%" : "var(--chat-viewport-height, 100dvh)", background: "var(--background)" }}
     >
-      <StatusBar />
+      {!embedded && <StatusBar />}
 
       {/* WhatsApp's header: back, the person, and the one secondary action a shop needs — call. */}
-      <div className="flex items-center gap-1 px-2 h-14 shrink-0">
-        <button
-          type="button"
-          onClick={() => navigate(`${base}/messages`)}
-          aria-label={t("common.back")}
-          className="flex size-11 shrink-0 items-center justify-center"
-          style={{ color: "var(--text-primary)" }}
-          data-testid="nav-back"
-        >
-          <ArrowLeft size={18} />
-        </button>
+      <div
+        className="flex items-center gap-1 h-14 shrink-0 px-2"
+        style={embedded ? { borderBottom: "1px solid var(--hairline)" } : undefined}
+      >
+        {!embedded && (
+          <button
+            type="button"
+            onClick={() => navigate(`${base}/messages`)}
+            aria-label={t("common.back")}
+            className="flex size-11 shrink-0 items-center justify-center"
+            style={{ color: "var(--text-primary)" }}
+            data-testid="nav-back"
+          >
+            <ArrowLeft size={18} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -686,7 +695,7 @@ export default function FarmerThreadPage() {
         >
           <LogoTile name={farmer.name} src={linkedCustomer?.imageUrl} size={38} />
           <span className="min-w-0 flex flex-col">
-            <span className="text-16 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+            <span className="text-14 font-semibold truncate" style={{ color: "var(--text-primary)" }}>
               {farmer.name}
             </span>
             <span className="text-11 truncate" style={{ color: "var(--text-secondary)" }}>
@@ -703,7 +712,7 @@ export default function FarmerThreadPage() {
           type="button"
           onClick={() => setStarsOpen(true)}
           aria-label={t("chat.starred")}
-          className="relative flex size-11 shrink-0 items-center justify-center"
+          className={`relative flex shrink-0 items-center justify-center ${embedded ? "size-10" : "size-11"}`}
           style={{ color: starred.length ? "var(--brand-dark)" : "var(--text-secondary)" }}
           data-testid="farmer-starred"
         >
@@ -723,7 +732,7 @@ export default function FarmerThreadPage() {
             window.location.href = `tel:${farmer.phone}`;
           }}
           aria-label={t("messages.profileCall")}
-          className="flex size-11 shrink-0 items-center justify-center"
+          className={`flex shrink-0 items-center justify-center ${embedded ? "size-10" : "size-11"}`}
           style={{ color: "var(--text-secondary)" }}
           data-testid="farmer-call"
         >
@@ -847,7 +856,8 @@ export default function FarmerThreadPage() {
 
       {/* Composer. One field, one send. The caption says where the message will go. */}
       <div
-        className="shrink-0 px-3 pt-2"
+        /* A laptop's composer is denser than a phone's: the same controls, 44px instead of 56. */
+        className={`shrink-0 px-3 pt-2 ${embedded ? "msg-compact" : ""}`}
         style={{
           background: "var(--background)",
           borderTop: "1px solid var(--hairline)",
@@ -898,7 +908,26 @@ export default function FarmerThreadPage() {
             {error}
           </p>
         ) : null}
-        <div className="flex items-end gap-2">
+        {/*
+          ONE PILL, THREE STATES, THE WAY A MESSENGER DOES IT.
+
+          Idle: attach and a voice icon, nothing else. Typing: the voice icon gives way to one
+          green send, because there is a message to send and no note to record. Recording: the
+          whole row becomes the note's own bar. The laptop draws those three states inside a
+          single rounded field; the phone keeps its own separate buttons, untouched.
+        */}
+        <div
+          className={
+            embedded
+              ? "flex items-center gap-1 rounded-full border px-1.5 py-1"
+              : "flex items-end gap-2"
+          }
+          style={
+            embedded
+              ? { background: "var(--field-bg)", borderColor: "var(--field-border)" }
+              : undefined
+          }
+        >
           {!voiceActive && (
             <>
               <input
@@ -914,11 +943,18 @@ export default function FarmerThreadPage() {
                 onClick={() => imageInput.current?.click()}
                 disabled={mediaBusy}
                 aria-label={t("messages.photoSend")}
-                className="flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-                style={{ background: "var(--tone-card)", color: "var(--text-secondary)" }}
+                className={`flex shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${embedded ? "size-9" : "size-11"}`}
+                style={{
+                  background: embedded ? "transparent" : "var(--tone-card)",
+                  color: "var(--text-secondary)",
+                }}
                 data-testid="farmer-image"
               >
-                <ImagePlus size={18} strokeWidth={1.8} />
+                {embedded ? (
+                  <Paperclip size={18} strokeWidth={1.9} />
+                ) : (
+                  <ImagePlus size={18} strokeWidth={1.8} />
+                )}
               </button>
             </>
           )}
@@ -942,18 +978,24 @@ export default function FarmerThreadPage() {
               }}
               placeholder={t("messages.chatPlaceholder")}
               aria-label={t("messages.chatPlaceholder")}
-              className="flex-1 resize-none px-4 py-[11px] text-14 leading-5 outline-none"
+              className={`flex-1 resize-none bg-transparent leading-5 outline-none ${embedded ? "msg-input px-1.5 py-2 text-13" : "px-4 py-[11px] text-14"}`}
               style={{
-                background: "var(--field-bg)",
-                border: "1px solid var(--field-border)",
-                borderRadius: "var(--radius-field)",
+                background: embedded ? "transparent" : "var(--field-bg)",
+                border: embedded ? "none" : "1px solid var(--field-border)",
+                borderRadius: embedded ? 0 : "var(--radius-field)",
                 color: "var(--text-primary)",
                 maxHeight: 120,
               }}
               data-testid="farmer-message-input"
             />
           )}
-          <div className={voiceActive ? "flex-1 min-w-0" : "shrink-0"}>
+          <div
+            className={
+              voiceActive
+                ? "flex-1 min-w-0"
+                : `shrink-0 ${embedded && draft.trim() ? "hidden" : ""}`
+            }
+          >
             <VoiceRecorder
               busy={mediaBusy}
               onSend={sendClip}
@@ -967,11 +1009,16 @@ export default function FarmerThreadPage() {
               onClick={() => void submitMessage()}
               disabled={busy}
               aria-label={t("messages.send")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40 active:scale-95"
-              style={{ width: 52, height: 52, background: "var(--brand)", color: "var(--brand-fg)" }}
+              className={`flex shrink-0 items-center justify-center rounded-full disabled:opacity-40 active:scale-95 ${embedded ? "msg-send" : ""}`}
+              style={{
+                width: embedded ? 40 : 52,
+                height: embedded ? 40 : 52,
+                background: "var(--brand)",
+                color: "var(--brand-fg)",
+              }}
               data-testid="farmer-send"
             >
-              <Send size={19} strokeWidth={2} />
+              <Send size={embedded ? 17 : 19} strokeWidth={2} />
             </button>
           )}
         </div>
@@ -1353,6 +1400,7 @@ export default function FarmerThreadPage() {
           onClose={() => setActionMessage(null)}
           hideTitle
           flush
+          popover
         >
           <SheetActionGroups
             groups={[
@@ -1576,7 +1624,7 @@ function MessageBubble({
 
   return (
     <div
-      className={`flex chat-bubble-in ${mine ? "justify-end" : "justify-start"}`}
+      className={`flex chat-bubble-in ${mine ? "chat-bubble-in--mine justify-end" : "chat-bubble-in--theirs justify-start"}`}
       data-testid={`message-${message.id}`}
       onTouchStart={(event) => {
         const touch = event.touches[0];
@@ -1631,7 +1679,7 @@ function MessageBubble({
                 <AlertCircle size={12} style={{ color: "var(--error)" }} />
               </>
             ) : message.delivered_to_app_at ? (
-              <CheckCheck size={12} style={{ color: "var(--brand-dark)" }} />
+              <CheckCheck size={12} className="ds-check-pop" style={{ color: "var(--brand-dark)" }} />
             ) : (
               <Check size={12} />
             ))}

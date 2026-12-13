@@ -8,6 +8,7 @@ import QuantityCounter from "@/components/ui/QuantityCounter";
 import { useCartStore } from "@/stores/cartStore";
 import { useProductsStore } from "@/stores/productsStore";
 import { formatCurrency } from "@/lib/formatters";
+import { expiryLabel, isExpired } from "@/lib/expiry";
 import { useUIStore } from "@/stores/uiStore";
 import { useShellBase } from "@/lib/useShellBase";
 import { useT } from "@/lib/i18n";
@@ -82,7 +83,7 @@ export default function VariantSelectorPage() {
     () =>
       (product?.variants ?? [])
         .map((v) => ({ variant: v, qty: staged[v.id] ?? 0 }))
-        .filter((row) => row.qty > 0),
+        .filter((row) => row.qty > 0 && !isExpired(row.variant.expiryDate)),
     [product?.variants, staged],
   );
 
@@ -99,6 +100,8 @@ export default function VariantSelectorPage() {
   }
 
   function setQty(variant: ProductVariant, qty: number) {
+    // An expired pack has no sellable quantity, whatever the counter sends.
+    if (isExpired(variant.expiryDate)) return;
     setStaged((prev) => ({ ...prev, [variant.id]: qty }));
   }
 
@@ -165,7 +168,9 @@ export default function VariantSelectorPage() {
           {product.variants.map((v) => {
             const units = availableUnits(v);
             const oos = units === 0;
-            const qty = staged[v.id] ?? 0;
+            const expired = isExpired(v.expiryDate);
+            const unusable = oos || expired;
+            const qty = unusable ? 0 : staged[v.id] ?? 0;
             const chosen = qty > 0;
             return (
               <div
@@ -174,7 +179,7 @@ export default function VariantSelectorPage() {
                 style={{
                   background: "var(--surface)",
                   border: `1px solid ${chosen ? "var(--brand)" : "var(--divider)"}`,
-                  opacity: oos ? 0.45 : 1,
+                  opacity: unusable ? 0.45 : 1,
                 }}
               >
                 <div className="flex-1 min-w-0">
@@ -183,7 +188,11 @@ export default function VariantSelectorPage() {
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
                     {formatCurrency(v.sellingPrice)} ·{" "}
-                    {oos ? t("products.outOfStock") : `${units} ${t("common.units")}`}
+                    {expired
+                      ? `${t("sale.expiredOn")} ${expiryLabel(v.expiryDate) ?? ""}`
+                      : oos
+                        ? t("products.outOfStock")
+                        : `${units} ${t("common.units")}`}
                   </p>
                   {product.baseUnit !== "piece" && (
                     <p className="text-11 mt-0.5" style={{ color: "var(--text-tertiary)" }}>
@@ -197,9 +206,9 @@ export default function VariantSelectorPage() {
                   <QuantityCounter
                     size="sm"
                     min={0}
-                    qty={oos ? 0 : qty}
+                    qty={qty}
                     onChange={(next) => setQty(v, next)}
-                    max={units || undefined}
+                    max={unusable ? 0 : units || undefined}
                     step={v.qtyStep}
                   />
                 </div>

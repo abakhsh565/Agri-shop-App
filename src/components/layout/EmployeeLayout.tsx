@@ -23,11 +23,11 @@ import { useShopStore } from "@/stores/shopStore";
 import { hasPermission } from "@/lib/tenantContext";
 import { resolveEmployeeWorkspace } from "@/lib/employeeWorkspace";
 import ShopSwitcherSheet from "@/components/shop/ShopSwitcherSheet";
+import AssistantDrawer from "@/components/assistant/AssistantDrawer";
 import ShopAccessNotice, { useNoActiveShop } from "@/components/shop/ShopAccessNotice";
 import { isTopLevel } from "@/lib/navDepth";
 import { clearNav } from "@/lib/navContext";
 import BackButtonHandler from "@/components/ui/BackButtonHandler";
-import AssistantFab from "@/components/layout/AssistantFab";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { stepActiveTabs } from "@/lib/swipeTabs";
 
@@ -314,6 +314,8 @@ export default function EmployeeLayout() {
       <BackButtonHandler />
       <ToastContainer />
       <ShopSwitcherSheet />
+      {/* The same assistant panel as the owner shell: one button, above every sheet. */}
+      <AssistantDrawer />
 
       {/* ── Offline banner ── */}
       {!isOnline && (
@@ -448,7 +450,6 @@ export default function EmployeeLayout() {
       {/* The assistant, off the bar and within thumb reach of home. It answers on the employee's
           own session — from what this account can already open — so it is safe to put in front
           of everyone; it is simply not a place you go to look. See AssistantFab. */}
-      {location.pathname === "/employee/dashboard" && <AssistantFab path="/employee/assistant" />}
 
       {/* ── Bottom tab bar — only on top-level navigation screens ── */}
       {showTabBar && (

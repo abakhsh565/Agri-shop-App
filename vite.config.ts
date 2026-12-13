@@ -90,6 +90,12 @@ export default defineConfig(({ mode, isPreview }) => {
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       watch: { ignored: ['**/.figma/**'] },
+      // Development only. The app's entry imports the router, and the router imports every
+      // admin screen, so a cold visit asked Vite to compile about 250 modules one request
+      // at a time and painted after 19 seconds. Warming the entry graph while the server
+      // starts moves that work out of the first visit. It changes no module and no runtime
+      // behaviour: the same files are served, only earlier.
+      warmup: { clientFiles: ['./src/main.tsx', './src/index.css'] },
     },
     preview: {
       host: '0.0.0.0',

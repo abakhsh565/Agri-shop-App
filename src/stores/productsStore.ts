@@ -149,7 +149,15 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
     );
 
     try {
-      const [{ data: prods, error: pErr }, { data: vars, error: vErr }, branchStock, branchCatalogue] =
+      const [
+        { data: prods, error: pErr },
+        { data: vars, error: vErr },
+        branchStock,
+        branchCatalogue,
+        // Company names are needed to label each product, and they do not depend on the
+        // catalogue read — fetched alongside it instead of after it.
+        { data: companyRows },
+      ] =
         await Promise.all([
           supabase.from("products").select("*").eq("is_active", true).order("name"),
           isAdmin
@@ -163,6 +171,7 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
           // rows, so its catalogue is empty rather than the whole shop at zero. A failed
           // read falls back to the loaded catalogue, never to an empty screen.
           supabase.rpc("get_branch_product_ids"),
+          supabase.from("companies").select("id, name"),
         ]);
 
       if (!isDataContextCurrent(context)) return;
@@ -181,10 +190,9 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
         byProduct.set(v.product_id, list);
       }
 
-      // Resolve company names for products (company_id → company name)
-      const companyRows = (await supabase.from("companies").select("id, name")).data ?? [];
       if (!isDataContextCurrent(context)) return;
-      const companyMap = new Map(companyRows.map((c: any) => [c.id, c.name]));
+      // Resolve company names for products (company_id → company name)
+      const companyMap = new Map((companyRows ?? []).map((c: any) => [c.id, c.name]));
 
       const mapped: Product[] = ((prods as ProductRow[]) ?? []).map((p) => {
         const variants = byProduct.get(p.id) ?? [];

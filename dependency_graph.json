@@ -47,11 +47,6 @@
         "layer": "store"
       },
       {
-        "file": "src/pages/admin/more/MorePage.tsx",
-        "evidence": "sql_reference",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/employee/more/MorePage.tsx",
         "evidence": "sql_reference",
         "layer": "page"
@@ -491,17 +486,22 @@
         "layer": "component"
       },
       {
-        "file": "src/components/shop/BranchPerformance.tsx",
-        "evidence": "sql_reference",
-        "layer": "component"
-      },
-      {
         "file": "src/pages/admin/history/AdminHistoryListPage.tsx",
         "evidence": "from_call",
         "layer": "page"
       },
       {
         "file": "src/pages/admin/history/AdminHistoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/people/AdminEmployeeActivityDetailPage.tsx",
         "evidence": "sql_reference",
         "layer": "page"
       },
@@ -527,6 +527,11 @@
       },
       {
         "file": "src/pages/employee/more/MorePage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/shared/AppGuidePage.tsx",
         "evidence": "sql_reference",
         "layer": "page"
       },
@@ -702,6 +707,11 @@
       },
       {
         "file": "tests/unit/employeePersonas.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/hubSectionRoute.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
@@ -1459,7 +1469,7 @@
       },
       {
         "file": "src/stores/employeesStore.ts",
-        "evidence": "sql_reference",
+        "evidence": "from_call",
         "layer": "store"
       },
       {
@@ -1782,6 +1792,11 @@
         "layer": "lib"
       },
       {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "sql_reference",
+        "layer": "component"
+      },
+      {
         "file": "src/components/sales/SaleDetailView.tsx",
         "evidence": "from_call",
         "layer": "component"
@@ -1803,6 +1818,11 @@
       },
       {
         "file": "src/pages/admin/history/AdminHistoryPage.tsx",
+        "evidence": "sql_reference",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/sales/AdminSalesListPage.tsx",
         "evidence": "sql_reference",
         "layer": "page"
       },
@@ -2184,6 +2204,11 @@
         "layer": "lib"
       },
       {
+        "file": "src/lib/reminderDesk.ts",
+        "evidence": "sql_reference",
+        "layer": "lib"
+      },
+      {
         "file": "src/lib/reminderEngine.ts",
         "evidence": "from_call",
         "layer": "lib"
@@ -2200,6 +2225,11 @@
       },
       {
         "file": "tests/integration/tenantIsolationOps.test.ts",
+        "evidence": "sql_reference",
+        "layer": "test"
+      },
+      {
+        "file": "tests/unit/dataSourceGuard.test.ts",
         "evidence": "sql_reference",
         "layer": "test"
       },
@@ -3045,12 +3075,22 @@
         "layer": "store"
       },
       {
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/auth/PermissionGuard.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
         "file": "src/components/auth/ProtectedRoute.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3155,11 +3195,6 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/admin/employees/EmployeeSalaryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3215,7 +3250,7 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/people/CoOwnerDetailPage.tsx",
+        "file": "src/pages/admin/people/CoOwnersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3231,6 +3266,11 @@
       },
       {
         "file": "src/pages/admin/reminders/ReminderCustomerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/RemindersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3437,7 +3477,7 @@
         "layer": "component"
       },
       {
-        "file": "src/components/admin/DashboardVisibilityChecklist.tsx",
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3447,7 +3487,17 @@
         "layer": "component"
       },
       {
+        "file": "src/components/assistant/AssistantDrawer.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/auth/AuthLanguageSwitch.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/dashboard/PerformanceDatePicker.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3473,6 +3523,11 @@
       },
       {
         "file": "src/components/sales/SaleDetailView.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/ui/ContactPickerScreen.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3562,11 +3617,6 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeBranchesPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/admin/employees/EmployeeDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3578,11 +3628,6 @@
       },
       {
         "file": "src/pages/admin/employees/EmployeePerformancePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -3819,6 +3864,11 @@
         "layer": "store"
       },
       {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/layout/AdminLayout.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -3876,12 +3926,27 @@
         "layer": "lib"
       },
       {
+        "file": "src/stores/customersStore.ts",
+        "evidence": "direct_import",
+        "layer": "store"
+      },
+      {
         "file": "src/stores/useBootstrapData.ts",
         "evidence": "direct_import",
         "layer": "store"
       },
       {
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/admin/InviteLinkCard.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3917,11 +3982,6 @@
       },
       {
         "file": "src/components/shop/BranchIdentity.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/shop/BranchPerformance.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -3986,6 +4046,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/employees/EmployeePerformancePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/employees/EmployeeSalaryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -3997,6 +4062,11 @@
       },
       {
         "file": "src/pages/admin/finance/AdminFinanceSectionPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/finance/MoneyStatementPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4042,6 +4112,11 @@
       },
       {
         "file": "src/pages/admin/more/BranchDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4096,6 +4171,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/reports/AdminReportsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/sales/AdminSalesSectionPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4116,12 +4196,22 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/settings/RoleMembersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/settings/SupplierCreditPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/employee/activity/ActivityLogPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/customers/CustomerProfilePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4193,11 +4283,6 @@
         "layer": "component"
       },
       {
-        "file": "src/components/shop/BranchPerformance.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
         "file": "src/components/ui/PaymentReminderSheet.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -4258,6 +4343,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4294,6 +4384,11 @@
       },
       {
         "file": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/RemindersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4355,12 +4450,22 @@
         "layer": "store"
       },
       {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/employee/dashboard/PersonaWidgets.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
         "file": "src/components/payments/RecordPaymentTargetSheet.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/people/PersonConnection.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4460,12 +4565,32 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/messages/FarmerContactPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/FarmerThreadPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
         "file": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reminders/RemindersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4491,6 +4616,11 @@
       },
       {
         "file": "src/pages/employee/customers/AddCustomerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/customers/CustomerChatPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4587,6 +4717,11 @@
         "layer": "store"
       },
       {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/employee/dashboard/PersonaWidgets.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -4603,11 +4738,6 @@
       },
       {
         "file": "src/components/sales/SaleDetailView.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/shop/BranchPerformance.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -4707,6 +4837,11 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/purchases/RecordPurchasePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4777,6 +4912,11 @@
         "file": "src/stores/shopStore.ts",
         "evidence": "direct_import",
         "layer": "store"
+      },
+      {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
       },
       {
         "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
@@ -4883,6 +5023,16 @@
         "layer": "store"
       },
       {
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/shop/ShopOverviewCard.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -4898,11 +5048,6 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeBranchesPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/admin/employees/EmployeeDetailPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -4914,11 +5059,6 @@
       },
       {
         "file": "src/pages/admin/employees/EmployeePerformancePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -4968,12 +5108,12 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/settings/BusinessProfilePage.tsx",
+        "file": "src/pages/admin/settings/ProfileDetailsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/settings/ProfileDetailsPage.tsx",
+        "file": "src/pages/admin/settings/RoleMembersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5010,12 +5150,12 @@
         "layer": "store"
       },
       {
-        "file": "src/pages/admin/employees/AddEmployeePage.tsx",
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
         "evidence": "direct_import",
-        "layer": "page"
+        "layer": "component"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeBranchesPage.tsx",
+        "file": "src/pages/admin/employees/AddEmployeePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5025,12 +5165,12 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
+        "file": "src/pages/admin/people/RoleEditorPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/people/RoleEditorPage.tsx",
+        "file": "src/pages/admin/settings/RoleMembersPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5077,11 +5217,6 @@
         "layer": "component"
       },
       {
-        "file": "src/components/shop/BranchPerformance.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
         "file": "src/components/ui/BootGate.tsx",
         "evidence": "direct_import",
         "layer": "component"
@@ -5113,6 +5248,11 @@
       },
       {
         "file": "src/pages/admin/inventory/StockMovementHistoryPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5229,7 +5369,17 @@
         "layer": "hook"
       },
       {
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
         "file": "src/components/admin/InviteLinkCard.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/dashboard/DesktopWorkspace.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -5240,6 +5390,11 @@
       },
       {
         "file": "src/components/finance/StatementMovementSheet.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/inventory/ProductFarmerRequests.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -5259,12 +5414,12 @@
         "layer": "component"
       },
       {
-        "file": "src/components/people/FarmerCustomerBanner.tsx",
+        "file": "src/components/people/PersonConnection.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/components/people/PersonConnection.tsx",
+        "file": "src/components/people/PersonRequestWidgets.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -5354,11 +5509,6 @@
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
         "file": "src/pages/admin/employees/EmployeeSalaryPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
@@ -5415,6 +5565,16 @@
       },
       {
         "file": "src/pages/admin/invoices/InvoiceSettingsPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/AdminMessagesPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/FarmerThreadPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5489,7 +5649,17 @@
         "layer": "page"
       },
       {
+        "file": "src/pages/admin/reminders/RemindersPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
         "file": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/reports/AdminProfitReportPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -5633,7 +5803,29 @@
         "layer": "component"
       },
       {
-        "file": "src/components/admin/DashboardVisibilityChecklist.tsx",
+        "file": "src/pages/admin/employees/AddEmployeePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/people/RoleEditorPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/settings/RolesAccessPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      }
+    ],
+    "permissionsStore": [
+      {
+        "file": "src/components/admin/EmployeeAccessScreen.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/components/admin/PermissionChecklist.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
@@ -5653,39 +5845,64 @@
         "layer": "page"
       }
     ],
-    "permissionsStore": [
+    "farmerMessagesStore": [
       {
-        "file": "src/components/admin/DashboardVisibilityChecklist.tsx",
+        "file": "src/components/customers/ScheduleVisitSheet.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/components/admin/PermissionChecklist.tsx",
+        "file": "src/components/inventory/ProductFarmerRequests.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/components/admin/SensitiveActionList.tsx",
+        "file": "src/components/layout/AdminLayout.tsx",
         "evidence": "direct_import",
         "layer": "component"
       },
       {
-        "file": "src/pages/admin/employees/AddEmployeePage.tsx",
+        "file": "src/components/people/PersonRequestWidgets.tsx",
+        "evidence": "direct_import",
+        "layer": "component"
+      },
+      {
+        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/employees/EmployeeRolePage.tsx",
+        "file": "src/pages/admin/messages/AdminMessagesPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/people/RoleEditorPage.tsx",
+        "file": "src/pages/admin/messages/FarmerContactPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
       {
-        "file": "src/pages/admin/settings/RolesAccessPage.tsx",
+        "file": "src/pages/admin/messages/FarmerThreadPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/messages/VisitOfficerPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/more/MorePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/customers/CustomerProfilePage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/employee/visits/MyVisitsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       }
@@ -5708,58 +5925,6 @@
       },
       {
         "file": "src/pages/shared/AppGuidePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      }
-    ],
-    "farmerMessagesStore": [
-      {
-        "file": "src/components/layout/AdminLayout.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
-        "file": "src/components/people/FarmerCustomerBanner.tsx",
-        "evidence": "direct_import",
-        "layer": "component"
-      },
-      {
-        "file": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/messages/AdminMessagesPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/messages/FarmerContactPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/messages/FarmerProfilePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/messages/FarmerThreadPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/admin/messages/VisitOfficerPage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/customers/CustomerProfilePage.tsx",
-        "evidence": "direct_import",
-        "layer": "page"
-      },
-      {
-        "file": "src/pages/employee/visits/MyVisitsPage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       }
@@ -5789,6 +5954,11 @@
       },
       {
         "file": "src/pages/admin/people/CoOwnerDetailPage.tsx",
+        "evidence": "direct_import",
+        "layer": "page"
+      },
+      {
+        "file": "src/pages/admin/people/CoOwnerInvitePage.tsx",
         "evidence": "direct_import",
         "layer": "page"
       },
@@ -6718,30 +6888,35 @@
     "/register/status": "src/pages/register/RegisterStatusPage.tsx",
     "/admin/dashboard": "src/pages/admin/dashboard/AdminDashboardPage.tsx",
     "/admin/assistant": "src/pages/assistant/AssistantPage.tsx",
-    "/admin/messages": "src/pages/admin/messages/AdminMessagesPage.tsx",
-    "/admin/messages/:farmerId": "src/pages/admin/messages/FarmerThreadPage.tsx",
+    "/admin/more": "src/web/WebSwitch.tsx",
+    "/admin/messages": "src/web/WebSwitch.tsx",
+    "/admin/messages/:farmerId": "src/web/WebSwitch.tsx",
     "/admin/messages/:farmerId/profile": "src/pages/admin/messages/FarmerContactPage.tsx",
     "/admin/messages/:farmerId/visit-officer/:visitId": "src/pages/admin/messages/VisitOfficerPage.tsx",
     "/admin/history": "src/pages/admin/history/AdminHistoryPage.tsx",
+    "/admin/history/purchases": "src/web/WebSwitch.tsx",
     "/admin/history/:kind": "src/pages/admin/history/AdminHistoryListPage.tsx",
     "/admin/guide": "src/pages/shared/AppGuidePage.tsx",
     "/admin/guide/:kind/:id": "src/pages/shared/GuideDetailPage.tsx",
     "/admin/guide/step/:workflowId/:step": "src/pages/shared/GuideDetailPage.tsx",
-    "/admin/search": "src/pages/employee/search/SearchPage.tsx",
+    "/admin/guide/area/:areaId": "src/pages/shared/GuideAreaPage.tsx",
+    "/admin/search": "src/web/WebSwitch.tsx",
     "/admin/search/filters": "src/pages/employee/search/SearchFiltersPage.tsx",
     "/admin/search/filters/people": "src/pages/employee/search/SearchPersonPickerPage.tsx",
-    "/admin/customers": "src/pages/employee/customers/CustomersListPage.tsx",
+    "/admin/customers": "src/web/WebSwitch.tsx",
     "/admin/customers/new": "src/pages/employee/customers/AddCustomerPage.tsx",
     "/admin/customers/outstanding": "src/pages/admin/customers/OutstandingCreditPage.tsx",
     "/admin/customers/payments": "src/pages/admin/customers/CustomerPaymentsPage.tsx",
-    "/admin/customers/credit-requests": "src/pages/admin/customers/CreditLimitRequestsPage.tsx",
+    "/admin/customers/credit-requests": "src/web/WebSwitch.tsx",
     "/admin/customers/reminders": "src/pages/admin/customers/PaymentRemindersPage.tsx",
+    "/admin/customers/:customerId/visit-officer": "src/pages/admin/messages/VisitOfficerPage.tsx",
+    "/admin/customers/:customerId/chat": "src/pages/employee/customers/CustomerChatPage.tsx",
     "/admin/customers/:customerId": "src/pages/employee/customers/CustomerProfilePage.tsx",
     "/admin/customers/:customerId/purchases": "src/pages/employee/customers/CustomerPurchaseHistoryPage.tsx",
     "/admin/customers/:customerId/payments": "src/pages/employee/customers/CustomerPaymentHistoryPage.tsx",
     "/admin/customers/:customerId/record-payment": "src/pages/employee/customers/RecordCustomerPaymentPage.tsx",
     "/admin/customers/:customerId/reminders": "src/pages/employee/customers/ReminderHistoryPage.tsx",
-    "/admin/products": "src/pages/employee/products/ProductsListPage.tsx",
+    "/admin/products": "src/web/WebSwitch.tsx",
     "/admin/products/:productId": "src/pages/employee/products/ProductDetailPage.tsx",
     "/admin/inventory/new": "src/pages/admin/inventory/AddProductPage.tsx",
     "/admin/inventory/catalogue": "src/pages/admin/inventory/InventoryCataloguePage.tsx",
@@ -6756,15 +6931,15 @@
     "/admin/inventory/movements": "src/pages/admin/inventory/StockMovementHistoryPage.tsx",
     "/admin/inventory/reorder": "src/pages/admin/inventory/ReorderSuggestionsPage.tsx",
     "/admin/inventory/barcodes": "src/pages/admin/inventory/BarcodeGeneratePage.tsx",
-    "/admin/sale": "src/pages/employee/sale/SelectCustomerPage.tsx",
+    "/admin/sale": "src/web/WebSwitch.tsx",
     "/admin/sale/products": "src/pages/employee/sale/BrowseProductsPage.tsx",
     "/admin/sale/products/:productId": "src/pages/employee/sale/VariantSelectorPage.tsx",
     "/admin/sale/cart": "src/pages/employee/sale/CartPage.tsx",
     "/admin/sale/carts": "src/pages/employee/sale/CartDraftsPage.tsx",
     "/admin/sale/success": "src/pages/employee/sale/SaleSuccessPage.tsx",
-    "/admin/sales": "src/pages/admin/sales/AdminSalesListPage.tsx",
+    "/admin/sales": "src/web/WebSwitch.tsx",
     "/admin/sales/:saleId": "src/components/sales/SaleDetailView.tsx",
-    "/admin/invoices": "src/pages/admin/invoices/InvoiceListPage.tsx",
+    "/admin/invoices": "src/web/WebSwitch.tsx",
     "/admin/invoices/new": "src/pages/admin/invoices/InvoiceFormPage.tsx",
     "/admin/invoices/settings": "src/pages/admin/invoices/InvoiceSettingsPage.tsx",
     "/admin/invoices/:invoiceId": "src/pages/admin/invoices/InvoiceDetailPage.tsx",
@@ -6775,10 +6950,10 @@
     "/admin/sales/:saleId/return/success": "src/pages/admin/returns/AdminReturnSuccessPage.tsx",
     "/admin/purchases/party": "src/pages/admin/purchases/SelectSupplierPage.tsx",
     "/admin/purchases/new": "src/pages/admin/purchases/RecordPurchasePage.tsx",
-    "/admin/purchases/payments": "src/pages/admin/purchases/SupplierPaymentsPage.tsx",
+    "/admin/purchases/payments": "src/web/WebSwitch.tsx",
     "/admin/purchases/payments/:paymentId": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
     "/admin/purchases/:purchaseId": "src/pages/admin/purchases/PurchaseDetailPage.tsx",
-    "/admin/payments": "src/pages/admin/finance/MoneyStatementPage.tsx",
+    "/admin/payments": "src/web/WebSwitch.tsx",
     "/admin/payments/supplier/:companyId": "src/pages/admin/payments/RecordSupplierPaymentPage.tsx",
     "/admin/payments/daily-cash": "src/pages/admin/payments/CashPositionPage.tsx",
     "/admin/payments/daily-cash/record": "src/pages/admin/payments/RecordCashPage.tsx",
@@ -6786,8 +6961,8 @@
     "/admin/companies": "src/pages/admin/companies/CompaniesListPage.tsx",
     "/admin/companies/new": "src/pages/admin/companies/AddCompanyPage.tsx",
     "/admin/companies/:companyId": "src/pages/admin/companies/CompanyDetailPage.tsx",
-    "/admin/purchases/payables": "src/pages/admin/purchases/PurchasesPayablesPage.tsx",
-    "/admin/employees": "src/pages/admin/employees/EmployeesListPage.tsx",
+    "/admin/purchases/payables": "src/web/WebSwitch.tsx",
+    "/admin/employees": "src/web/WebSwitch.tsx",
     "/admin/employees/new": "src/pages/admin/employees/AddEmployeePage.tsx",
     "/admin/employees/:employeeId": "src/pages/admin/employees/EmployeeDetailPage.tsx",
     "/admin/employees/:employeeId/role": "src/pages/admin/employees/EmployeeRolePage.tsx",
@@ -6795,7 +6970,7 @@
     "/admin/employees/:employeeId/salary": "src/pages/admin/employees/EmployeeSalaryPage.tsx",
     "/admin/employees/:employeeId/performance": "src/pages/admin/employees/EmployeePerformancePage.tsx",
     "/admin/employees/:employeeId/invitation": "src/pages/admin/employees/EmployeeInvitationPage.tsx",
-    "/admin/reports": "src/pages/admin/reports/AdminReportsPage.tsx",
+    "/admin/reports": "src/web/WebSwitch.tsx",
     "/admin/reports/directory": "src/pages/admin/reports/AdminReportsHubPage.tsx",
     "/admin/reports/profit": "src/pages/admin/reports/AdminProfitReportPage.tsx",
     "/admin/settings": "src/pages/admin/settings/AdminSettingsPage.tsx",
@@ -6809,37 +6984,39 @@
     "/admin/settings/hub/people/activity": "src/pages/admin/people/AdminEmployeeActivityPage.tsx",
     "/admin/settings/hub/people/activity/:employeeId": "src/pages/admin/people/AdminEmployeeActivityDetailPage.tsx",
     "/admin/settings/hub/people/co-owners": "src/pages/admin/people/CoOwnersPage.tsx",
-    "/admin/settings/hub/people/co-owners/new": "src/pages/admin/people/CoOwnerWizardPage.tsx",
+    "/admin/settings/hub/people/co-owners/new": "src/pages/admin/people/CoOwnerInvitePage.tsx",
     "/admin/settings/hub/people/co-owners/transfer": "src/pages/admin/people/OwnerOwnershipTransferPage.tsx",
     "/admin/settings/hub/people/co-owners/:grantId": "src/pages/admin/people/CoOwnerDetailPage.tsx",
     "/admin/settings/hub/people/co-owners/:grantId/edit": "src/pages/admin/people/CoOwnerWizardPage.tsx",
     "/admin/settings/roles": "src/pages/admin/settings/RolesAccessPage.tsx",
     "/admin/settings/roles/new": "src/pages/admin/people/RoleEditorPage.tsx",
+    "/admin/settings/roles/:roleId/members": "src/pages/admin/settings/RoleMembersPage.tsx",
     "/admin/settings/roles/:roleId": "src/pages/admin/people/RoleEditorPage.tsx",
     "/admin/settings/hub/sales": "src/pages/admin/sales/AdminSalesSectionPage.tsx",
     "/admin/settings/hub/inventory": "src/pages/admin/inventory/AdminInventorySectionPage.tsx",
     "/admin/settings/hub/customers": "src/pages/admin/customers/AdminCustomersSectionPage.tsx",
     "/admin/settings/hub/purchases": "src/pages/admin/purchases/AdminPurchasesSectionPage.tsx",
-    "/admin/settings/hub/finance": "src/pages/admin/finance/AdminFinanceSectionPage.tsx",
+    "/admin/settings/hub/finance": "src/web/WebSwitch.tsx",
     "/admin/settings/hub/finance/record": "src/pages/admin/finance/RecordMoneyPage.tsx",
     "/admin/settings/hub/finance/money": "src/pages/admin/finance/MoneyStatementPage.tsx",
-    "/admin/settings/hub/:sectionId": "src/pages/admin/settings/SectionHubPage.tsx",
+    "/admin/settings/hub/:sectionId": "src/web/WebSwitch.tsx",
     "/admin/settings/overview/customers": "src/pages/admin/settings/CustomerReceivablePage.tsx",
     "/admin/settings/overview/suppliers": "src/pages/admin/settings/SupplierPayablePage.tsx",
     "/admin/settings/overview/suppliers/pending": "src/pages/admin/settings/SupplierCreditPage.tsx",
     "/admin/settings/overview/suppliers/overdue": "src/pages/admin/settings/SupplierCreditPage.tsx",
     "/admin/settings/business": "src/pages/admin/settings/BusinessProfilePage.tsx",
     "/admin/settings/branches/:branchId": "src/pages/admin/more/BranchDetailPage.tsx",
-    "/admin/activity": "src/pages/employee/activity/ActivityLogPage.tsx",
+    "/admin/activity": "src/web/WebSwitch.tsx",
+    "/admin/activity/event/:eventId": "src/pages/admin/people/AdminActivityEventDetailPage.tsx",
     "/admin/co-owner-approvals": "src/pages/co-owner/CoOwnerApprovalsPage.tsx",
     "/admin/ownership-transfer": "src/pages/co-owner/CoOwnerOwnershipTransferPage.tsx",
-    "/admin/notifications": "src/pages/admin/notifications/AdminNotificationsPage.tsx",
+    "/admin/notifications": "src/web/WebSwitch.tsx",
     "/admin/notifications/delivery": "src/pages/admin/notifications/NotificationDeliveryPage.tsx",
-    "/admin/reminders": "src/pages/admin/reminders/RemindersHubPage.tsx",
+    "/admin/reminders": "src/pages/admin/reminders/RemindersPage.tsx",
     "/admin/reminders/customer": "src/pages/admin/reminders/ReminderCustomerPage.tsx",
     "/admin/reminders/payment": "src/pages/admin/reminders/ReminderPaymentPage.tsx",
     "/admin/reminders/recurring": "src/pages/admin/reminders/SmartReminderRulesPage.tsx",
-    "/admin/reminders/recurring/new": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
+    "/admin/reminders/recurring/new": "src/pages/admin/reminders/RemindersPage.tsx",
     "/admin/reminders/recurring/:ruleId": "src/pages/admin/reminders/ReminderBuilderPage.tsx",
     "/admin/reminders/:kind": "src/pages/admin/reminders/ReminderCategoryPage.tsx",
     "/admin/alerts/credit-overrides": "src/pages/admin/alerts/CreditOverridesPage.tsx",
@@ -6855,10 +7032,20 @@
     "/co-owner/approvals": "src/pages/co-owner/CoOwnerApprovalsPage.tsx",
     "/co-owner/ownership-transfer": "src/pages/co-owner/CoOwnerOwnershipTransferPage.tsx",
     "/co-owner/more": "src/pages/co-owner/CoOwnerMorePage.tsx",
+    "/co-owner/messages": "src/pages/admin/messages/AdminMessagesPage.tsx",
+    "/co-owner/messages/:farmerId": "src/pages/admin/messages/FarmerThreadPage.tsx",
+    "/co-owner/messages/:farmerId/profile": "src/pages/admin/messages/FarmerContactPage.tsx",
+    "/co-owner/messages/:farmerId/visit-officer/:visitId": "src/pages/admin/messages/VisitOfficerPage.tsx",
     "/co-owner/settings": "src/pages/co-owner/CoOwnerSettingsPage.tsx",
     "/co-owner/team": "src/pages/co-owner/CoOwnerTeamPage.tsx",
     "/co-owner/team/new": "src/pages/admin/employees/AddEmployeePage.tsx",
     "/co-owner/team/:employeeId": "src/pages/admin/employees/EmployeeDetailPage.tsx",
+    "/co-owner/employees/:employeeId": "src/pages/admin/employees/EmployeeDetailPage.tsx",
+    "/co-owner/employees/:employeeId/role": "src/pages/admin/employees/EmployeeRolePage.tsx",
+    "/co-owner/employees/:employeeId/branches": "src/pages/admin/employees/EmployeeBranchesPage.tsx",
+    "/co-owner/employees/:employeeId/salary": "src/pages/admin/employees/EmployeeSalaryPage.tsx",
+    "/co-owner/employees/:employeeId/performance": "src/pages/admin/employees/EmployeePerformancePage.tsx",
+    "/co-owner/employees/:employeeId/invitation": "src/pages/admin/employees/EmployeeInvitationPage.tsx",
     "/co-owner/sale": "src/pages/employee/sale/SelectCustomerPage.tsx",
     "/co-owner/sale/products": "src/pages/employee/sale/BrowseProductsPage.tsx",
     "/co-owner/sale/products/:productId": "src/pages/employee/sale/VariantSelectorPage.tsx",
@@ -6878,6 +7065,8 @@
     "/co-owner/inventory/:productId/adjust": "src/pages/admin/inventory/InventoryAdjustPage.tsx",
     "/co-owner/inventory/:productId/movements": "src/pages/admin/inventory/ProductMovementHistoryPage.tsx",
     "/co-owner/customers": "src/pages/employee/customers/CustomersListPage.tsx",
+    "/co-owner/customers/:customerId/visit-officer": "src/pages/admin/messages/VisitOfficerPage.tsx",
+    "/co-owner/customers/:customerId/chat": "src/pages/employee/customers/CustomerChatPage.tsx",
     "/co-owner/customers/:customerId": "src/pages/employee/customers/CustomerProfilePage.tsx",
     "/co-owner/customers/:customerId/purchases": "src/pages/employee/customers/CustomerPurchaseHistoryPage.tsx",
     "/co-owner/customers/:customerId/reminders": "src/pages/employee/customers/ReminderHistoryPage.tsx",
@@ -6917,6 +7106,8 @@
     "/employee/sales/:saleId/return/success": "src/pages/employee/returns/ReturnSuccessPage.tsx",
     "/employee/customers": "src/pages/employee/customers/CustomersListPage.tsx",
     "/employee/customers/new": "src/pages/employee/customers/AddCustomerPage.tsx",
+    "/employee/customers/:customerId/visit-officer": "src/pages/admin/messages/VisitOfficerPage.tsx",
+    "/employee/customers/:customerId/chat": "src/pages/employee/customers/CustomerChatPage.tsx",
     "/employee/customers/:customerId": "src/pages/employee/customers/CustomerProfilePage.tsx",
     "/employee/customers/:customerId/purchases": "src/pages/employee/customers/CustomerPurchaseHistoryPage.tsx",
     "/employee/customers/:customerId/payments": "src/pages/employee/customers/CustomerPaymentHistoryPage.tsx",
@@ -6933,7 +7124,7 @@
     "/employee/purchases": "src/pages/admin/purchases/AdminPurchasesPage.tsx",
     "/employee/purchases/party": "src/pages/admin/purchases/SelectSupplierPage.tsx",
     "/employee/purchases/new": "src/pages/admin/purchases/RecordPurchasePage.tsx",
-    "/employee/purchases/payments": "src/pages/admin/purchases/SupplierPaymentsPage.tsx",
+    "/employee/purchases/payments": "src/web/WebSwitch.tsx",
     "/employee/purchases/payments/:paymentId": "src/pages/admin/purchases/SupplierPaymentDetailPage.tsx",
     "/employee/purchases/:purchaseId": "src/pages/admin/purchases/PurchaseDetailPage.tsx",
     "/employee/companies": "src/pages/admin/companies/CompaniesListPage.tsx",
@@ -6945,12 +7136,17 @@
     "/employee/search/filters/people": "src/pages/employee/search/SearchPersonPickerPage.tsx",
     "/employee/settings": "src/pages/employee/settings/SettingsPage.tsx",
     "/employee/reports": "src/pages/employee/reports/MyReportsPage.tsx",
-    "/employee/activity": "src/pages/employee/activity/ActivityLogPage.tsx",
+    "/employee/activity": "src/web/WebSwitch.tsx",
     "/employee/notifications": "src/pages/employee/notifications/EmployeeNotificationsPage.tsx",
+    "/employee/messages": "src/pages/admin/messages/AdminMessagesPage.tsx",
+    "/employee/messages/:farmerId": "src/pages/admin/messages/FarmerThreadPage.tsx",
+    "/employee/messages/:farmerId/profile": "src/pages/admin/messages/FarmerContactPage.tsx",
+    "/employee/messages/:farmerId/visit-officer/:visitId": "src/pages/admin/messages/VisitOfficerPage.tsx",
     "/employee/guide": "src/pages/shared/AppGuidePage.tsx",
     "/employee/guide/:kind/:id": "src/pages/shared/GuideDetailPage.tsx",
-    "/employee/guide/step/:workflowId/:step": "src/pages/shared/GuideDetailPage.tsx"
+    "/employee/guide/step/:workflowId/:step": "src/pages/shared/GuideDetailPage.tsx",
+    "/employee/guide/area/:areaId": "src/pages/shared/GuideAreaPage.tsx"
   },
-  "scannedAt": "2026-12-04T19:48:47.919Z",
-  "fileCount": 695
+  "scannedAt": "2026-12-13T16:46:13.360Z",
+  "fileCount": 717
 }

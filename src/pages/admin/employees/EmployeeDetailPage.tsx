@@ -697,7 +697,10 @@ export default function EmployeeDetailPage() {
         }
       />
 
-      <div className="px-4 pt-1.5" style={{ paddingBottom: "calc(28px + var(--safe-bottom))" }}>
+      {/* One column, at every width (owner, 2026-12-12): the person and the ways to reach them,
+          then performance, access, pay, history and the account, top to bottom. */}
+      <div className="px-4 pt-1.5 lg:w-full lg:px-0 lg:pt-2" style={{ paddingBottom: "calc(28px + var(--safe-bottom))" }}>
+        <div className="flex flex-col lg:mb-0">
         <div className="flex items-center gap-3.5 mb-3.5">
           <span
             className="size-16 rounded-full grid place-items-center text-20 font-semibold shrink-0"
@@ -792,6 +795,9 @@ export default function EmployeeDetailPage() {
           </div>
         )}
 
+        </div>
+
+        <div className="flex flex-col lg:pt-0">
         <SectionLabel>{t("empDetail.performance")}</SectionLabel>
         <ListCard variant="outline">
           <div className="p-3" data-testid="employee-performance-overview">
@@ -848,16 +854,18 @@ export default function EmployeeDetailPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-2.5 mt-3">
-                      {metricCards.map((stat) => (
+                    {/* One figure per line, label beside it: stacked rows read down, where a
+                        2x2 grid of tiles made the eye find the next number across the card. */}
+                    <div className="mt-3 flex flex-col">
+                      {metricCards.map((stat, index) => (
                         <div
                           key={stat.label}
-                          className="rounded-[var(--radius-tile)] p-3"
-                          style={{ background: "var(--tone-sunken)" }}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                          style={index > 0 ? { borderTop: "1px solid var(--divider)" } : undefined}
                         >
                           <p className="text-12" style={{ color: "var(--text-secondary)" }}>{stat.label}</p>
                           <p
-                            className="text-20 font-medium tabular-nums mt-0.5"
+                            className="text-16 font-semibold tabular-nums"
                             data-testid={stat.testId}
                           >
                             {stat.value}
@@ -988,6 +996,7 @@ export default function EmployeeDetailPage() {
           <KeyValueRow label={t("empDetail.lastLogin")} value={lastLogin} />
           <KeyValueRow label={t("empDetail.memberSince")} value={memberSince} />
         </ListCard>
+        </div>
       </div>
 
       <Sheet
@@ -1046,7 +1055,7 @@ export default function EmployeeDetailPage() {
         hideTitle
       >
         <div className="px-4 pb-2">
-          <p className="text-16 font-semibold leading-relaxed">{confirmQuestion}</p>
+          <p className="text-14 font-semibold leading-relaxed">{confirmQuestion}</p>
           <p className="text-12 mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {confirmHint}
           </p>

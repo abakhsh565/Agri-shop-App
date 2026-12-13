@@ -451,6 +451,7 @@ export default function FinanceEntrySheet({ entryId, open, onClose, onChanged }:
         onClose={onClose}
         closeButton={false}
         maxHeight="90vh"
+        draggable
       >
         {failed ? (
           <div className="px-5 flex flex-col items-start gap-3">

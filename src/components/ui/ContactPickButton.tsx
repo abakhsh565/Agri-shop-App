@@ -2,9 +2,8 @@ import { useState } from "react";
 import { ContactRound } from "lucide-react";
 import {
   canListContacts,
-  pickContact,
+  isMobileApp,
   requestContactAccess,
-  ContactPickError,
   type PickedContact,
 } from "@/lib/contacts";
 import ContactPickerScreen from "@/components/ui/ContactPickerScreen";
@@ -22,6 +21,10 @@ import { useUIStore } from "@/stores/uiStore";
  * A refused permission is the reader's choice, not an error, but silence is not an answer: the
  * button says what happened, and when Android has stopped asking it says where the permission can
  * be changed. A cancelled picker stays quiet.
+ *
+ * MOBILE ONLY (owner, 2026-12-13). The address book belongs to the phone, so the installed app is
+ * the only place this control appears. On the web app it renders nothing: the desktop has nothing
+ * to read, and a button that can only open a manual form is noise beside a number field.
  */
 export default function ContactPickButton({
   onPick,
@@ -44,37 +47,26 @@ export default function ContactPickButton({
   const addToast = useUIStore((s) => s.addToast);
   const [screenOpen, setScreenOpen] = useState(false);
 
+  // Every hook runs before this line, so the web build hides the control without a hook-order bug.
+  if (!isMobileApp()) return null;
+
   async function choose() {
-    // The installed app can list the address book, so it gets the full screen. The browser's
-    // Contact Picker API only opens the system chooser; use that path rather than pretending a
-    // list can be read from it.
-    if (canListContacts()) {
-      // ASK FIRST, THEN OPEN (owner, 2026-12-05). The full screen used to open and only then ask,
-      // so the OS dialog appeared over a list that had already painted its empty state. Asking on
-      // the tap makes the permission the first thing the reader sees, and the screen only opens
-      // once the answer is known.
-      const access = await requestContactAccess();
-      if (access === "blocked" || access === "denied") {
-        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
-      }
-      setScreenOpen(true);
+    // A shell built before the contacts plugin was added (an over-the-air bundle on an old APK)
+    // cannot read the address book however it is asked. Say so once instead of opening a screen
+    // whose only honest content would be this same sentence.
+    if (!canListContacts()) {
+      addToast(t("contacts.updateApp"), "error");
       return;
     }
-    try {
-      const contact = await pickContact();
-      if (contact) onPick(contact);
-    } catch (error) {
-      const code = error instanceof ContactPickError ? error.code : "failed";
-      if (code === "blocked") {
-        addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
-      } else if (code === "unsupported") {
-        // No address book on this shell: still open the screen, which explains that and lets the
-        // person enter the number without leaving the form.
-        setScreenOpen(true);
-      } else {
-        addToast(t("contacts.failed"), "error");
-      }
+    // ASK FIRST, THEN OPEN (owner, 2026-12-05). The full screen used to open and only then ask,
+    // so the OS dialog appeared over a list that had already painted its empty state. Asking on
+    // the tap makes the permission the first thing the reader sees, and the screen only opens
+    // once the answer is known.
+    const access = await requestContactAccess();
+    if (access === "blocked" || access === "denied") {
+      addToast(`${t("contacts.blocked")} ${t("appPerm.blockedBody")}`, "error");
     }
+    setScreenOpen(true);
   }
 
   const screen = (

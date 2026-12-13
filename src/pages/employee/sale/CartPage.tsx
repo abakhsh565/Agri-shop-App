@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import StatusBar from "@/components/ui/StatusBar";
 import NavHeader from "@/components/ui/NavHeader";
+import { expiryLabel, isExpired } from "@/lib/expiry";
 import Button from "@/components/ui/Button";
 import DateField from "@/components/ui/DateField";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
@@ -572,10 +573,19 @@ export default function CartPage() {
                 addToast(t("sale.productOutOfStock", { name: product.name }), "warning");
                 return;
               }
-              // A variant is sellable when ITS OWN stock of record is positive.
-              const inStock = product.variants.filter((v) => v.stockQty > 0);
+              // A variant is sellable when ITS OWN stock of record is positive and its date has
+              // not passed.
+              const inStock = product.variants.filter(
+                (v) => v.stockQty > 0 && !isExpired(v.expiryDate),
+              );
               if (inStock.length === 0) {
-                addToast(t("sale.productOutOfStock", { name: product.name }), "warning");
+                const dead = product.variants.find((v) => v.stockQty > 0 && isExpired(v.expiryDate));
+                addToast(
+                  dead
+                    ? t("sale.expiredPack", { name: product.name, date: expiryLabel(dead.expiryDate) ?? "" })
+                    : t("sale.productOutOfStock", { name: product.name }),
+                  "warning",
+                );
                 return;
               }
               if (inStock.length === 1) {

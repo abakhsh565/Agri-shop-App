@@ -65,7 +65,7 @@ export default function RegisterStatusPage() {
 
   return (
     <AuthLayout>
-      <div className="flex flex-col flex-1 items-center justify-center p-6 gap-6">
+      <div className="flex flex-col flex-1 items-center justify-center p-6 gap-6 lg:p-0">
         {/* Status Icon */}
         <div
           className="w-20 h-20 rounded-full flex items-center justify-center"

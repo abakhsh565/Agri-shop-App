@@ -277,6 +277,7 @@ export default function InvoiceListPage() {
         closeButton={false}
         hideTitle
         flush
+        popover
       >
         {menuInvoice && (
           <SheetActionGroups

@@ -180,12 +180,25 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
     if (!branchId) return;
 
     try {
-      const { data, error } = await supabase
-        .from("customers")
-        .select("*")
-        .eq("is_archived", false)
-        .eq("branch_id", branchId)
-        .order("name");
+      // The list and its branch balances are independent reads, so they go out together.
+      // They used to run one after the other, which made this screen wait two round trips
+      // before it could show a balance. The rows, the mapping and the error handling below
+      // are unchanged.
+      const [
+        { data, error },
+        { data: branchBalances, error: balanceError },
+      ] = await Promise.all([
+        supabase
+          .from("customers")
+          .select("*")
+          .eq("is_archived", false)
+          .eq("branch_id", branchId)
+          .order("name"),
+        // The branch's money, not the shop's. On a failed read this falls back to zero
+        // for every row rather than to the shop-wide column: showing another branch's
+        // debt is worse than showing an unknown one, and the next revalidation corrects it.
+        supabase.rpc("get_branch_customer_balances"),
+      ]);
       if (!isDataContextCurrent(context)) return;
       if (error) {
         if (!cached) {
@@ -194,14 +207,6 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
         return;
       }
       const mapped = (data as CustomerRow[]).map(customerFromRow);
-
-      // The branch's money, not the shop's. On a failed read this falls back to zero
-      // for every row rather than to the shop-wide column: showing another branch's
-      // debt is worse than showing an unknown one, and the next revalidation corrects it.
-      const { data: branchBalances, error: balanceError } = await supabase.rpc(
-        "get_branch_customer_balances"
-      );
-      if (!isDataContextCurrent(context)) return;
       const balanceById = new Map<string, BranchCustomerBalanceRow>(
         balanceError
           ? []
@@ -486,8 +491,10 @@ export const useCustomersStore = create<CustomersState>((set, get) => ({
 
   loadCreditLimitRequests: async () => {
     try {
-      const { getCreditRequests } = await import("@/lib/localGroupRegistry");
-      return getCreditRequests();
+      // The database's list, not this device's mirror: a request reviewed on another device
+      // must not appear here as still pending.
+      const { getCreditRequestsDB } = await import("@/lib/localGroupRegistry");
+      return await getCreditRequestsDB();
     } catch {
       return [];
     }

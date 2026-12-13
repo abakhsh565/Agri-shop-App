@@ -190,7 +190,8 @@ export default function ScheduleVisitSheet({
       open={open}
       title={done ? t("customerProfile.visitScheduledTitle") : t("customerProfile.scheduleVisitTitle")}
       onClose={onClose}
-    >
+      draggable={true}>
+
       {done ? (
         <div className="px-5 pb-6 flex flex-col items-center text-center" data-testid="visit-scheduled">
           <div

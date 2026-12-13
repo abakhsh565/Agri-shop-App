@@ -325,7 +325,12 @@ export default function ProductDetailPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
+      {/* One column, at every width (owner, 2026-12-12). The page used to put the pack's identity
+          in a side rail and its record beside it; a rail of labels and figures next to another
+          column made the reader zig-zag across the screen and left half the width empty. Every
+          block now runs the full width, top to bottom, in the order it is read: what it is, what
+          it costs and holds, the orders waiting on it, the sizes, then who wants it. */}
+      <div className="flex w-full flex-col gap-4 px-4 pt-4 pb-8 lg:px-0 lg:pt-0">
         {/* ── HERO CARD: Image + Name + Category + Live + Stock ── */}
         <div
           className="rounded-[var(--radius-card)] p-4 flex gap-3.5 items-center"
@@ -396,41 +401,51 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* ── QUICK INFO: Price + Stock + Variants in a clean row ── */}
+        {/* ── QUICK INFO: price, stock and pack count, one fact under the next ──
+            Three figures in a row read as a table without headers once the window narrows; as
+            stacked rows, each label sits directly above the number it explains. */}
         <div
-          className="rounded-[var(--radius-card)] p-4 grid grid-cols-3 gap-3"
+          className="rounded-[var(--radius-card)] p-4 flex flex-col"
           style={{ border: "1px solid var(--divider)" }}
         >
-          <div className="text-center">
+          <div className="flex items-center justify-between gap-3 py-1.5">
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>{t("products.price")}</p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {prices.length > 1
                 ? `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`
                 : formatCurrency(minPrice)}
             </p>
           </div>
-          <div className="text-center" style={{ borderLeft: "1px solid var(--divider)", borderRight: "1px solid var(--divider)" }}>
+          <div
+            className="flex items-center justify-between gap-3 py-1.5"
+            style={{ borderTop: "1px solid var(--divider)" }}
+          >
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
               {t("products.stock")}
             </p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {t("common.itemsCount", { count: String(totalStock) })}
             </p>
           </div>
-          <div className="text-center">
+          <div
+            className="flex items-center justify-between gap-3 py-1.5"
+            style={{ borderTop: "1px solid var(--divider)" }}
+          >
             <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>{t("products.variantsLabel")}</p>
-            <p className="text-sm font-bold mt-0.5" style={{ color: "var(--text-primary)" }}>
+            <p className="text-sm font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
               {product.variants.length}
             </p>
           </div>
         </div>
 
         {/* ── FARMER APP REQUESTS: the orders waiting on THIS pack ── */}
-        <ProductFarmerRequests
-          productId={product.id}
-          productName={product.name}
-          enabled={canSeeFarmerRequests}
-        />
+        <div className="min-w-0">
+          <ProductFarmerRequests
+            productId={product.id}
+            productName={product.name}
+            enabled={canSeeFarmerRequests}
+          />
+        </div>
 
         {/* The product is already chosen, so a sale started here opens its pack counters
             directly. Starting a walk-in draft first means the item cannot land in another
@@ -438,6 +453,7 @@ export default function ProductDetailPage() {
         {canCreateSale && (
           <Button
             fullWidth
+            className="w-full"
             onClick={() =>
               navigate(`${base}/sale/products/${product.id}`, { state: { newSale: true } })
             }
@@ -518,7 +534,7 @@ export default function ProductDetailPage() {
             shopkeeper reads before anything else about it — the price it sells at and how much
             of it is on the shelf. The quantity is coloured by its own state, so "0 bottles"
             cannot be read as healthy, and the row opens the pack where a quantity is adjusted. */}
-        <div>
+        <div className="min-w-0">
           {/* "Pack sizes", not "Variants": the tile above already counts the variants, and two
               headings with the same word on one screen read as two different lists. */}
           {/* The same muted group label the customers card below uses, not a second heading
@@ -572,12 +588,14 @@ export default function ProductDetailPage() {
         </div>
 
         {/* ── CUSTOMERS LIKELY TO WANT THIS ── */}
-        <ProductCustomerRecommendations productId={product.id} />
+        <div className="min-w-0">
+          <ProductCustomerRecommendations productId={product.id} />
+        </div>
 
       </div>
 
       {/* Edit Product — the shared sheet, so every form keeps the same anatomy. */}
-      <Sheet open={editing} title={t("products.editProduct")} onClose={() => setEditing(false)}>
+      <Sheet open={editing} title={t("products.editProduct")} onClose={() => setEditing(false)} draggable>
           <div className="px-6 pb-8 flex flex-col">
             {/* Image in popup */}
             <div className="flex flex-col items-center mb-5">

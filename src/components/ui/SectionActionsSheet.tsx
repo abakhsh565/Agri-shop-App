@@ -57,7 +57,20 @@ export default function SectionActionsSheet({
   ].filter((group) => group.actions.length > 0);
 
   return (
-    <Sheet open={open} title={title} onClose={onClose} closeButton={false} hideTitle flush>
+    /* A laptop opens this beside the button that asked for it, as a menu; a phone still gets
+       the sheet at the bottom, where a thumb can reach it. */
+    <Sheet
+      open={open}
+      title={title}
+      onClose={onClose}
+      closeButton={false}
+      hideTitle
+      flush
+      popover
+      /* A menu of short action names: 260px reads as one piece with its rows, where the
+         sheet's 340 left a hand's width of empty panel beside every label. */
+      popoverWidth={260}
+    >
       <SheetActionGroups groups={groups ?? derivedGroups} showTitles={showGroupTitles} />
     </Sheet>
   );

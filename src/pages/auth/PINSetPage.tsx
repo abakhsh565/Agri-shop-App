@@ -111,7 +111,7 @@ export default function PINSetPage() {
           with the height the screen actually has, so choosing a PIN is one screen on every
           phone rather than a screen with the last row of keys below the fold. */}
       <div
-        className="ds-auth-screen flex flex-col flex-1 items-center px-6"
+        className="ds-auth-screen flex flex-col flex-1 items-center px-6 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 24px)", paddingBlock: "var(--auth-pad, 24px)" }}
       >
         <div className="flex flex-col items-center gap-2 text-center">

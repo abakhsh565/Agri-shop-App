@@ -89,7 +89,7 @@ export default function RegisterShopDetailsPage() {
       <StatusBar />
       <NavHeader title={t("register.shopDetails")} backTo="/register" />
 
-      <div className="flex flex-col gap-5 p-4 flex-1">
+      <div className="flex flex-col gap-5 p-4 flex-1 lg:gap-6 lg:p-0">
         {/* Logo */}
         <div className="flex justify-center pt-1">
           <ImageUpload

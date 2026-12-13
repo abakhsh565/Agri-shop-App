@@ -6,6 +6,10 @@ import { useShellBase } from "@/lib/useShellBase";
 
 interface ReturnResult {
   refundAmount: number;
+  /** Part of the refund that lowered what the bill still owed. */
+  appliedToDue?: number;
+  /** Part handed back as cash; this is money that left the till. */
+  refundedCash?: number;
   resolution: "refund_cash" | "credit_note";
   customerName: string;
   saleId: string;
@@ -32,6 +36,12 @@ export default function ReturnSuccessPage() {
     { divider: true },
     { label: t("return.itemsReturned"), value: `${result.itemsReturned} ${t("common.items")}` },
     { label: t("return.refundAmount"), value: formatCurrencyExact(result.refundAmount), highlight: true },
+    ...((result.appliedToDue ?? 0) > 0
+      ? [{ label: t("return.appliedToBill"), value: formatCurrencyExact(result.appliedToDue!) }]
+      : []),
+    ...((result.refundedCash ?? 0) > 0
+      ? [{ label: t("return.cashBack"), value: formatCurrencyExact(result.refundedCash!) }]
+      : []),
     { label: t("return.resolution"), value: isCash ? t("return.cashRefundApplied") : t("return.creditNoteApplied") },
     { divider: true },
     { label: t("return.processedBy"), value: result.processedBy },

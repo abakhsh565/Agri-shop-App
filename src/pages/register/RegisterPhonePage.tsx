@@ -76,8 +76,8 @@ export default function RegisterPhonePage() {
 
   return (
     <AuthLayout>
-      <div className="flex flex-col flex-1 justify-between">
-        <div className="flex flex-col gap-8 p-6">
+      <div className="flex flex-col flex-1 justify-between lg:justify-center lg:gap-9">
+        <div className="flex flex-col gap-8 p-6 lg:gap-7 lg:p-0">
           <div className="flex flex-col gap-2">
             <p className="text-28 font-bold text-foreground">{t("register.yourShop")}</p>
             <p className="text-sm text-caption">
@@ -103,7 +103,7 @@ export default function RegisterPhonePage() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4 p-6 lg:gap-5 lg:p-0">
           <Button
             fullWidth
             size="lg"

@@ -173,7 +173,7 @@ export default function ForgotPINPage() {
       {/* `.ds-auth-screen` sizes the code row and the keypad from the height the screen has
           (see the stylesheet), so all four steps of this flow fit one screen. */}
       <div
-        className="ds-auth-screen flex flex-col flex-1 items-center px-6"
+        className="ds-auth-screen flex flex-col flex-1 items-center px-6 lg:justify-center lg:px-0"
         style={{ gap: "var(--auth-rhythm, 24px)", paddingBlock: "var(--auth-pad, 24px)" }}
       >
 

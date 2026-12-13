@@ -380,7 +380,9 @@ describe('the guard is not vacuous', () => {
 
   it('catches a sale that moves stock without a movement', () => {
     const mutated = saleBody.replace(
-      /INSERT\s+INTO\s+inventory_movements[\s\S]*?'sale',v_sale_id,v_actor\);/i,
+      // 0385 added the cost column, so the statement now closes on the cost sub-select rather
+      // than on the actor argument. Same statement, same marker; only its tail moved.
+      /INSERT\s+INTO\s+inventory_movements[\s\S]*?'sale',v_sale_id,v_actor,[\s\S]*?\)\);/i,
       '',
     );
     expect(mutated).not.toBe(saleBody);
@@ -391,7 +393,9 @@ describe('the guard is not vacuous', () => {
     // The movement is moved to the top of the loop body: still inside the loop, still typed `sale`,
     // still referencing the sale — and now reading qty_before/qty_after from the row the UPDATE has
     // not touched yet.
-    const insert = saleBody.match(/INSERT\s+INTO\s+inventory_movements[\s\S]*?'sale',v_sale_id,v_actor\);/i);
+    const insert = saleBody.match(
+      /INSERT\s+INTO\s+inventory_movements[\s\S]*?'sale',v_sale_id,v_actor,[\s\S]*?\)\);/i,
+    );
     expect(insert, 'the sale movement must be findable to move it').not.toBeNull();
     const withoutInsert = saleBody.replace(insert![0], '');
     // The marker is the statement itself, not `'sale',v_sale_id`: the credit-limit audit row also

@@ -182,7 +182,7 @@ export default function HarvestAlertPage() {
                 <p className="ds-section-label" style={{ color: "var(--text-secondary)" }}>
                   {t("harvestAlert.outstanding")}
                 </p>
-                <p className="text-16 font-semibold mt-1" style={{ color: "var(--error)" }}>
+                <p className="text-14 font-semibold mt-1" style={{ color: "var(--error)" }}>
                   {formatCurrency(harvest.outstanding)}
                 </p>
               </div>

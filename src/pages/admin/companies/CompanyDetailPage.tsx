@@ -30,6 +30,7 @@ import { useT, type I18nKey } from "@/lib/i18n";
 import { useShellBase } from "@/lib/useShellBase";
 import { useReturnTo } from "@/lib/useReturnTo";
 import { useCompletePaymentReminder } from "@/hooks/useCompletePaymentReminder";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { pkToday } from "@/lib/pkDate";
 import { daysUntilDue, isSupplierOverdue } from "@/lib/supplierPayable";
 import {
@@ -406,7 +407,13 @@ export default function CompanyDetailPage() {
         }
       />
 
-      <div className="flex flex-col gap-3.5 px-4 pt-3 pb-8">
+      {/*
+        One column, at every width (owner, 2026-12-12): who they are, what is owed, the two
+        actions, then the bills, payments, reminders and products, top to bottom. The record no
+        longer sits beside a rail, so nothing is read across the window.
+      */}
+      <div className="flex w-full flex-col gap-3.5 px-4 pt-3 pb-8 lg:gap-6 lg:px-0 lg:pt-0">
+        <div className="flex flex-col gap-3.5 lg:min-w-0">
         {/* The identity is the page's header, not part of the money card. */}
         <div className="flex items-start gap-3">
           <LogoTile name={supplier.name} src={supplier.logoUrl} size={56} className="shrink-0" />
@@ -435,14 +442,16 @@ export default function CompanyDetailPage() {
               <span className="truncate">{dueLabel}</span>
             </p>
 
-            <div className="mt-4 flex items-end justify-between gap-4">
-              <div className="min-w-0">
+            {/* Paid and billed one under the other: two figures side by side put the label of
+                one next to the number of the other once the window narrows. */}
+            <div className="mt-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-3">
                 <p className="text-10" style={{ color: "var(--text-secondary)" }}>{t("common.paid")}</p>
-                <p className="text-13 font-bold tabular-nums mt-0.5 break-words">{formatCurrency(paid)}</p>
+                <p className="text-13 font-bold tabular-nums break-words">{formatCurrency(paid)}</p>
               </div>
-              <div className="min-w-0 text-end">
+              <div className="flex items-center justify-between gap-3">
                 <p className="text-10" style={{ color: "var(--text-secondary)" }}>{t("supplierDetail.totalBilled")}</p>
-                <p className="text-13 font-bold tabular-nums mt-0.5 break-words">{formatCurrency(billed)}</p>
+                <p className="text-13 font-bold tabular-nums break-words">{formatCurrency(billed)}</p>
               </div>
             </div>
             <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--divider)" }}>
@@ -453,7 +462,7 @@ export default function CompanyDetailPage() {
 
         {/* The actions sit outside the account card. The primary is the owner's quiet dark CTA
             with a green label; it is deliberately not a solid brand button. */}
-        <div className="grid grid-cols-[1.25fr_1fr] gap-2">
+        <div className="flex flex-col gap-2">
           <Button
             variant="cta"
             fullWidth
@@ -475,7 +484,9 @@ export default function CompanyDetailPage() {
             <span className="truncate">{t("supplierDetail.orderStock")}</span>
           </button>
         </div>
+        </div>
 
+        <div className="flex flex-col gap-3.5 lg:min-w-0">
         {/* Four lists, one at a time. A segmented track keeps all four destinations visible
             on a phone and makes the current list a state, not four unrelated pills. */}
         <div
@@ -741,6 +752,7 @@ export default function CompanyDetailPage() {
           </ListCard>
         )}
         </div>
+        </div>
       </div>
       <PaymentReminderSheet
         open={reminderOpen}
@@ -809,6 +821,8 @@ function EditSupplierSheet({
   onClose: () => void;
 }) {
   const t = useT();
+  /** On a laptop the picture is the same full-width upload row Add Product uses. */
+  const isLaptop = useMediaQuery("(min-width: 1024px)");
   const fieldStyle = {
     background: "var(--field-bg)",
     color: "var(--text-primary)",
@@ -818,8 +832,16 @@ function EditSupplierSheet({
   return (
     <Sheet open title={t("company.editSupplier")} onClose={() => !saving && onClose()}>
         <div className="px-5 pb-6 flex flex-col gap-4">
-          <div className="flex justify-center">
-            <ImageUpload bucket="company-logos" value={logo} onChange={setLogo} shape="square" label={t("company.addLogo")} />
+          <div className={isLaptop ? "" : "flex justify-center"}>
+            <ImageUpload
+              bucket="company-logos"
+              value={logo}
+              onChange={setLogo}
+              shape="square"
+              variant={isLaptop ? "block" : "tile"}
+              label={t("company.addLogo")}
+              title={t("company.addLogo")}
+            />
           </div>
 
           <div>

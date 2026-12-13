@@ -77,7 +77,7 @@ export default function BalanceDateSheet({
   const valid = Boolean(draftFrom && draftTo) && draftFrom <= max && draftTo <= max && draftFrom <= draftTo;
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} closeButton={false}>
+    <Sheet open={open} onClose={onClose} title={title} closeButton={false} popover popoverWidth={360}>
       <div className="px-4 pb-4">
         {/* One row, scrolling sideways on a narrow phone rather than wrapping into a second line:
             the six windows are one choice, so they stay one row. */}
